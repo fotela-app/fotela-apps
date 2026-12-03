@@ -1,0 +1,51 @@
+# fotela-apps
+
+The iOS and Android apps of [fotela](https://github.com/yangqi/fotela), a file-first personal
+photo library. Their first job is automatic backup of the phone's photos to a fotela server you
+run yourself.
+
+**Status:** nothing to install yet. This repository holds the shared Rust core and the place for
+the two apps; the first prototype is backup only (plan P9 in the server repository).
+
+## Layout
+
+| Folder | What it holds |
+|---|---|
+| `core/` | The Rust crate both apps call through [UniFFI](https://mozilla.github.io/uniffi-rs/): the protocol, hashing, the upload state machine, following the changes feed. It reads the server's formats from `fotela-protocol` in the server repository, pinned in `Cargo.toml` |
+| `shared/` | Data both apps use: design tokens, strings, contract fixtures |
+| `android/` | The Android app (Kotlin, Jetpack Compose) |
+| `ios/` | The iOS app (Swift, SwiftUI) |
+
+The two apps share no UI code. They share the core, the data in `shared/`, and the server's API.
+
+## The contract with the server
+
+The apps rely only on what the server promises:
+[docs/reference/app-contract.md](https://github.com/yangqi/fotela/blob/main/docs/reference/app-contract.md)
+in the server repository. A client asks `GET /api/v1` first and uses only the versions and
+features listed there.
+
+## Building the core
+
+Rust 1.89 or newer.
+
+```sh
+cargo test
+cargo clippy --all-targets --all-features -- -D warnings
+cargo deny check
+
+# Bindings, from a built library:
+cargo build --release
+cargo run --features bindgen --bin uniffi-bindgen -- generate \
+  --library target/release/libfotela_app_core.dylib --language swift --out-dir <dir>   # or kotlin
+```
+
+## Releases
+
+The apps ship to their stores at different times, so each platform has its own tags:
+`android-v<version>` and `ios-v<version>`. The core is not released on its own.
+
+## Licence
+
+MIT OR Apache-2.0, at your choice, like the server. What may ship inside the apps is held to an
+allow-list in `deny.toml`; UniFFI (MPL-2.0) is the one exception.

@@ -1,0 +1,17 @@
+[workspace]
+resolver = "3"
+members = ["core"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+# The server's formats, from the server's repository. Pinned to a commit on its
+# main branch until it has release tags; move the pin on purpose, never by
+# following a branch.
+fotela-protocol = { git = "https://github.com/yangqi/fotela", rev = "09bc8f13fc0f2bd79a9060c3692cba48ffe0d1ad" }
+uniffi = "0.33"
