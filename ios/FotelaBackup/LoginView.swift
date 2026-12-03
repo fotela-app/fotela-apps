@@ -7,28 +7,101 @@ struct LoginView: View {
     @State private var password = ""
 
     var body: some View {
-        Form {
-            Section("Server") {
-                TextField("https://photos.example", text: $server)
-                    .textContentType(.URL).keyboardType(.URL)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled()
-            }
-            Section("Account") {
-                TextField("Login name", text: $login)
-                    .textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled()
-                SecureField("Password", text: $password).textContentType(.password)
-            }
-            if let problem = model.problem {
-                Section { Text(problem).foregroundStyle(.red) }
-            }
-            Section {
-                Button(model.busy ? "Logging in…" : "Log in") {
-                    Task { await model.logIn(server: server, login: login, password: password) }
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(spacing: 14) {
+                    VStack(spacing: 12) {
+                        Image(systemName: "photo.on.rectangle.angled")
+                            .font(.system(size: 30, weight: .medium))
+                            .foregroundStyle(Palette.onAccent)
+                            .frame(width: 64, height: 64)
+                            .background(Palette.accent, in: RoundedRectangle(cornerRadius: 15))
+                            .accessibilityHidden(true)
+                        Text("fotela")
+                            .font(.system(size: 34, weight: .bold))
+                            .foregroundStyle(Palette.ink)
+                        Text("Your photos, on your own server.")
+                            .font(.body)
+                            .foregroundStyle(Palette.muted)
+                    }
+                    .padding(.top, 64)
+                    .padding(.bottom, 16)
+
+                    VStack(spacing: 0) {
+                        LoginField(label: "Server address") {
+                            TextField("https://photos.example", text: $server)
+                                .textContentType(.URL).keyboardType(.URL)
+                                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                                .accessibilityLabel("Server address")
+                        }
+                        Rectangle().fill(Palette.line).frame(height: 1)
+                        LoginField(label: "Login name") {
+                            TextField("", text: $login)
+                                .textContentType(.username)
+                                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                                .accessibilityLabel("Login name")
+                        }
+                        Rectangle().fill(Palette.line).frame(height: 1)
+                        LoginField(label: "Password") {
+                            SecureField("", text: $password)
+                                .textContentType(.password)
+                                .accessibilityLabel("Password")
+                        }
+                    }
+                    .background(Palette.surface, in: RoundedRectangle(cornerRadius: 22))
+                    .padding(.horizontal, 16)
+
+                    if let problem = model.problem {
+                        Text(problem)
+                            .font(.callout)
+                            .foregroundStyle(Palette.danger)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 32)
+                    }
+                    Button(model.busy ? "Logging in…" : "Log in") {
+                        Task { await model.logIn(server: server, login: login, password: password) }
+                    }
+                    .buttonStyle(.wideFill)
+                    .disabled(model.busy || server.isEmpty || login.isEmpty || password.isEmpty)
+                    .padding(.horizontal, 16)
+
+                    Text("This phone gets a key of its own, so your password is not kept on it. You can take the key away from the web page, under Devices.")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Palette.muted)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 32)
+
+                    Spacer(minLength: 24)
+                    Text("fotela talks to this server only.")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Palette.muted)
+                        .padding(.bottom, 24)
                 }
-                .disabled(model.busy || login.isEmpty || password.isEmpty)
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
         }
-        .navigationTitle("fotela")
+        .background(Palette.bg.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+    }
+}
+
+/// One field of the group: its label above the value.
+private struct LoginField<Content: View>: View {
+    let label: String
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(.system(size: 12))
+                .foregroundStyle(Palette.muted)
+            content
+                .font(.system(size: 17))
+                .foregroundStyle(Palette.ink)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
     }
 }
 
@@ -40,29 +113,47 @@ struct LogInAgainView: View {
     @State private var password = ""
 
     var body: some View {
-        Form {
-            if let s = model.settings {
-                Section {
-                    LabeledContent("Server", value: s.server.host() ?? s.server.absoluteString)
-                    LabeledContent("Login", value: s.login)
-                    SecureField("Password", text: $password).textContentType(.password)
-                } footer: {
+        ScrollView {
+            VStack(spacing: 14) {
+                if let s = model.settings {
+                    Text("\(s.login) on \(s.server.host() ?? s.server.absoluteString)")
+                        .font(.body)
+                        .foregroundStyle(Palette.muted)
+                        .padding(.top, 24)
+                    VStack(spacing: 0) {
+                        LoginField(label: "Password") {
+                            SecureField("", text: $password)
+                                .textContentType(.password)
+                                .accessibilityLabel("Password")
+                        }
+                    }
+                    .background(Palette.surface, in: RoundedRectangle(cornerRadius: 22))
+                    .padding(.horizontal, 16)
                     Text("The photos waiting to be sent stay and are sent once you are logged in.")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Palette.muted)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 32)
                 }
-            }
-            if let problem = model.problem {
-                Section { Text(problem).foregroundStyle(.red) }
-            }
-            Section {
+                if let problem = model.problem {
+                    Text(problem)
+                        .font(.callout)
+                        .foregroundStyle(Palette.danger)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 32)
+                }
                 Button(model.busy ? "Logging in…" : "Log in again") {
                     Task {
                         await model.logInAgain(password: password)
                         if !model.needsLogin && model.problem == nil { dismiss() }
                     }
                 }
+                .buttonStyle(.wideFill)
                 .disabled(model.busy || password.isEmpty)
+                .padding(.horizontal, 16)
             }
         }
+        .background(Palette.bg.ignoresSafeArea())
         .navigationTitle("Log in again")
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

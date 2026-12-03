@@ -47,6 +47,7 @@ final class LibraryState {
             thumbnails = nil
             accountName = nil
             loadedOnce = false
+            problem = nil
             return
         }
         backupSlug = settings.slug
@@ -56,13 +57,19 @@ final class LibraryState {
             thumbnails = Thumbnails(client: client)
         }
         do {
-            libraries = try await client.libraries().filter { ["reader", "writer", "owner"].contains($0.level) }
-            accountName = try? await client.accountName()
+            let found = try await client.libraries().filter { ["reader", "writer", "owner"].contains($0.level) }
+            let name = try? await client.accountName()
+            // A newer load (other settings, logout) has taken over: do not overwrite it.
+            if Task.isCancelled { return }
+            libraries = found
+            accountName = name
             problem = nil
         } catch {
+            if Task.isCancelled || error is CancellationError { return }
             problem = Self.message(error)
         }
         loadedOnce = true
+        generation += 1
     }
 
     func choose(_ slug: String) {
@@ -76,7 +83,7 @@ final class LibraryState {
 
     /// Reads the libraries again (their counts change after a change) and bumps the counter.
     func refresh() async {
-        if let client, let found = try? await client.libraries() {
+        if let client, let found = try? await client.libraries(), self.client?.token == client.token {
             libraries = found.filter { ["reader", "writer", "owner"].contains($0.level) }
         }
         generation += 1

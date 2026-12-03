@@ -10,6 +10,7 @@ final class TimelineModel {
     var months: [MonthCount] = []
     var undatedCount: UInt64 = 0
     var loaded: [String: [TimelineItem]] = [:]
+    var days: [String: [DayGroup]] = [:]
     var problem: String?
     private var loading: Set<String> = []
     /// Bumped by every reload, so the sections on screen load again after a refresh.
@@ -29,6 +30,7 @@ final class TimelineModel {
     func reload() async {
         generation += 1
         loaded = [:]
+        days = [:]
         loading = []
         let mine = generation
         do {
@@ -40,7 +42,7 @@ final class TimelineModel {
             problem = nil
         } catch {
             guard mine == generation else { return }
-            problem = Self.message(error)
+            problem = LibraryState.message(error)
         }
     }
 
@@ -62,131 +64,163 @@ final class TimelineModel {
                 }
                 guard mine == generation else { return }
                 loaded[key] = all
+                days[key] = groupByDay(items: all)
             } catch {
                 guard mine == generation else { return }
                 loading.remove(key)
-                problem = Self.message(error)
+                problem = LibraryState.message(error)
             }
         }
-    }
-
-    static func message(_ error: Error) -> String {
-        if let e = error as? ServerError, e.status == 401 { return "The server asks to log in again. Use the Backup tab." }
-        return error.localizedDescription
     }
 }
 
-struct TimelineView: View {
-    let slug: String
+/// Where the days on screen are, to tell the topmost one. Not observed: it changes with every scroll frame.
+private final class DayFrames {
+    struct Entry { var minY: CGFloat; var maxY: CGFloat; var month: String?; var ids: [String] }
+    var entries: [String: Entry] = [:]
+
+    func top(below inset: CGFloat) -> Entry? {
+        entries.values.filter { $0.maxY > inset }.min { $0.minY < $1.minY }
+    }
+}
+
+/// The library's pictures by month, each month read when it comes on screen and drawn by day.
+struct TimelineView<Header: View>: View {
     let client: LibraryClient
     let thumbnails: Thumbnails
+    let state: LibraryState
+    let selection: Selection
+    /// The ids of the day at the top of the screen, for "Select day".
+    @Binding var topDay: [String]
+    let header: Header
 
     @State private var model: TimelineModel
     @State private var opened: Opened?
+    @State private var width: CGFloat = 0
+    @State private var topInset: CGFloat = 0
+    @State private var topMonth: String?
+    @State private var scrolling = false
+    @State private var hide: Task<Void, Never>?
+    @State private var frames = DayFrames()
+    private let slug: String
 
     private struct Opened: Identifiable { let id = UUID(); let items: [TimelineItem]; let start: Int }
 
-    init(slug: String, client: LibraryClient, thumbnails: Thumbnails) {
+    init(slug: String, client: LibraryClient, thumbnails: Thumbnails, state: LibraryState, selection: Selection,
+         topDay: Binding<[String]>, @ViewBuilder header: () -> Header) {
         self.slug = slug
         self.client = client
         self.thumbnails = thumbnails
+        self.state = state
+        self.selection = selection
+        _topDay = topDay
+        self.header = header()
         _model = State(initialValue: TimelineModel(slug: slug, client: client))
     }
 
-    private let columns = [GridItem(.adaptive(minimum: 88), spacing: 2)]
-
     var body: some View {
-        ScrollView {
-            if let problem = model.problem {
-                Text(problem).foregroundStyle(.red).multilineTextAlignment(.center).padding()
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 10) {
+                    header
+                    if let problem = model.problem {
+                        VStack(spacing: 8) {
+                            Text(problem).font(.system(size: 15)).foregroundStyle(Palette.danger).multilineTextAlignment(.center)
+                            Button("Try again") { Task { await model.reload() } }.buttonStyle(.wideSoft)
+                        }
+                        .padding(.horizontal, 16)
+                    }
+                    if width > 0 {
+                        ForEach(model.months, id: \.month) { m in
+                            section(key: m.month, month: m.month, count: Int(m.count))
+                        }
+                        if model.undatedCount > 0 {
+                            section(key: TimelineModel.undatedKey, month: nil, count: Int(model.undatedCount))
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .readWidth($width)
             }
-            LazyVStack(spacing: 8, pinnedViews: [.sectionHeaders]) {
-                ForEach(model.months, id: \.month) { m in
-                    section(key: m.month, title: Self.title(m.month), count: Int(m.count))
+            .coordinateSpace(.named("timeline"))
+            .background(Palette.bg)
+            .contentMargins(.bottom, selection.on ? 100 : 0, for: .scrollContent)
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
+            .onScrollPhaseChange { _, phase in
+                hide?.cancel()
+                if phase == .idle {
+                    hide = Task {
+                        try? await Task.sleep(for: .seconds(1.5))
+                        if !Task.isCancelled { scrolling = false }
+                    }
+                } else {
+                    scrolling = true
                 }
-                if model.undatedCount > 0 {
-                    section(key: TimelineModel.undatedKey, title: "No date", count: Int(model.undatedCount))
+            }
+            .overlay(alignment: .trailing) {
+                if model.months.count >= 2 {
+                    MonthScrubber(months: model.months.map(\.month), current: topMonth, visible: scrolling) { key in
+                        proxy.scrollTo(key, anchor: .top)
+                    }
+                    .padding(.top, topInset + 8)
+                    .padding(.bottom, 60)
                 }
+            }
+            .overlay(alignment: .bottom) {
+                if selection.on { SelectionBar(state: state, selection: selection, items: model.items) }
             }
         }
-        .task { await model.reload() }
-        .refreshable { await model.reload() }
+        .task(id: "\(state.generation)/\(slug)") { await model.reload() }
+        .refreshable { await state.refresh() }
         .fullScreenCover(item: $opened) { o in
-            ViewerView(items: o.items, start: o.start, client: client, thumbnails: thumbnails)
+            if let viewer = ViewerView(items: o.items, start: o.start, state: state) { viewer }
         }
     }
 
-    private func section(key: String, title: String, count: Int) -> some View {
-        Section {
-            let items = model.loaded[key]
-            LazyVGrid(columns: columns, spacing: 2) {
-                if let items {
-                    ForEach(items, id: \.id) { item in
-                        Button { open(item) } label: { GridCell(item: item, thumbnails: thumbnails) }
-                            .buttonStyle(.plain)
-                    }
-                } else {
-                    ForEach(0..<count, id: \.self) { _ in
-                        Color(.systemGray5).aspectRatio(1, contentMode: .fit)
-                    }
+    private func section(key: String, month: String?, count: Int) -> some View {
+        LazyVStack(alignment: .leading, spacing: 10) {
+            if let groups = model.days[key] {
+                ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
+                    day(group, key: key, month: month)
                 }
+            } else {
+                let rows = ceil(Double(count) / 3)
+                Palette.tile.opacity(0.4)
+                    .frame(height: rows * (rowHeightFor(width: Double(width)) + Double(PictureRows.gap)))
             }
-            .task(id: model.generation) { model.load(key) }
-        } header: {
-            Text(title).font(.headline)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal).padding(.vertical, 6)
-                .background(.bar)
         }
+        .id(key)
+        .task(id: model.generation) { model.load(key) }
+    }
+
+    private func day(_ group: DayGroup, key: String, month: String?) -> some View {
+        let name = "\(key)/\(group.day ?? "")"
+        return VStack(alignment: .leading, spacing: 8) {
+            DayHeading(title: group.day.map { Dates.dayTitle($0) } ?? "No date", count: group.items.count)
+            LazyVStack(spacing: PictureRows.gap) {
+                PictureRows(items: group.items, width: width, thumbnails: thumbnails, selection: selection) { open($0) }
+            }
+        }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("timeline")) } action: { frame in
+            frames.entries[name] = DayFrames.Entry(minY: frame.minY, maxY: frame.maxY, month: month, ids: group.items.map(\.id))
+            updateTop()
+        }
+        .onDisappear {
+            frames.entries[name] = nil
+            updateTop()
+        }
+    }
+
+    private func updateTop() {
+        let top = frames.top(below: topInset)
+        if topMonth != top?.month { topMonth = top?.month }
+        let ids = top?.ids ?? []
+        if topDay != ids { topDay = ids }
     }
 
     private func open(_ item: TimelineItem) {
         let all = model.items
         guard let start = all.firstIndex(where: { $0.id == item.id }) else { return }
         opened = Opened(items: all, start: start)
-    }
-
-    /// "2026-12" as "December 2026".
-    static func title(_ month: String) -> String {
-        let parts = month.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 2 else { return month }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC") ?? .current
-        guard let date = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: 1)) else { return month }
-        return date.formatted(Date.FormatStyle(timeZone: calendar.timeZone).month(.wide).year())
-    }
-}
-
-private struct GridCell: View {
-    let item: TimelineItem
-    let thumbnails: Thumbnails
-    @State private var image: UIImage?
-
-    var body: some View {
-        Color(.systemGray5)
-            .aspectRatio(1, contentMode: .fit)
-            .overlay {
-                if let image {
-                    Image(uiImage: image).resizable().scaledToFill()
-                } else if !item.thumb {
-                    Text(item.name ?? "").font(.caption2).foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center).padding(4)
-                }
-            }
-            .clipped()
-            .overlay(alignment: .topLeading) {
-                if item.liveVideo { Image(systemName: "livephoto").font(.caption).foregroundStyle(.white).shadow(radius: 2).padding(4) }
-            }
-            .overlay(alignment: .bottomTrailing) {
-                if let ms = item.durationMs {
-                    Text(Self.duration(ms)).font(.caption2).foregroundStyle(.white).shadow(radius: 2).padding(4)
-                }
-            }
-            .task { image = await thumbnails.image(for: item, edge: 256) }
-    }
-
-    static func duration(_ ms: UInt64) -> String {
-        let s = Int(ms / 1000)
-        return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
     }
 }
