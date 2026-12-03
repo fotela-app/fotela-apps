@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 fotela-apps holds the iOS and Android apps of fotela and the Rust core they share. The server is
-a separate repository, `github.com/yangqi/fotela` (often checked out beside this one as
+a separate repository, `github.com/fotela-app/fotela` (often checked out beside this one as
 `../fotela`); read its `docs/reference/app-contract.md` before touching anything that talks to
 the server, and its `docs/plans/2026-12-02-android-app-stack-survey.md` for why the stack is
 what it is.
