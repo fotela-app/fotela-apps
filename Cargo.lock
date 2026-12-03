@@ -285,7 +285,7 @@ dependencies = [
 [[package]]
 name = "fotela-protocol"
 version = "0.0.1"
-source = "git+https://github.com/yangqi/fotela?rev=09bc8f13fc0f2bd79a9060c3692cba48ffe0d1ad#09bc8f13fc0f2bd79a9060c3692cba48ffe0d1ad"
+source = "git+https://github.com/fotela-app/fotela?rev=24149d0287da8e65f6940cec4bf65fbbf3dcab47#24149d0287da8e65f6940cec4bf65fbbf3dcab47"
 dependencies = [
  "serde",
  "serde_json",
