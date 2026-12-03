@@ -48,5 +48,11 @@ The apps ship to their stores at different times, so each platform has its own t
 
 ## Licence
 
-MIT OR Apache-2.0, at your choice, like the server. What may ship inside the apps is held to an
+Copyright (C) 2026 The fotela authors.
+
+AGPL-3.0-only ([LICENSE](LICENSE)), like the server, with one additional permission under section 7
+([APP-STORE-PERMISSION](APP-STORE-PERMISSION)): the apps, or a work based on them, may be
+distributed through app stores as long as their source is offered free of the store's
+restrictions. By sending a pull request you agree it may be distributed under those terms, the
+additional permission included. What may ship inside the apps is held to an
 allow-list in `deny.toml`; UniFFI (MPL-2.0) is the one exception.
