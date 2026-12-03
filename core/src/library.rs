@@ -100,7 +100,7 @@ struct RawMonth {
 
 /// A timeline item as the server writes it. Fields this version does not know are ignored.
 #[derive(serde::Deserialize)]
-struct RawItem {
+pub(crate) struct RawItem {
     id: String,
     mime: String,
     version: String,
@@ -117,7 +117,7 @@ struct RawItem {
 }
 
 #[derive(serde::Deserialize)]
-struct RawPage {
+pub(crate) struct RawPage {
     #[serde(default)]
     items: Vec<RawItem>,
     #[serde(default)]
@@ -139,14 +139,14 @@ struct RawAsset {
     imported_at: Option<String>,
 }
 
-fn read<T: serde::de::DeserializeOwned>(json: &str) -> Result<T, crate::CoreError> {
+pub(crate) fn read<T: serde::de::DeserializeOwned>(json: &str) -> Result<T, crate::CoreError> {
     serde_json::from_str(json).map_err(|e| crate::CoreError::Invalid {
         message: e.to_string(),
     })
 }
 
 /// A slug as the server accepts it, for a path.
-fn slug_text(slug: &str) -> Result<String, crate::CoreError> {
+pub(crate) fn slug_text(slug: &str) -> Result<String, crate::CoreError> {
     let slug = fotela_protocol::Slug::parse(slug).map_err(|e| crate::CoreError::Invalid {
         message: e.to_string(),
     })?;
@@ -155,7 +155,7 @@ fn slug_text(slug: &str) -> Result<String, crate::CoreError> {
 
 /// Percent-encodes a value for a path segment or a query: `A-Z a-z 0-9 - . _ ~` stay, every other
 /// byte becomes `%XX`.
-fn encode(text: &str) -> String {
+pub(crate) fn encode(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for b in text.bytes() {
         if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_' | b'~') {
@@ -168,7 +168,7 @@ fn encode(text: &str) -> String {
 }
 
 /// `?` and the parts joined with `&`, or nothing when there are no parts.
-fn query(parts: &[String]) -> String {
+pub(crate) fn query(parts: &[String]) -> String {
     if parts.is_empty() {
         String::new()
     } else {
@@ -177,7 +177,7 @@ fn query(parts: &[String]) -> String {
 }
 
 /// The `after=` and `limit=` parts for the ones given.
-fn page_parts(after: Option<String>, limit: Option<u32>) -> Vec<String> {
+pub(crate) fn page_parts(after: Option<String>, limit: Option<u32>) -> Vec<String> {
     let mut parts = Vec::new();
     if let Some(after) = after {
         parts.push(format!("after={}", encode(&after)));
@@ -189,7 +189,7 @@ fn page_parts(after: Option<String>, limit: Option<u32>) -> Vec<String> {
 }
 
 /// Whether `month` is `YYYY-MM` with a month from 01 to 12.
-fn check_month(month: &str) -> Result<(), crate::CoreError> {
+pub(crate) fn check_month(month: &str) -> Result<(), crate::CoreError> {
     let b = month.as_bytes();
     let digits = |s: &[u8]| s.iter().all(u8::is_ascii_digit);
     let ok = b.len() == 7
@@ -206,7 +206,7 @@ fn check_month(month: &str) -> Result<(), crate::CoreError> {
     }
 }
 
-fn item(raw: RawItem) -> TimelineItem {
+pub(crate) fn item(raw: RawItem) -> TimelineItem {
     TimelineItem {
         id: raw.id,
         mime: raw.mime,

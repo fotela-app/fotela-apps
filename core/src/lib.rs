@@ -7,10 +7,14 @@
 
 uniffi::setup_scaffolding!();
 
+pub mod collections;
 pub mod has;
 pub mod hash;
+pub mod layout;
 pub mod ledger;
 pub mod library;
+pub mod ops;
+pub mod search;
 pub mod upload;
 
 /// What can go wrong in the core.
