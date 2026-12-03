@@ -65,6 +65,34 @@ pub struct AssetDetail {
     pub description: Option<String>,
     /// When it was imported (UTC text).
     pub imported_at: Option<String>,
+    /// Album ids this asset is in.
+    pub albums: Vec<String>,
+    pub tags: Vec<String>,
+    pub files: Vec<AssetFile>,
+    /// Minutes east of UTC at the place of capture.
+    pub captured_offset_min: Option<i32>,
+    pub gps: Option<Gps>,
+    /// When it was trashed (UTC text); present only for an asset in the trash.
+    pub trashed_at: Option<String>,
+    /// A full-size JPEG copy can be made.
+    pub copy: bool,
+}
+
+/// One file of an asset: the original, a Live Photo's video, and so on.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct AssetFile {
+    pub role: String,
+    pub mime: String,
+    pub size: u64,
+    pub content_hash: String,
+    pub name: Option<String>,
+}
+
+/// A place on Earth, in degrees.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct Gps {
+    pub lat: f64,
+    pub lon: f64,
 }
 
 #[derive(serde::Deserialize)]
@@ -100,7 +128,7 @@ struct RawMonth {
 
 /// A timeline item as the server writes it. Fields this version does not know are ignored.
 #[derive(serde::Deserialize)]
-struct RawItem {
+pub(crate) struct RawItem {
     id: String,
     mime: String,
     version: String,
@@ -117,7 +145,7 @@ struct RawItem {
 }
 
 #[derive(serde::Deserialize)]
-struct RawPage {
+pub(crate) struct RawPage {
     #[serde(default)]
     items: Vec<RawItem>,
     #[serde(default)]
@@ -137,16 +165,42 @@ struct RawAsset {
     title: Option<String>,
     description: Option<String>,
     imported_at: Option<String>,
+    #[serde(default)]
+    albums: Vec<String>,
+    #[serde(default)]
+    tags: Vec<String>,
+    #[serde(default)]
+    files: Vec<RawFile>,
+    captured_offset_min: Option<i32>,
+    gps: Option<RawGps>,
+    trashed_at: Option<String>,
+    #[serde(default)]
+    copy: bool,
 }
 
-fn read<T: serde::de::DeserializeOwned>(json: &str) -> Result<T, crate::CoreError> {
+#[derive(serde::Deserialize)]
+struct RawFile {
+    role: String,
+    mime: String,
+    size: u64,
+    content_hash: String,
+    name: Option<String>,
+}
+
+#[derive(serde::Deserialize)]
+struct RawGps {
+    lat: f64,
+    lon: f64,
+}
+
+pub(crate) fn read<T: serde::de::DeserializeOwned>(json: &str) -> Result<T, crate::CoreError> {
     serde_json::from_str(json).map_err(|e| crate::CoreError::Invalid {
         message: e.to_string(),
     })
 }
 
 /// A slug as the server accepts it, for a path.
-fn slug_text(slug: &str) -> Result<String, crate::CoreError> {
+pub(crate) fn slug_text(slug: &str) -> Result<String, crate::CoreError> {
     let slug = fotela_protocol::Slug::parse(slug).map_err(|e| crate::CoreError::Invalid {
         message: e.to_string(),
     })?;
@@ -155,7 +209,7 @@ fn slug_text(slug: &str) -> Result<String, crate::CoreError> {
 
 /// Percent-encodes a value for a path segment or a query: `A-Z a-z 0-9 - . _ ~` stay, every other
 /// byte becomes `%XX`.
-fn encode(text: &str) -> String {
+pub(crate) fn encode(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for b in text.bytes() {
         if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_' | b'~') {
@@ -168,7 +222,7 @@ fn encode(text: &str) -> String {
 }
 
 /// `?` and the parts joined with `&`, or nothing when there are no parts.
-fn query(parts: &[String]) -> String {
+pub(crate) fn query(parts: &[String]) -> String {
     if parts.is_empty() {
         String::new()
     } else {
@@ -177,7 +231,7 @@ fn query(parts: &[String]) -> String {
 }
 
 /// The `after=` and `limit=` parts for the ones given.
-fn page_parts(after: Option<String>, limit: Option<u32>) -> Vec<String> {
+pub(crate) fn page_parts(after: Option<String>, limit: Option<u32>) -> Vec<String> {
     let mut parts = Vec::new();
     if let Some(after) = after {
         parts.push(format!("after={}", encode(&after)));
@@ -189,7 +243,7 @@ fn page_parts(after: Option<String>, limit: Option<u32>) -> Vec<String> {
 }
 
 /// Whether `month` is `YYYY-MM` with a month from 01 to 12.
-fn check_month(month: &str) -> Result<(), crate::CoreError> {
+pub(crate) fn check_month(month: &str) -> Result<(), crate::CoreError> {
     let b = month.as_bytes();
     let digits = |s: &[u8]| s.iter().all(u8::is_ascii_digit);
     let ok = b.len() == 7
@@ -206,7 +260,7 @@ fn check_month(month: &str) -> Result<(), crate::CoreError> {
     }
 }
 
-fn item(raw: RawItem) -> TimelineItem {
+pub(crate) fn item(raw: RawItem) -> TimelineItem {
     TimelineItem {
         id: raw.id,
         mime: raw.mime,
@@ -328,6 +382,26 @@ pub fn read_asset(json: String) -> Result<AssetDetail, crate::CoreError> {
         title: raw.title,
         description: raw.description,
         imported_at: raw.imported_at,
+        albums: raw.albums,
+        tags: raw.tags,
+        files: raw
+            .files
+            .into_iter()
+            .map(|f| AssetFile {
+                role: f.role,
+                mime: f.mime,
+                size: f.size,
+                content_hash: f.content_hash,
+                name: f.name,
+            })
+            .collect(),
+        captured_offset_min: raw.captured_offset_min,
+        gps: raw.gps.map(|g| Gps {
+            lat: g.lat,
+            lon: g.lon,
+        }),
+        trashed_at: raw.trashed_at,
+        copy: raw.copy,
     })
 }
 
@@ -347,6 +421,22 @@ pub fn thumbnail_path(
     if let Some(version) = version {
         path.push_str(&format!("?v={}", encode(&version)));
     }
+    Ok(path)
+}
+
+/// The thumbnail address of an asset in the trash: `thumbnail_path` with "trash=1" added.
+#[uniffi::export]
+pub fn trash_thumbnail_path(
+    asset_id: String,
+    edge: u32,
+    version: Option<String>,
+) -> Result<String, crate::CoreError> {
+    let mut path = thumbnail_path(asset_id, edge, version.clone())?;
+    path.push_str(if version.is_some() {
+        "&trash=1"
+    } else {
+        "?trash=1"
+    });
     Ok(path)
 }
 
@@ -474,6 +564,49 @@ mod tests {
         assert_eq!(asset.camera_model.as_deref(), Some("iPhone 15"));
         assert_eq!(asset.title.as_deref(), Some("Beach"));
         assert_eq!(asset.description, None);
+        assert!(asset.albums.is_empty() && asset.tags.is_empty() && asset.files.is_empty());
+        assert_eq!((asset.gps, asset.captured_offset_min), (None, None));
+        assert_eq!(asset.trashed_at, None);
+        assert!(!asset.copy);
+    }
+
+    #[test]
+    fn an_asset_in_full_reads_its_albums_tags_files_place_offset_and_trash_time() {
+        let asset = read_asset(
+            r#"{"id":"01J","mime":"image/heic","version":"3f2a","albums":["A1","A2"],"tags":["sea","sun"],"files":[{"role":"original","mime":"image/heic","size":2048,"content_hash":"ab12","name":"IMG_1.HEIC"},{"role":"live_video","mime":"video/quicktime","size":99,"content_hash":"cd34"}],"gps":{"lat":48.85,"lon":2.35},"captured_offset_min":-480,"trashed_at":"2026-12-01T10:00:00Z","copy":true}"#.into(),
+        )
+        .unwrap();
+        assert_eq!(asset.albums, vec!["A1", "A2"]);
+        assert_eq!(asset.tags, vec!["sea", "sun"]);
+        assert_eq!(asset.files.len(), 2);
+        assert_eq!(asset.files[0].role, "original");
+        assert_eq!(asset.files[0].size, 2048);
+        assert_eq!(asset.files[0].content_hash, "ab12");
+        assert_eq!(asset.files[0].name.as_deref(), Some("IMG_1.HEIC"));
+        assert_eq!(asset.files[1].name, None);
+        assert_eq!(
+            asset.gps,
+            Some(Gps {
+                lat: 48.85,
+                lon: 2.35
+            })
+        );
+        assert_eq!(asset.captured_offset_min, Some(-480));
+        assert_eq!(asset.trashed_at.as_deref(), Some("2026-12-01T10:00:00Z"));
+        assert!(asset.copy);
+    }
+
+    #[test]
+    fn a_trash_thumbnail_address_asks_for_the_trash() {
+        assert_eq!(
+            trash_thumbnail_path("01J".into(), 256, Some("3f2a".into())).unwrap(),
+            "t/01J/256?v=3f2a&trash=1"
+        );
+        assert_eq!(
+            trash_thumbnail_path("01J".into(), 1440, None).unwrap(),
+            "t/01J/1440?trash=1"
+        );
+        assert!(trash_thumbnail_path("01J".into(), 512, None).is_err());
     }
 
     #[test]
