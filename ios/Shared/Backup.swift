@@ -1,0 +1,367 @@
+import Foundation
+import Photos
+
+/// Which files of a photo are sent, and the request each goes in. The headers and the route come
+/// from the Rust core, so both apps send the same thing.
+enum Upload {
+    /// The originals: the photo or video as taken, and the video half of a Live Photo. Edits are
+    /// not sent; a RAW+JPEG pair's second file is not sent yet.
+    static func resources(of asset: PHAsset) -> [PHAssetResource] {
+        let all = PHAssetResource.assetResources(for: asset)
+        let original = all.first { $0.type == .photo } ?? all.first { $0.type == .video }
+        let paired = all.first { $0.type == .pairedVideo }
+        return [original, paired].compactMap { $0 }
+    }
+
+    /// The key a file is known by in the event log.
+    static func key(_ resource: PHAssetResource) -> String {
+        resourceKey(asset: resource.assetLocalIdentifier, resource: String(resource.type.rawValue))
+    }
+
+    /// One upload request. The body is the file, which the system adds.
+    static func request(for resource: PHAssetResource, livePhoto: Bool, uploads: URL, token: String) -> URLRequest {
+        var request = URLRequest(url: uploads)
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let group = livePhoto ? resource.assetLocalIdentifier : nil
+        for header in uploadHeaders(fileName: resource.fileName ?? "", group: group) {
+            request.setValue(header.value, forHTTPHeaderField: header.name)
+        }
+        return request
+    }
+}
+
+/// One run of the upload extension (or of the app's "queue now"), in Apple's order: deal with
+/// finished jobs first so their places are freed, then hand new files to the system, within a
+/// time budget, and say `.processing` only when more could be done right now.
+///
+/// A finished job is matched to its file through the event log (its `queued` event carries the
+/// job's identifier), never with `PHAssetResource.assetResource(forUploadJob:)`: that call can
+/// raise an exception Swift cannot catch (other apps saw it kill every run mid-acknowledge).
+struct JobPump {
+    let settings: Settings
+    let token: String
+    let who: String
+    /// Set by "Send what's missing": cancel the jobs in flight for files whose last upload
+    /// failed, so they are made again. After many failures in a row the system holds a job back
+    /// and does not send it, even once the server answers (seen 2026-12-03: 46 min and counting).
+    var cancelFailing = false
+
+    /// Time for making new jobs in one run; Apple publishes no budget.
+    static let budget: TimeInterval = 15
+    /// A job still not sent after this long is cancelled, and the file is queued again.
+    static let stuckAfter: TimeInterval = 24 * 3600
+
+
+    func run() -> PHBackgroundResourceUploadProcessingResult {
+        let started = Date()
+        guard let lock = Store.lock("pump") else {
+            note("another run is in progress")
+            return .completed
+        }
+        defer { Store.unlock(lock) }
+        let library = PHPhotoLibrary.shared()
+        let uploads: URL
+        do {
+            uploads = settings.server.appending(path: try uploadPath(slug: settings.slug))
+        } catch {
+            note("no upload route for library \(settings.slug): \(error)")
+            return .failure
+        }
+        var ledger = Ledger(events: EventLog.readAll())
+
+        // 1. Finished jobs: retry what failed for a passing reason, acknowledge the rest, and
+        //    record what happened only once the change is made.
+        let retryable = Set(ids(PHAssetResourceUploadJob.fetchJobs(action: .retry, options: nil)))
+        var finished: [(job: PHAssetResourceUploadJob, retry: Bool)] = []
+        var finishedNow = Set<String>()
+        // Files that failed in this run with fotela's own answer; only these ask for another run.
+        var answeredNow = Set<String>()
+        // A job the server refused with `log_in` while carrying this phone's current token means
+        // the token was revoked: nothing is retried or made until the person logs in again. One
+        // that carries an older token (made before logging in again) is retried with the new one.
+        var refusedLogin = false
+        PHAssetResourceUploadJob.fetchJobs(action: .acknowledge, options: nil).enumerateObjects { job, _, _ in
+            let refusal = job.state == .failed
+                && codeNeedsLogin(code: readUploadAnswer(headers: Self.headers(of: job) ?? [:]).code)
+            let stale = Self.carriesOtherToken(job, token: token)
+            if refusal && !stale { refusedLogin = true }
+            // While a refusal stands, the token in use is refused: nothing is retried with it.
+            let worth = ledger.needsLogin() != nil ? false : (refusal ? stale : Self.worthRetrying(job))
+            finished.append((job, retryable.contains(job.localIdentifier) && worth))
+        }
+        if !finished.isEmpty {
+            let records = finished.map { event(for: $0.job, retried: $0.retry, ledger: ledger) }
+            // Photos refuses a new job for a file whose job was acknowledged in the same run
+            // (PHPhotosErrorDomain -1, measured 2026-12-03); a later run may make one.
+            for record in records where record.kind == .failed {
+                guard let key = record.key else { continue }
+                finishedNow.insert(key)
+                if record.outcome != nil { answeredNow.insert(key) }
+            }
+            do {
+                try library.performChangesAndWait {
+                    for (job, retry) in finished {
+                        guard let change = PHAssetResourceUploadJobChangeRequest(for: job) else { continue }
+                        if retry {
+                            var destination = job.destination
+                            destination.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+                            change.retry(destination: destination)
+                        } else {
+                            change.acknowledge()
+                        }
+                    }
+                }
+                records.forEach(EventLog.append)
+                // Not if the person logged in again while this run was going: the token it holds is
+                // then an old one, and its refusal must not stop the loop again.
+                if refusedLogin && ledger.needsLogin() == nil && Token.load() == token {
+                    EventLog.append(Event(t: Date(), who: who, kind: .logIn,
+                                          detail: "the server refused this phone's token on an upload (log_in)"))
+                }
+                ledger = Ledger(events: EventLog.readAll())
+            } catch {
+                note("acknowledging \(finished.count) finished jobs failed: \(error)")
+            }
+        }
+
+        // Until the person logs in again, only finished jobs are dealt with: anything made now
+        // would carry the refused token.
+        if let refused = ledger.needsLogin() {
+            EventLog.append(Event(t: Date(), who: who, kind: .slept, count: 0,
+                                  detail: "completed; waiting for the person to log in again (refused \(refused.t.formatted(.iso8601))), finished \(finished.count)"))
+            return .completed
+        }
+
+        // 2. Jobs in flight; cancel the ones stuck for a day. Before iOS 26.5 the system does not
+        //    list its unfinished jobs: what the log handed over in the last day and has had no
+        //    final answer is taken to be in flight. Before 26.4 a job cannot be cancelled.
+        var inFlight = Set<String>()
+        var stuck: [PHAssetResourceUploadJob] = []
+        if #available(iOS 26.5, *) {
+            let failing = Set(ledger.failures().compactMap(\.key))
+            var unknown = 0
+            PHAssetResourceUploadJob.fetchJobs(action: .process, options: nil).enumerateObjects { job, _, _ in
+                // Made with a token from before logging in again: it would only be refused.
+                if Self.carriesOtherToken(job, token: token) {
+                    stuck.append(job)
+                    return
+                }
+                let queued = ledger.queued(job: job.localIdentifier)
+                if queued == nil { unknown += 1 }
+                guard let queued, let key = queued.key else { return }
+                let age = started.timeIntervalSince(queued.t)
+                if age > Self.stuckAfter || (cancelFailing && failing.contains(key) && age > 60) {
+                    stuck.append(job)
+                } else {
+                    inFlight.insert(key)
+                }
+            }
+            // If the platform's job identifiers did not match the ones logged at creation, every file
+            // would be queued again on each run: say so loudly.
+            if unknown > 0 { note("\(unknown) jobs in flight are not in the log") }
+            if !stuck.isEmpty {
+                do {
+                    try library.performChangesAndWait {
+                        for job in stuck { PHAssetResourceUploadJobChangeRequest(for: job)?.cancel() }
+                    }
+                    note("cancelled \(stuck.count) jobs \(cancelFailing ? "held back after failures, " : "")made with an earlier token or not sent for a day; their files are queued again")
+                } catch {
+                    note("cancelling \(stuck.count) stuck jobs failed: \(error)")
+                }
+            }
+        } else {
+            // Only the system's jobs: the app's own uploads ("fg") are no jobs of the system.
+            inFlight = Set(ledger.awaitingAnswer(now: started, withinSecs: UInt64(Self.stuckAfter))
+                .filter { $0.who != "fg" }.compactMap(\.key))
+        }
+
+        // 3. What is waiting, from the change history.
+        var discovery = Discovery.load()
+        guard let cutoff = settings.cutoff else { return .completed }
+        if let text = discovery.update(cutoff: cutoff, library: library) { note(text) }
+        do {
+            try discovery.save()
+        } catch {
+            note("saving the list of waiting photos failed: \(error)")
+            return .failure
+        }
+
+        // 4. New jobs, oldest first, while there is room and time. A Live Photo's two halves go
+        //    in the same run.
+        func count(_ action: PHAssetResourceUploadJob.Action) -> Int {
+            PHAssetResourceUploadJob.fetchJobs(action: action, options: nil).count
+        }
+        let used: Int
+        if #available(iOS 26.5, *) {
+            used = [count(.process), count(.acknowledge), count(.retry)].reduce(0, +)
+        } else {
+            used = inFlight.count + count(.acknowledge) + count(.retry)
+        }
+        var room = PHAssetResourceUploadJob.jobLimit - used
+        var todo: [(resource: PHAssetResource, live: Bool, taken: Date?)] = []
+        var settled = Set<String>()
+        var outOfTime = false
+        for id in discovery.pending {
+            if Date().timeIntervalSince(started) > Self.budget { outOfTime = true; break }
+            guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else {
+                settled.insert(id) // deleted from the library
+                continue
+            }
+            let resources = Upload.resources(of: asset)
+            // A photo leaves the list only when none of its files is wanted any more (on the
+            // server, refused, or given up); one with a job in flight stays, in case it fails.
+            if resources.allSatisfy({ !ledger.wanted(key: Upload.key($0)) }) {
+                settled.insert(id)
+                continue
+            }
+            let live = resources.contains { $0.type == .pairedVideo }
+            let needed = resources.filter {
+                let key = Upload.key($0)
+                return ledger.wanted(key: key) && !inFlight.contains(key) && !finishedNow.contains(key)
+            }
+            if needed.count > room { break }
+            todo += needed.map { ($0, live, asset.creationDate) }
+            room -= needed.count
+        }
+        // One batch; if Photos refuses it, each file on its own, so one refused file does not
+        // hold back the rest.
+        var made = 0
+        switch todo.isEmpty ? .made : make(todo, library: library, uploads: uploads) {
+        case .made: made = todo.count
+        case .full: break
+        case .refused where todo.count > 1:
+            for item in todo where make([item], library: library, uploads: uploads) == .made { made += 1 }
+        case .refused: break
+        }
+        if !settled.isEmpty {
+            discovery.pending.removeAll { settled.contains($0) }
+            try? discovery.save()
+        }
+
+        // More can be done if time ran out with room left, or if a file failed in this run and
+        // can be given a new job only in the next one: without `.processing` nothing would call
+        // the extension again until the next photo.
+        // A failure without fotela's answer (a proxy's 502, no network) does not: asking would
+        // bring the extension straight back to fail again (31 POSTs in 11 min, 2026-12-03). Such
+        // a file waits for the next photo, the app being opened, or "Send what's missing".
+        let deferred = answeredNow.filter { ledger.wanted(key: $0) }.count
+        let more = (outOfTime && room > 0 && !discovery.pending.isEmpty) || deferred > 0
+        EventLog.append(Event(t: Date(), who: who, kind: .slept, count: UInt32(made),
+                              detail: "\(more ? "processing" : "completed"); limit \(PHAssetResourceUploadJob.jobLimit), in use \(used), finished \(finished.count) (retried \(finished.filter(\.retry).count)), made \(made), cancelled \(stuck.count), deferred \(deferred), waiting \(discovery.pending.count), \(String(format: "%.1f", Date().timeIntervalSince(started))) s"))
+        return more ? .processing : .completed
+    }
+
+    /// Whether a failed job gets its one retry: always, unless fotela refused the file. An HTTP
+    /// error (a proxy's 502 while fotela restarts) comes back with `job.error` nil and no
+    /// status (measured 2026-12-03), so it cannot be told from a lasting failure; the retry
+    /// limit and `ATTEMPTS` bound what that costs.
+    static func worthRetrying(_ job: PHAssetResourceUploadJob) -> Bool {
+        switch readUploadAnswer(headers: Self.headers(of: job) ?? [:]).outcome {
+        case .skipped, .hashMismatch: false
+        default: true
+        }
+    }
+
+    /// Whether a job was made with another token than the phone's current one (before the person
+    /// logged in again). The token is compared, never logged.
+    static func carriesOtherToken(_ job: PHAssetResourceUploadJob, token: String) -> Bool {
+        // Only a readable bearer value that differs counts: if the system ever kept the header
+        // back or blanked it, no job would be taken for stale and cancelled.
+        guard let sent = job.destination.value(forHTTPHeaderField: "Authorization"), sent.hasPrefix("Bearer "),
+              sent.count > "Bearer ".count else { return false }
+        return sent != "Bearer \(token)"
+    }
+
+    /// The server's answer headers of a finished job; nil before iOS 26.4, which cannot read them.
+    static func headers(of job: PHAssetResourceUploadJob) -> [String: String]? {
+        if #available(iOS 26.4, *) { job.responseHeaderFields } else { nil }
+    }
+
+    /// Before iOS 26.4 a job has no identifier the log knows (no placeholder when it is made), so
+    /// a finished job is matched to its file by the resource it carries, through the `queued`
+    /// event the log has for that file. From 26.4 the log's job identifiers are used, never this.
+    static func queuedByResource(_ job: PHAssetResourceUploadJob, ledger: Ledger) -> Event? {
+        if #available(iOS 26.4, *) { return nil }
+        let resource = job.resource
+        let key = resourceKey(asset: resource.assetLocalIdentifier, resource: String(resource.type.rawValue))
+        return ledger.awaitingAnswer(now: Date(), withinSecs: UInt64.max).last { $0.key == key }
+    }
+
+    enum Made { case made, full, refused }
+
+    /// Makes one job per item in one change, and logs each.
+    private func make(_ items: [(resource: PHAssetResource, live: Bool, taken: Date?)], library: PHPhotoLibrary, uploads: URL) -> Made {
+        var jobIDs: [String?] = []
+        do {
+            try library.performChangesAndWait {
+                for item in items {
+                    let request = Upload.request(for: item.resource, livePhoto: item.live, uploads: uploads, token: token)
+                    if #available(iOS 26.4, *) {
+                        let change = PHAssetResourceUploadJobChangeRequest.creationRequestForJob(destination: request, resource: item.resource)
+                        jobIDs.append(change.placeholderForCreatedAssetResourceUploadJob?.localIdentifier)
+                    } else {
+                        // No placeholder before 26.4: the finished job is matched by its resource.
+                        PHAssetResourceUploadJobChangeRequest.createJob(destination: request, resource: item.resource)
+                        jobIDs.append(nil)
+                    }
+                }
+            }
+        } catch let error as PHPhotosError where error.code == .limitExceeded {
+            note("the system's job limit (\(PHAssetResourceUploadJob.jobLimit)) is full; nothing new was handed over")
+            return .full
+        } catch {
+            let names = items.map { $0.resource.fileName ?? "?" }.joined(separator: ", ")
+            note("making \(items.count) jobs (\(names)) failed: \(error)")
+            return .refused
+        }
+        for (item, job) in zip(items, jobIDs) {
+            EventLog.append(Event(t: Date(), who: who, kind: .queued, asset: item.resource.assetLocalIdentifier,
+                                  resource: String(item.resource.type.rawValue), name: item.resource.fileName,
+                                  taken: item.taken, job: job))
+        }
+        return .made
+    }
+
+    private func ids(_ result: PHFetchResult<PHAssetResourceUploadJob>) -> [String] {
+        var out: [String] = []
+        result.enumerateObjects { job, _, _ in out.append(job.localIdentifier) }
+        return out
+    }
+
+    private func event(for job: PHAssetResourceUploadJob, retried: Bool, ledger: Ledger) -> Event {
+        let queued = ledger.queued(job: job.localIdentifier) ?? Self.queuedByResource(job, ledger: ledger)
+        let headers = Self.headers(of: job)
+        let code = readUploadAnswer(headers: headers ?? [:]).code
+        var detail: [String] = []
+        if #available(iOS 26.4, *), let error = job.error as NSError? {
+            detail.append("error \(error.domain) \(error.code): \(error.localizedDescription)")
+        }
+        if let headers {
+            detail.append("headers: " + headers.keys.sorted().joined(separator: ","))
+        }
+        if queued == nil { detail.append("job not in the log") }
+        // A job cancelled here (stuck for a day) is noted, not counted as a failure of its file.
+        let kind: EventKind = switch job.state {
+        case .succeeded: .sent
+        case .failed: .failed
+        default: .note
+        }
+        detail.insert("job \(job.state.rawValue)", at: 0)
+        return Event(t: Date(), who: who, kind: kind, asset: queued?.asset, resource: queued?.resource, name: queued?.name,
+                     outcome: headers?["fotela-outcome"], assetId: headers?["fotela-asset"], isFinal: !retried,
+                     serverDate: headers?["date"], detail: detail.isEmpty ? nil : detail.joined(separator: "; "),
+                     job: job.localIdentifier, code: code)
+    }
+
+    private func note(_ text: String) {
+        EventLog.append(Event(t: Date(), who: who, kind: .note, detail: text))
+    }
+}
+
+extension PHAssetResource {
+    /// The file's name on the phone: `filename` from iOS 27, `originalFilename` before it.
+    var fileName: String? {
+        if #available(iOS 27.0, *) { filename } else { originalFilename }
+    }
+}

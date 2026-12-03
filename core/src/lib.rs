@@ -7,6 +7,29 @@
 
 uniffi::setup_scaffolding!();
 
+pub mod has;
+pub mod hash;
+pub mod ledger;
+pub mod library;
+pub mod upload;
+
+/// What can go wrong in the core.
+#[derive(Debug, thiserror::Error, uniffi::Error)]
+pub enum CoreError {
+    #[error("{message}")]
+    Io { message: String },
+    #[error("{message}")]
+    Invalid { message: String },
+}
+
+impl From<std::io::Error> for CoreError {
+    fn from(e: std::io::Error) -> Self {
+        Self::Io {
+            message: e.to_string(),
+        }
+    }
+}
+
 /// The `/api/v1` versions this core speaks. A server lists its own in
 /// `GET /api/v1`; the app uses the highest version both have.
 #[uniffi::export]

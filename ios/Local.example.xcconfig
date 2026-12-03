@@ -1,0 +1,10 @@
+// Copy to Local.xcconfig (git-ignored) and fill in.
+
+// The Apple developer team that signs the app (Xcode › Settings › Accounts, or the team of a
+// provisioning profile; not the id in the certificate's name).
+DEVELOPMENT_TEAM =
+
+// Written into the extension's Info.plist as BackgroundUploadURLBase: the server the background
+// uploads go to, such as https:/$()/photos.example:8445 (`$()` keeps `//` from starting a comment).
+// The prototype measures whether it must be the host the uploads really go to (plan §5.2 item 2).
+FOTELA_UPLOAD_URL_BASE =
