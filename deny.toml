@@ -1,5 +1,5 @@
 # What may ship inside the apps. The same allow-list as the server
-# (github.com/yangqi/fotela, deny.toml); a new licence is the user's decision.
+# (github.com/fotela-app/fotela, deny.toml); a new licence is the user's decision.
 [graph]
 all-features = true
 

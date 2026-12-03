@@ -1,6 +1,6 @@
 # fotela-apps
 
-The iOS and Android apps of [fotela](https://github.com/yangqi/fotela), a file-first personal
+The iOS and Android apps of [fotela](https://github.com/fotela-app/fotela), a file-first personal
 photo library. Their first job is automatic backup of the phone's photos to a fotela server you
 run yourself.
 
@@ -22,7 +22,7 @@ The two apps share no UI code. They share the core, the data in `shared/`, and t
 ## The contract with the server
 
 The apps rely only on what the server promises:
-[docs/reference/app-contract.md](https://github.com/yangqi/fotela/blob/main/docs/reference/app-contract.md)
+[docs/reference/app-contract.md](https://github.com/fotela-app/fotela/blob/main/docs/reference/app-contract.md)
 in the server repository. A client asks `GET /api/v1` first and uses only the versions and
 features listed there.
 
