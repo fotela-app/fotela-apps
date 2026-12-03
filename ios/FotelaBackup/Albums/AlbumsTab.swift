@@ -94,10 +94,16 @@ struct AlbumsTab: View {
     }
 
     private func load() async {
-        guard let client = state.client, let slug = state.slug else { return }
+        guard let client = state.client else { return }
         do {
-            albums = try await client.albums(slug: slug)
+            // Albums shown to this account are there even without a library of its own.
             sharedCount = try await client.shared().count
+            guard let slug = state.slug else {
+                albums = []
+                problem = nil
+                return
+            }
+            albums = try await client.albums(slug: slug)
             tagCount = try await client.tags(slug: slug).count
             let ids = try readIds(json: String(decoding: try await client.get(try collectionIdsPath(slug: slug, filter: .favorite)), as: UTF8.self))
             let first = try readPage(json: String(decoding: try await client.get(

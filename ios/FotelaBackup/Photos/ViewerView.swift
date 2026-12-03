@@ -6,7 +6,7 @@ struct ViewerView: View {
     let start: Int
     let client: LibraryClient
     let thumbnails: Thumbnails
-    /// Nil when opened by the old init; the bar then offers Share only.
+    /// Nil only if the viewer is built without a library; the bar then offers Share only.
     let state: LibraryState?
     let album: Album?
 
@@ -22,10 +22,6 @@ struct ViewerView: View {
     private enum ViewerSheet: String, Identifiable {
         case share, details, album
         var id: String { rawValue }
-    }
-
-    init(items: [TimelineItem], start: Int, client: LibraryClient, thumbnails: Thumbnails) {
-        self.init(items: items, start: start, client: client, thumbnails: thumbnails, state: nil, album: nil)
     }
 
     private init(items: [TimelineItem], start: Int, client: LibraryClient, thumbnails: Thumbnails,

@@ -5,8 +5,8 @@ photo library. Their first job is automatic backup of the phone's photos to a fo
 run yourself.
 
 **Status:** nothing to install yet. This repository holds the shared Rust core and the place for
-the two apps; the iOS app's first version backs up and shows the server's libraries (plan P9 in
-the server repository), not yet tested on a phone.
+the two apps; the iOS app backs up and shows, organises and searches the server's libraries (plan P9 in the
+server repository), not yet tested on a phone.
 
 ## Layout
 

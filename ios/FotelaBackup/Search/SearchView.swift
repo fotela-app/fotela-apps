@@ -29,7 +29,9 @@ struct SearchView: View {
             .scrollContentBackground(.hidden)
             .background(Palette.bg)
             .navigationTitle("Search")
-            .searchable(text: $query, prompt: "Search tags, albums and dates")
+            // Always shown under the title: a field the tab bar would hold does not appear on every iOS.
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
+                        prompt: "Search tags, albums and dates")
         }
         .task(id: "\(state.slug ?? "") \(state.generation)") { await load() }
         .onChange(of: query) { _, new in found = search(query: new, candidates: candidates) }
