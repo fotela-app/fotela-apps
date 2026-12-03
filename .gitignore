@@ -1,0 +1,26 @@
+/target
+
+# Android
+.gradle/
+build/
+local.properties
+*.apk
+*.aab
+
+# iOS
+xcuserdata/
+DerivedData/
+*.xcuserstate
+
+# Bindings generated from core/ at build time
+/android/**/generated/
+/ios/**/Generated/
+
+.DS_Store
+.idea/
+
+# Working material kept on the maintainer's machine, not published.
+/HANDOFF.md
+/AGENTS.md
+/.claude/
+/.agents/
