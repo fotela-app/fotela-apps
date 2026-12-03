@@ -40,7 +40,7 @@ struct AlbumView: View {
                     }
                 }
             }
-            .readWidth($width)
+            .readScrollWidth($width)
             .padding(.bottom, selection.on ? 90 : 0)
         }
         .background(Palette.bg)

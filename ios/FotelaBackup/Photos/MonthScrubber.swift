@@ -22,10 +22,9 @@ struct MonthScrubber: View {
                 Text(Dates.monthShort(months[index]))
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Palette.ink)
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, 12)
                     .frame(height: height)
                     .glassEffect(.regular, in: Capsule())
-                    .position(x: geo.size.width - 6, y: height / 2 + fraction * track)
                     .opacity(visible || dragged != nil ? 1 : 0)
                     .animation(.easeOut(duration: 0.25), value: visible)
                     .allowsHitTesting(visible || dragged != nil)
@@ -43,6 +42,10 @@ struct MonthScrubber: View {
                     )
                     .accessibilityLabel("Month")
                     .accessibilityValue(Dates.monthShort(months[index]))
+                    // Its right edge 6 pt in from the screen's, all of it on screen.
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.trailing, 6)
+                    .offset(y: fraction * track)
             }
         }
         .coordinateSpace(.named("scrubber"))

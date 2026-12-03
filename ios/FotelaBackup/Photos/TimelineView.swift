@@ -140,7 +140,7 @@ struct TimelineView<Header: View>: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .readWidth($width)
+                .readScrollWidth($width)
             }
             .coordinateSpace(.named("timeline"))
             .background(Palette.bg)

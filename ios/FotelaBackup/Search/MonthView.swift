@@ -29,7 +29,7 @@ struct MonthView: View {
                     ProgressView().frame(maxWidth: .infinity).padding()
                 }
             }
-            .readWidth($width)
+            .readScrollWidth($width)
             .padding(.horizontal, 8)
         }
         .background(Palette.bg)
