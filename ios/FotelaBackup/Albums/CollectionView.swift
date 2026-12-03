@@ -28,7 +28,7 @@ struct CollectionView: View {
                     }
                 }
             }
-            .readWidth($width)
+            .readScrollWidth($width)
         }
         .background(Palette.bg)
         .navigationTitle(title)

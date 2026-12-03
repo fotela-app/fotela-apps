@@ -56,7 +56,7 @@ struct TrashView: View {
                     }
                 }
             }
-            .readWidth($width)
+            .readScrollWidth($width)
             .padding(.bottom, state.canWrite && !items.isEmpty ? 100 : 20)
         }
         .background(Palette.bg)

@@ -19,7 +19,7 @@ final class Selection {
 
 /// Pictures in justified rows, as the web page lays them out: every full row exactly `width` wide,
 /// each picture at its own width ÷ height. Put it inside a `LazyVStack(spacing: PictureRows.gap)`
-/// (rows are lazy there); give it the content width (see `readWidth`).
+/// (rows are lazy there); give it the width to fill (see `readScrollWidth`).
 struct PictureRows: View {
     static let gap: CGFloat = 3
 
@@ -125,5 +125,14 @@ extension View {
     /// Keeps `width` equal to this view's width.
     func readWidth(_ width: Binding<CGFloat>) -> some View {
         onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width.wrappedValue = $0 }
+    }
+
+    /// Keeps `width` equal to the visible width of the scroll view this view is in (its own width
+    /// when in none). Not the content's own width: rows sized to that keep the content as wide, so
+    /// once wider than the screen it would never come back and the right-hand pictures stay cut off.
+    func readScrollWidth(_ width: Binding<CGFloat>) -> some View {
+        onGeometryChange(for: CGFloat.self) { $0.bounds(of: .scrollView)?.width ?? $0.size.width } action: {
+            width.wrappedValue = $0
+        }
     }
 }
