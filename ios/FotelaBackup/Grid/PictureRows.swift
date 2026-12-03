@@ -108,7 +108,11 @@ struct Tile: View {
             .accessibilityElement()
             .accessibilityLabel(item.name ?? "Photo")
             .accessibilityAddTraits(picked ? [.isButton, .isSelected] : .isButton)
-            .task(id: item.version) { image = await thumbnails.image(for: item, edge: 256, trash: trash) }
+            .task(id: "\(item.id)/\(item.version)/\(trash)") {
+                let loaded = await thumbnails.image(for: item, edge: 256, trash: trash)
+                // A cancelled load must not overwrite what the next one already set.
+                if !Task.isCancelled { image = loaded }
+            }
     }
 
     static func duration(_ ms: UInt64) -> String {

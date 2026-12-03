@@ -1,11 +1,50 @@
 import SwiftUI
 
 /// The pictures of one collection of the library viewed: Favourites, a tag, or No date.
-/// PLACEHOLDER: brief 08 builds it.
 struct CollectionView: View {
     let state: LibraryState
     let title: String
     let filter: Filter
 
-    var body: some View { Text(title) }
+    @State private var items: [TimelineItem] = []
+    @State private var loaded = false
+    @State private var problem: String?
+    @State private var width: CGFloat = 0
+    @State private var opened: Opened?
+
+    private struct Opened: Identifiable { let id = UUID(); let start: Int }
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: PictureRows.gap) {
+                VStack(alignment: .leading, spacing: 4) {
+                    if loaded { Text(DayHeading.items(items.count)).font(.system(size: 14)).foregroundStyle(Palette.muted).monospacedDigit() }
+                    if let problem { Text(problem).font(.system(size: 14)).foregroundStyle(Palette.danger) }
+                }
+                .padding(.horizontal, 16).padding(.bottom, 10)
+                if let thumbnails = state.thumbnails, width > 0 {
+                    PictureRows(items: items, width: width, thumbnails: thumbnails) { item in
+                        if let start = items.firstIndex(where: { $0.id == item.id }) { opened = Opened(start: start) }
+                    }
+                }
+            }
+            .readWidth($width)
+        }
+        .background(Palette.bg)
+        .navigationTitle(title)
+        .fullScreenCover(item: $opened) { o in
+            if let v = ViewerView(items: items, start: o.start, state: state) { v }
+        }
+        .task(id: [state.generation.description, state.slug ?? ""]) {
+            guard let client = state.client, let slug = state.slug else { return }
+            do {
+                items = try await client.collection(slug: slug, filter: filter)
+                loaded = true
+                problem = nil
+            } catch {
+                problem = LibraryState.message(error)
+            }
+        }
+        .refreshable { await state.refresh() }
+    }
 }

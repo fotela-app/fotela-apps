@@ -119,6 +119,8 @@ enum Dates {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.timeZone = utc
+        f.calendar = Calendar(identifier: .gregorian)
+        f.calendar.timeZone = utc
         f.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
         return f.date(from: String(text.prefix(19)))
     }

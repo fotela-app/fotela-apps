@@ -123,11 +123,15 @@ struct LibraryClient: Sendable {
     func downloadOriginal(_ item: TimelineItem) async throws -> URL {
         let (temp, response) = try await URLSession.shared.download(for: request(originalPath(assetId: item.id, liveVideo: false)))
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else { throw ServerError(status: status, code: nil, message: "the original could not be read") }
+        guard (200..<300).contains(status) else {
+            try? FileManager.default.removeItem(at: temp)
+            throw ServerError(status: status, code: nil, message: "the original could not be read")
+        }
         let folder = FileManager.default.temporaryDirectory.appending(path: "share-\(item.id)")
         try? FileManager.default.removeItem(at: folder)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let name = (item.name?.isEmpty == false ? item.name! : item.id).replacingOccurrences(of: "/", with: "_")
+        var name = (item.name ?? "").replacingOccurrences(of: "/", with: "_")
+        if name.isEmpty || name == "." || name == ".." { name = item.id }
         let target = folder.appending(path: name)
         try FileManager.default.moveItem(at: temp, to: target)
         return target
