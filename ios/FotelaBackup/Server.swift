@@ -1,0 +1,108 @@
+import Foundation
+
+/// The routes of the app contract the app itself calls (the uploads are made by the system).
+/// Decisions are made by the status and the error's `code`, never by its text.
+struct ServerError: Error, LocalizedError {
+    var status: Int
+    var code: String?
+    var message: String
+
+    var errorDescription: String? {
+        switch (status, code) {
+        case (401, "wrong_login"): "The login name or the password is wrong."
+        case (401, _): "The server asks to log in again."
+        case (403, "wrong_host"): "The server is not set up to be reached by this address (its --origin)."
+        case (409, "no_account"): "The server has no account yet. Set one up on the server first."
+        case (409, "too_many_devices"): "This account already has 50 devices. Remove one on the server's page."
+        case (429, _): "Too many attempts. Wait a moment and try again."
+        default: "The server answered \(status)\(code.map { " (\($0))" } ?? ""): \(message)"
+        }
+    }
+}
+
+struct Library: Decodable, Sendable, Identifiable, Hashable {
+    var library_id: String
+    var slug: String
+    var name: String
+    var level: String
+    var uploads: Bool
+    var id: String { library_id }
+    var takesUploads: Bool { uploads && level != "reader" }
+}
+
+struct Server: Sendable {
+    var base: URL
+    var token: String?
+
+    private struct Discovery: Decodable { var versions: [Int]; var features: [String] }
+    private struct Login: Decodable { var token: String; var device_id: String }
+    private struct Libraries: Decodable { var libraries: [Library] }
+    private struct Session: Decodable { struct Account: Decodable { var login: String }; var account: Account? }
+    private struct Failure: Decodable { var error: String; var code: String? }
+
+    /// `GET /api/v1`: the server must speak version 1 and take uploads.
+    func discover() async throws {
+        let d: Discovery = try await send("GET", "api/v1")
+        guard d.versions.contains(1), d.features.contains("uploads") else {
+            throw ServerError(status: 0, code: nil, message: "this server does not speak version 1 with uploads; update one of the two")
+        }
+    }
+
+    func logIn(login: String, password: String, deviceName: String) async throws -> (token: String, deviceID: String) {
+        let body = try JSONSerialization.data(withJSONObject: ["login": login, "password": password, "name": deviceName])
+        let l: Login = try await send("POST", "api/v1/devices", body: body)
+        return (l.token, l.device_id)
+    }
+
+    /// Whether the server knows this phone's token. Throws when the server does not answer.
+    func session() async throws -> Bool {
+        let s: Session = try await send("GET", "api/v1/session")
+        return s.account != nil
+    }
+
+    func libraries() async throws -> [Library] {
+        let l: Libraries = try await send("GET", "api/v1/libraries")
+        return l.libraries
+    }
+
+    /// `POST /api/v1/libraries/{slug}/has`: which of these content hashes (at most 1000) the
+    /// library lacks, has purged for good, or holds in the trash. Request and answer are the core's.
+    func has(slug: String, hashes: [String]) async throws -> HasAnswer {
+        let body = Data(try hasRequestBody(hashes: hashes).utf8)
+        let data = try await raw("POST", try hasPath(slug: slug), body: body)
+        return try readHasAnswer(json: String(decoding: data, as: UTF8.self))
+    }
+
+    /// A device deleting itself with its own token is how an app logs out.
+    func logOut(deviceID: String) async throws {
+        let _: Empty = try await send("DELETE", "api/v1/devices/\(deviceID)", body: Data())
+    }
+
+    private struct Empty: Decodable {}
+
+    private func send<T: Decodable>(_ method: String, _ path: String, body: Data? = nil) async throws -> T {
+        let data = try await raw(method, path, body: body)
+        if data.isEmpty, let empty = Empty() as? T { return empty }
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+
+    /// The answer's body for a status in 200–299; a `ServerError` from its status and code otherwise.
+    private func raw(_ method: String, _ path: String, body: Data? = nil) async throws -> Data {
+        var request = URLRequest(url: base.appending(path: path))
+        request.httpMethod = method
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.timeoutInterval = 15
+        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        if let body {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = body
+        }
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else {
+            let f = try? JSONDecoder().decode(Failure.self, from: data)
+            throw ServerError(status: status, code: f?.code, message: f?.error ?? "no error text")
+        }
+        return status == 204 ? Data() : data
+    }
+}

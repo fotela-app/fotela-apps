@@ -1,0 +1,32 @@
+#!/bin/sh
+# Builds the Rust core (core/) for iOS into ios/Generated/, which is not checked in:
+#   FotelaCore.xcframework   the static library for the phone and the simulator, with its C header
+#   Swift/fotela_app_core.swift   the Swift bindings UniFFI writes, compiled into both targets
+# Run it before `xcodegen generate`, and again after the core changes.
+set -eu
+cd "$(dirname "$0")/.."
+export PATH="$HOME/.cargo/bin:$PATH"
+# The same floor as project.yml, for rustc and for the C that blake3 compiles.
+export IPHONEOS_DEPLOYMENT_TARGET=27.0
+
+out=ios/Generated
+rm -rf "$out"
+mkdir -p "$out/Swift" "$out/Headers"
+
+for target in aarch64-apple-ios aarch64-apple-ios-sim; do
+	cargo build --release --locked -p fotela-app-core --lib --target "$target"
+done
+
+cargo run --release --locked --features bindgen --bin uniffi-bindgen -- generate \
+	--library target/aarch64-apple-ios/release/libfotela_app_core.a \
+	--language swift --out-dir "$out/bindgen"
+mv "$out/bindgen/fotela_app_core.swift" "$out/Swift/"
+mv "$out/bindgen/fotela_app_coreFFI.h" "$out/Headers/"
+mv "$out/bindgen/fotela_app_coreFFI.modulemap" "$out/Headers/module.modulemap"
+rm -rf "$out/bindgen"
+
+xcodebuild -create-xcframework \
+	-library target/aarch64-apple-ios/release/libfotela_app_core.a -headers "$out/Headers" \
+	-library target/aarch64-apple-ios-sim/release/libfotela_app_core.a -headers "$out/Headers" \
+	-output "$out/FotelaCore.xcframework" >/dev/null
+echo "built $out/FotelaCore.xcframework and $out/Swift/fotela_app_core.swift"

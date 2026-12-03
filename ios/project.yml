@@ -1,0 +1,56 @@
+# The iOS app's project. `./build-core.sh` builds the Rust core into Generated/, then
+# `xcodegen generate` (in this folder) writes FotelaBackup.xcodeproj; neither is checked in.
+name: FotelaBackup
+options:
+  bundleIdPrefix: app.fotela
+  deploymentTarget:
+    iOS: "26.1"
+  createIntermediateGroups: true
+# Local.xcconfig (not checked in; copy Local.example.xcconfig) holds DEVELOPMENT_TEAM and
+# FOTELA_UPLOAD_URL_BASE, the values that belong to one person's account and server.
+configFiles:
+  Debug: Local.xcconfig
+  Release: Local.xcconfig
+settings:
+  base:
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    # The core is built for Apple-silicon simulators only (build-core.sh).
+    "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
+targets:
+  FotelaBackup:
+    type: application
+    platform: iOS
+    sources: [FotelaBackup, Shared, Generated/Swift]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.fotela.ios
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: fotela
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: fotela copies your photos and videos to the fotela server you set up, and nowhere else.
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        CODE_SIGN_ENTITLEMENTS: FotelaBackup/FotelaBackup.entitlements
+    dependencies:
+      - target: UploadExtension
+        embed: true
+      - framework: Generated/FotelaCore.xcframework
+        embed: false
+  UploadExtension:
+    type: extensionkit-extension
+    platform: iOS
+    sources: [UploadExtension, Shared, Generated/Swift]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.fotela.ios.upload
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: UploadExtension/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: fotela backup
+        CODE_SIGN_ENTITLEMENTS: UploadExtension/UploadExtension.entitlements
+    dependencies:
+      - framework: Generated/FotelaCore.xcframework
+        embed: false

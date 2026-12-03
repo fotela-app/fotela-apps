@@ -15,3 +15,9 @@ publish = false
 # following a branch.
 fotela-protocol = { git = "https://github.com/yangqi/fotela", rev = "09bc8f13fc0f2bd79a9060c3692cba48ffe0d1ad" }
 uniffi = "0.33"
+# The same crates the server hashes and reads times with.
+blake3 = "1.8"
+jiff = { version = "1", default-features = false, features = ["std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"

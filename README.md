@@ -5,13 +5,14 @@ photo library. Their first job is automatic backup of the phone's photos to a fo
 run yourself.
 
 **Status:** nothing to install yet. This repository holds the shared Rust core and the place for
-the two apps; the first prototype is backup only (plan P9 in the server repository).
+the two apps; the iOS app's first version backs up and shows the server's libraries (plan P9 in
+the server repository), not yet tested on a phone.
 
 ## Layout
 
 | Folder | What it holds |
 |---|---|
-| `core/` | The Rust crate both apps call through [UniFFI](https://mozilla.github.io/uniffi-rs/): the protocol, hashing, the upload state machine, following the changes feed. It reads the server's formats from `fotela-protocol` in the server repository, pinned in `Cargo.toml` |
+| `core/` | The Rust crate both apps call through [UniFFI](https://mozilla.github.io/uniffi-rs/): the upload request and its answer, the backup's event log and ledger, hashing; later following the changes feed. It reads the server's formats from `fotela-protocol` in the server repository, pinned in `Cargo.toml` |
 | `shared/` | Data both apps use: design tokens, strings, contract fixtures |
 | `android/` | The Android app (Kotlin, Jetpack Compose) |
 | `ios/` | The iOS app (Swift, SwiftUI) |
