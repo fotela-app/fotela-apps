@@ -1,0 +1,288 @@
+import Combine
+import Photos
+import SwiftUI
+
+/// The sheet the avatar at the top of Photos opens: the account, backup, the library viewed, the
+/// server.
+struct AccountSheet: View {
+    @Bindable var model: AppModel
+    let state: LibraryState
+
+    @Environment(\.dismiss) private var dismiss
+    private let tick = Timer.publish(every: 5, on: .main, in: .common).autoconnect()
+    @State private var loggingInAgain = false
+    @State private var askingScope = false
+    @State private var askingForegroundScope = false
+    @State private var askingLogOut = false
+    @State private var shared: [Album] = []
+    @State private var sharedProblem: String?
+
+    private var host: String { model.settings.map { $0.server.host() ?? $0.server.absoluteString } ?? "" }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                head
+                shownToYou
+                backup
+                library
+                server
+                #if DEBUG
+                events
+                #endif
+            }
+            .scrollContentBackground(.hidden)
+            .background(Palette.bg)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { dismiss() } label: { Image(systemName: "xmark") }
+                        .accessibilityLabel("Close")
+                }
+            }
+            .refreshable { model.refresh(); await model.check() }
+            .onAppear { model.refresh() }
+            .onReceive(tick) { _ in model.refresh() }
+            .task(id: state.generation) { await loadShared() }
+            .sheet(isPresented: $loggingInAgain) {
+                NavigationStack { LogInAgainView(model: model) }
+            }
+        }
+        .presentationDetents([.large])
+        .background(Palette.bg)
+    }
+
+    private func loadShared() async {
+        guard let client = state.client else { shared = []; return }
+        do {
+            shared = try await client.shared()
+            sharedProblem = nil
+        } catch {
+            sharedProblem = LibraryState.message(error)
+        }
+    }
+
+    // MARK: Head
+
+    private var head: some View {
+        VStack(spacing: 4) {
+            let name = state.accountName ?? model.settings?.login ?? ""
+            Avatar(name: name, size: 64)
+                .padding(.bottom, 8)
+            Text(name).font(.system(size: 22, weight: .bold)).foregroundStyle(Palette.ink)
+            if let current = state.current {
+                Text(DayHeading.items(Int(current.dated) + Int(current.undated)))
+                    .font(.system(size: 15)).foregroundStyle(Palette.muted).monospacedDigit()
+            }
+            statusLine.padding(.top, 6)
+            if let problem = model.problem {
+                Text(problem).font(.system(size: 14)).foregroundStyle(Palette.danger)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+    }
+
+    @ViewBuilder private var statusLine: some View {
+        if model.needsLogin {
+            Text("Backup has stopped · \(model.status.waiting) waiting")
+                .font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.danger)
+            Text("The server no longer accepts this phone. Photos taken meanwhile are kept for later.")
+                .font(.system(size: 14)).foregroundStyle(Palette.muted)
+            Button("Log in again") { loggingInAgain = true }
+                .buttonStyle(.wideFill).padding(.top, 8)
+        } else if let down = model.status.unreachable {
+            Text("The server has not answered since \(down.t.formatted(date: .omitted, time: .shortened))")
+                .font(.system(size: 15)).foregroundStyle(Palette.danger)
+            if let why = down.detail {
+                Text(why).font(.system(size: 14)).foregroundStyle(Palette.muted)
+            }
+        } else if let flight = model.status.inFlight, flight.heldBack > 0 {
+            let since = flight.oldestHeld.map { " since \($0.formatted(.relative(presentation: .named)))" } ?? ""
+            Text("\(flight.heldBack) held back by iOS\(since)")
+                .font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.warnInk)
+            Text("The server answers, but iOS has not sent these for over 30 minutes.")
+                .font(.system(size: 14)).foregroundStyle(Palette.muted)
+            Button("Send what's missing") { Task { await model.sendMissing() } }
+                .buttonStyle(.wideSoft).disabled(model.busy).padding(.top, 8)
+            if let result = model.sendResult {
+                Text(result).font(.system(size: 14)).foregroundStyle(Palette.muted)
+            }
+        } else if let flight = model.status.inFlight, flight.sending > 0 {
+            Text("Sending \(flight.sending) to \(host)")
+                .font(.system(size: 15)).foregroundStyle(Palette.muted).monospacedDigit()
+            ProgressView().progressViewStyle(.linear).tint(Palette.accent)
+                .frame(width: 220).padding(.top, 4)
+        } else if model.backlogRunning, let left = model.backlogLeft {
+            Text("Checking older photos with the server: \(left) left")
+                .font(.system(size: 15)).foregroundStyle(Palette.muted).monospacedDigit()
+        } else {
+            if let t = model.status.lastReached {
+                Text("Backed up to \(host) \(t.formatted(.relative(presentation: .named)))")
+                    .font(.system(size: 15)).foregroundStyle(Palette.muted)
+            } else {
+                Text("Nothing backed up yet").font(.system(size: 15)).foregroundStyle(Palette.muted)
+            }
+            if model.loggedIn && !model.extensionUsable {
+                Text(model.settings?.cutoff == nil
+                     ? "Choose which photos to back up"
+                     : model.foregroundActive ? "Sending from the app while it is open"
+                     : model.photoAccess == .limited
+                        ? "Photos are sent only while the app is open, because access is limited to selected photos"
+                        : "Photos are sent only while the app is open")
+                    .font(.system(size: 14)).foregroundStyle(Palette.muted)
+            }
+        }
+    }
+
+    // MARK: Shown to you
+
+    @ViewBuilder private var shownToYou: some View {
+        if !shared.isEmpty || sharedProblem != nil {
+            Section {
+                if !shared.isEmpty {
+                    NavigationLink {
+                        ShownToYouView(state: state, albums: shared)
+                    } label: {
+                        Text("Shown to you").font(.system(size: 20, weight: .bold)).foregroundStyle(Palette.ink)
+                    }
+                    ForEach(shared.prefix(2), id: \.albumId) { album in
+                        NavigationLink {
+                            AlbumView(state: state, albumId: album.albumId)
+                        } label: {
+                            SharedAlbumRow(state: state, album: album)
+                        }
+                    }
+                }
+                if let why = sharedProblem {
+                    Text(why).foregroundStyle(Palette.danger)
+                }
+            }
+        }
+    }
+
+    // MARK: Backup
+
+    private var scopeMessage: some View {
+        Text("Older photos are first checked with the server while this app is open, so what it already has is not sent again. This is asked once.")
+    }
+
+    private var whichPhotos: String {
+        guard let s = model.settings, let cutoff = s.cutoff else { return "Not chosen yet" }
+        return s.scope == .everything ? "Everything" : "From \(cutoff.formatted(date: .abbreviated, time: .omitted))"
+    }
+
+    private var backgroundUpload: String {
+        if model.extensionUsable { return "On" }
+        return model.photoAccess == .authorized ? "Off" : "Only while open"
+    }
+
+    private var backup: some View {
+        Section {
+            switch model.photoAccess {
+            case .authorized:
+                Toggle("Back up this phone", isOn: Binding(get: { model.backgroundOn }, set: { on in
+                    if on && model.asksScope { askingScope = true } else { model.setBackground(on) }
+                }))
+                .confirmationDialog("Which photos should be backed up?", isPresented: $askingScope, titleVisibility: .visible) {
+                    Button("Only photos taken from now on") { model.setBackground(true, scope: .fromNow) }
+                    Button("Everything, older photos too") { model.setBackground(true, scope: .everything) }
+                } message: { scopeMessage }
+            case .notDetermined:
+                Button("Allow access to all photos") { Task { await model.askForPhotos() } }
+            default:
+                Text("Background backup needs access to all photos. Change it in Settings › Privacy › Photos.")
+                    .foregroundStyle(Palette.danger)
+            }
+            if model.settings?.cutoff == nil && model.settings != nil {
+                Button {
+                    if model.extensionUsable { askingScope = true } else { askingForegroundScope = true }
+                } label: {
+                    LabeledContent("Which photos", value: whichPhotos)
+                }
+                .foregroundStyle(Palette.ink)
+                .confirmationDialog("Which photos should be backed up?", isPresented: $askingForegroundScope, titleVisibility: .visible) {
+                    Button("Only photos taken from now on") { model.chooseScope(.fromNow) }
+                    Button("Everything, older photos too") { model.chooseScope(.everything) }
+                } message: { scopeMessage }
+            } else {
+                LabeledContent("Which photos", value: whichPhotos)
+            }
+            LabeledContent("Background upload", value: backgroundUpload)
+            NavigationLink {
+                NotSentView(model: model)
+            } label: {
+                LabeledContent("Not sent", value: "\(model.status.waiting + model.status.failures.count)")
+                    .monospacedDigit()
+            }
+        } header: {
+            Text("Backup")
+        }
+    }
+
+    // MARK: Library
+
+    private var library: some View {
+        Section {
+            ForEach(state.libraries, id: \.slug) { info in
+                Button { state.choose(info.slug) } label: {
+                    HStack {
+                        Text(info.name).foregroundStyle(Palette.ink)
+                        Spacer()
+                        if info.slug == state.slug {
+                            Image(systemName: "checkmark").foregroundStyle(Palette.accent)
+                        }
+                    }
+                }
+                .accessibilityAddTraits(info.slug == state.slug ? .isSelected : [])
+            }
+        } header: {
+            Text("Library")
+        } footer: {
+            if let name = model.settings?.libraryName {
+                Text("Backup goes to \(name).")
+            }
+        }
+    }
+
+    // MARK: Server
+
+    private var server: some View {
+        Section {
+            LabeledContent(host, value: model.settings?.login ?? "")
+            Button("Log out of this phone", role: .destructive) { askingLogOut = true }
+                .foregroundStyle(Palette.danger)
+                .confirmationDialog("Log out of this phone?", isPresented: $askingLogOut, titleVisibility: .visible) {
+                    Button("Log out", role: .destructive) { Task { await model.logOut() } }
+                }
+        } header: {
+            Text("Server")
+        }
+    }
+
+    // MARK: Debug
+
+    #if DEBUG
+    private var events: some View {
+        Section {
+            LabeledContent("Extension last ran") {
+                Text(model.status.lastWake.map { $0.formatted(.relative(presentation: .named)) } ?? "never")
+            }
+            ShareLink("Share the event log", item: EventLog.file)
+            ForEach(Array(model.events.suffix(40).reversed().enumerated()), id: \.offset) { _, e in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(e.t.formatted(date: .omitted, time: .standard)) \(e.who) \(String(describing: e.kind)) \(e.outcome ?? "")")
+                        .font(.caption.monospaced())
+                    if let line = e.name ?? e.detail {
+                        Text(line).font(.caption2).foregroundStyle(Palette.muted)
+                    }
+                }
+            }
+        } header: {
+            Text("Events")
+        }
+    }
+    #endif
+}

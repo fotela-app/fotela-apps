@@ -20,21 +20,43 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 struct FotelaBackupApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model = AppModel()
+    @State private var state = LibraryState()
+    @State private var setupOpen = false
     @Environment(\.scenePhase) private var phase
+    /// "Not now" on the setup screen: not shown again until the next login.
+    @AppStorage("setup.notNow") private var setupNotNow = false
 
     var body: some Scene {
         WindowGroup {
-            if model.loggedIn {
-                TabView {
-                    Tab("Photos", systemImage: "photo.on.rectangle") {
-                        PhotosTab(model: model)
+            Group {
+                if !model.loggedIn {
+                    LoginView(model: model)
+                } else if (model.asksScope && !setupNotNow) || setupOpen {
+                    // Stays up until Start backup went through or Not now: a problem from turning
+                    // backup on is shown here, not hidden by the tabs.
+                    SetupView(model: model) {
+                        setupOpen = false
+                        if model.asksScope { setupNotNow = true }
                     }
-                    Tab("Backup", systemImage: "arrow.up.circle") {
-                        NavigationStack { StatusView(model: model) }
+                    .onAppear { setupOpen = true }
+                } else {
+                    TabView {
+                        Tab("Photos", systemImage: "photo.on.rectangle") {
+                            PhotosTab(model: model, state: state)
+                        }
+                        Tab("Albums", systemImage: "rectangle.stack") {
+                            AlbumsTab(state: state)
+                        }
+                        Tab(role: .search) {
+                            SearchView(state: state)
+                        }
                     }
                 }
-            } else {
-                NavigationStack { LoginView(model: model) }
+            }
+            .tint(Palette.accent)
+            .task(id: model.settings) {
+                if model.settings == nil { setupNotNow = false; setupOpen = false }
+                await state.load(settings: model.settings)
             }
         }
         .onChange(of: phase, initial: true) { _, now in model.setActive(now == .active) }

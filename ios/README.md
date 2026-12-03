@@ -10,20 +10,31 @@ Swift 6 and SwiftUI, iOS 26.1 and newer. The extension speaks both of Apple's pr
 where one is missing the app falls back (the event log stands in for the job list before 26.5,
 the server's answer headers are read only from 26.4). Two targets:
 
-- `FotelaBackup` (`app.fotela.ios`), two tabs:
-  - **Photos**: a library the account can read, newest first by month, from the server's months
-    routes; thumbnails from `/t/` through the URL cache; a viewer that swipes, zooms, plays
-    videos and Live Photos from `/o/`, and shows an asset's details. Nothing is kept on the
-    phone beyond the HTTP cache.
-  - **Backup**: log in as a device, ask for access to all photos, switch background upload on,
-    and show what happened: when the last photo reached the server, how many are being sent and
-    how many the system has held back, what is waiting, and what failed (D23 S6). Switching on
-    asks once: photos from now on, or everything. With everything, older photos are checked
-    against the server's `has` while the app is open, so what the server already holds (from
-    Takeout, a watched folder) is not sent again; an original only in iCloud is sent unchecked.
-    When the server stops accepting the phone's token, backup stops and says so, and "Log in
-    again" keeps what is waiting. With access limited to selected photos, or background upload
-    off, the app sends photos itself while it is open, through a background `URLSession`.
+- `FotelaBackup` (`app.fotela.ios`): log in as a device, then (once) choose what to back up;
+  then two tabs and a search button, all reading the library viewed (chosen in the account
+  sheet; backup always goes to the library chosen at login). Nothing is kept on the phone beyond
+  the HTTP cache.
+  - **Photos**: days in justified rows as on the web page, months loaded as they come into view,
+    a month scrubber, and Select (or "Select day") to share originals, add to an album,
+    favourite, tag or move to the trash. A tap opens the viewer: it swipes, zooms, plays videos
+    and Live Photos from `/o/`, and its Details sheet changes the title and the time taken.
+  - **Albums**: Favourites and the albums, one album with Rename, Delete, Remove from album and
+    its sharing sheet (shown to everyone or to chosen people); then Shown to you, Tags, No date
+    and Trash (restore only: nothing is deleted for good from the phone).
+  - **Search**: the names of tags, albums and months, matched on the phone (the server has no
+    search route).
+  - The avatar opens the account sheet: the backup's state and switches, the library viewed, the
+    server, and logging out. Backup asks for access to all photos and switches background upload
+    on, and shows what happened: when the last photo reached the server, what is being sent,
+    held back by the system, waiting, and what failed (D23 S6). Switching on asks once: photos
+    from now on, or everything. With everything, older photos are checked against the server's
+    `has` while the app is open, so what the server already holds (from Takeout, a watched
+    folder) is not sent again; an original only in iCloud is sent unchecked. When the server
+    stops accepting the phone's token, backup stops and says so, and "Log in again" keeps what
+    is waiting. With access limited to selected photos, or background upload off, the app sends
+    photos itself while it is open, through a background `URLSession`. The event log is shown in
+    debug builds only.
+  - Organise actions appear only where the account may write to the library viewed.
 - `UploadExtension` (`app.fotela.ios.upload`): the system calls it, also while the phone is
   locked. It retries and acknowledges finished upload jobs, reading the server's
   `Fotela-Outcome` from the response headers, and makes jobs for photos taken after background
@@ -55,10 +66,14 @@ For a phone, build with `-allowProvisioningUpdates`.
 
 ## Not tested
 
-Built for the simulator only. Nothing of the first version has run on a phone or against a
-server yet: the extension on iOS 27 through its new entry point, everything on iOS 26.x, the
-revoked-token path (it needs a server with `Fotela-Code`, fotela's `fotela-code-header` change),
-the check of older photos, the app's own uploads, the Photos tab and the viewer. It is also not
+Built for the simulator only. Nothing has run on a phone. In the iOS 27.2 simulator, against a
+local server with synthetic pictures behind a TLS proxy, these were walked through: logging in,
+setting up, Photos, Albums, one album, the viewer, Details (a title set and recorded), Search,
+the account sheet, Trash and restoring from it, and selecting photos to favourite them. Not yet:
+the extension on iOS 27 through its new entry point, everything on iOS 26.x, the revoked-token
+path (it needs a server with `Fotela-Code`, fotela's `fotela-code-header` change), the check of
+older photos, the app's own uploads, the other selection actions, the sharing sheet, and album
+rename and delete. It is also not
 measured whether the system keeps a job's `Authorization` header readable (the job loop reads it
 to tell jobs made with an older token).
 

@@ -16,8 +16,10 @@ final class Thumbnails {
     }
 
     /// nil when no thumbnail can be made of the item, and on any error.
-    func image(for item: TimelineItem, edge: UInt32) async -> UIImage? {
-        guard item.thumb, let path = try? thumbnailPath(assetId: item.id, edge: edge, version: item.version) else { return nil }
+    /// `trash`: the asset is in the trash, so the address says so (`?trash=1`).
+    func image(for item: TimelineItem, edge: UInt32, trash: Bool = false) async -> UIImage? {
+        guard item.thumb, let path = try? (trash ? trashThumbnailPath(assetId: item.id, edge: edge, version: item.version)
+                                                 : thumbnailPath(assetId: item.id, edge: edge, version: item.version)) else { return nil }
         let key = path as NSString
         if let hit = memory.object(forKey: key) { return hit }
         guard let (data, response) = try? await session.data(for: client.request(path)),

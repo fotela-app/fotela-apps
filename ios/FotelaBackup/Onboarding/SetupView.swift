@@ -1,0 +1,124 @@
+import Photos
+import SwiftUI
+
+/// Shown once after logging in: which photos to back up.
+struct SetupView: View {
+    @Bindable var model: AppModel
+    /// Called after "Start backup" or "Not now".
+    let onDone: () -> Void
+    @State private var scope: Settings.Scope = .everything
+    /// The number of photos and videos, read only when access is already given.
+    @State private var photoCount: Int?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 10) {
+                Image(systemName: "icloud.and.arrow.up")
+                    .font(.system(size: 28, weight: .medium))
+                    .foregroundStyle(Palette.tintInk)
+                    .frame(width: 64, height: 64)
+                    .background(Palette.tint, in: Circle())
+                    .accessibilityHidden(true)
+                Text("Back up this phone")
+                    .font(.system(size: 28, weight: .bold))
+                    .foregroundStyle(Palette.ink)
+                if let s = model.settings {
+                    Text("New photos go to \(s.libraryName) on \(s.server.host() ?? s.server.absoluteString) on their own, also when fotela is closed.")
+                        .font(.body)
+                        .foregroundStyle(Palette.muted)
+                }
+            }
+            .padding(.horizontal, 24)
+            .padding(.bottom, 24)
+
+            Text("Which photos")
+                .font(.system(size: 13))
+                .foregroundStyle(Palette.muted)
+                .padding(.horizontal, 32)
+                .padding(.bottom, 6)
+            VStack(spacing: 0) {
+                scopeRow(.everything, title: "Everything, older photos too", detail: everythingDetail)
+                Rectangle().fill(Palette.line).frame(height: 1)
+                scopeRow(.fromNow, title: "Only photos taken from now on", detail: "Good when the server already has your older photos.")
+            }
+            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 22))
+            .padding(.horizontal, 16)
+
+            Text("iOS asks next whether fotela may see your photos. Backup needs all of them; with only some, photos go up only while the app is open.")
+                .font(.system(size: 13))
+                .foregroundStyle(Palette.muted)
+                .padding(.horizontal, 32)
+                .padding(.top, 14)
+
+            Spacer()
+            if let problem = model.problem {
+                Text(problem)
+                    .font(.callout)
+                    .foregroundStyle(Palette.danger)
+                    .padding(.horizontal, 32)
+                    .padding(.bottom, 10)
+            }
+            VStack(spacing: 10) {
+                Button("Start backup") {
+                    Task {
+                        await model.askForPhotos()
+                        if model.photoAccess == .authorized {
+                            model.setBackground(true, scope: scope)
+                        } else {
+                            model.chooseScope(scope)
+                        }
+                        if model.problem == nil { onDone() }
+                    }
+                }
+                .buttonStyle(.wideFill)
+                Button("Not now") { onDone() }
+                    .buttonStyle(.widePlain)
+            }
+            .padding(.horizontal, 16)
+        }
+        .padding(.top, 70)
+        .padding(.bottom, 34)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Palette.bg.ignoresSafeArea())
+        .task {
+            if model.photoAccess == .authorized || model.photoAccess == .limited {
+                photoCount = PHAsset.fetchAssets(with: nil).count
+            }
+        }
+    }
+
+    private var everythingDetail: String {
+        let older = "Older ones are checked with the server first, so what it already has is not sent again."
+        guard let photoCount else { return older }
+        return "\(photoCount.formatted()) photos and videos. \(older)"
+    }
+
+    /// One radio row: a filled accent circle when it is the choice.
+    private func scopeRow(_ value: Settings.Scope, title: String, detail: String) -> some View {
+        let chosen = scope == value
+        return Button {
+            scope = value
+        } label: {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: chosen ? "largecircle.fill.circle" : "circle")
+                    .font(.system(size: 22))
+                    .foregroundStyle(Palette.accent)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Palette.ink)
+                    Text(detail)
+                        .font(.system(size: 13))
+                        .foregroundStyle(Palette.muted)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+}
