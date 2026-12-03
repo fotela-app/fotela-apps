@@ -410,7 +410,7 @@ mod tests {
             .unwrap(),
             "api/v1/libraries/family/assets/ids?tag=%C3%A9t%C3%A9"
         );
-        assert!(collection_path("Family".into(), Filter::Favorite, None, None).is_err());
+        assert!(collection_path("Garden".into(), Filter::Favorite, None, None).is_err());
         assert_eq!(
             tags_path("family".into()).unwrap(),
             "api/v1/libraries/family/tags"

@@ -122,12 +122,20 @@ struct AlbumView: View {
     }
 
     private func load() async {
-        guard let client = state.client, let slug = state.slug else { return }
+        // An album shown to this account can be read with no library of its own (no slug); only
+        // whether it belongs to the library viewed needs one.
+        guard let client = state.client else { return }
         do {
             album = try await client.album(albumId)
             items = try await client.albumItems(albumId)
-            belongs = try await client.albums(slug: slug).contains { $0.albumId == albumId }
+            if let slug = state.slug {
+                belongs = try await client.albums(slug: slug).contains { $0.albumId == albumId }
+            } else {
+                belongs = false
+            }
             problem = nil
+        } catch is CancellationError {
+            return
         } catch {
             problem = LibraryState.message(error)
         }

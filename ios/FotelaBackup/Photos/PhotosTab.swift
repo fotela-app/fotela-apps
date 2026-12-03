@@ -35,13 +35,15 @@ struct PhotosTab: View {
                 Button("Select day") { selection.add(topDay) }.disabled(topDay.isEmpty)
             }
         } else {
+            // Select, then the avatar at the top right, each in a glass shape of its own.
+            if total > 0 {
+                ToolbarItem(placement: .topBarTrailing) { Button("Select") { selection.start() } }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { accountOpen = true } label: { avatar }
                     .accessibilityLabel(model.needsLogin
                         ? "Account and backup: backup has stopped" : "Account and backup: up to date")
-            }
-            if total > 0 {
-                ToolbarItem(placement: .topBarTrailing) { Button("Select") { selection.start() } }
             }
         }
     }
