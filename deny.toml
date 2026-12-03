@@ -15,6 +15,14 @@ allow = [
 ]
 confidence-threshold = 0.9
 
+# The list above is about dependencies, so the apps' own crates are not checked
+# against it: they are licensed AGPL-3.0-only with an additional permission
+# for app stores (LICENSE, APP-STORE-PERMISSION), like the server, and every
+# crate has `publish = false`. A pin of `fotela-protocol` at or after the
+# server's move to AGPL needs an exception for that one crate.
+[licenses.private]
+ignore = true
+
 # UniFFI, which generates the Kotlin and Swift bindings of core/ and whose
 # runtime ships inside the apps. MPL-2.0 is file-level copyleft: used
 # unmodified, it asks for its notice and its source to stay available. Allowed
