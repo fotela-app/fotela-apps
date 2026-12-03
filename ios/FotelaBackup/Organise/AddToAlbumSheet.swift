@@ -20,7 +20,9 @@ struct AddToAlbumSheet: View {
             List {
                 if let left {
                     Section {
-                        Text("\(left) items were no longer in the library.").foregroundStyle(Palette.warnInk)
+                        Text(left == 1 ? "1 item was no longer in the library."
+                                       : "\(left) items were no longer in the library.")
+                            .foregroundStyle(Palette.warnInk)
                         Button("OK") { onDone() }
                     }
                 }
@@ -52,8 +54,9 @@ struct AddToAlbumSheet: View {
                         }
                     }
                 }
+                // Only the choices: the OK above stays tappable once the change went through.
+                .disabled(sending != nil || left != nil)
             }
-            .disabled(sending != nil || left != nil)
             .navigationTitle("Add to album")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
