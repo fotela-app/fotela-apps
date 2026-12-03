@@ -3,6 +3,8 @@ import SwiftUI
 /// The library on the server, newest first, read online.
 struct PhotosTab: View {
     let model: AppModel
+    let state: LibraryState
+    @State private var accountOpen = false
 
     @State private var libraries: [LibraryInfo] = []
     @State private var problem: String?
@@ -26,6 +28,10 @@ struct PhotosTab: View {
             content
                 .navigationTitle("Photos")
                 .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { accountOpen = true } label: { Avatar(name: state.accountName ?? model.settings?.login ?? "?") }
+                            .accessibilityLabel("Account and backup")
+                    }
                     if libraries.count >= 2, let slug, let current = libraries.first(where: { $0.slug == slug }) {
                         ToolbarItem(placement: .topBarTrailing) {
                             Menu(current.name) {
@@ -40,6 +46,7 @@ struct PhotosTab: View {
                 }
         }
         .task(id: model.settings) { await loadLibraries() }
+        .sheet(isPresented: $accountOpen) { AccountSheet(model: model, state: state) }
     }
 
     @ViewBuilder private var content: some View {
