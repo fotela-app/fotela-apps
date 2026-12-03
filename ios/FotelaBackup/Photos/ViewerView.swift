@@ -161,3 +161,13 @@ private struct PhotoPage: View {
             .onEnded { _ in playingLive = false }
     }
 }
+
+extension ViewerView {
+    /// The viewer over `items` of the library viewed, starting at `start`. `album`: opened from that
+    /// album (the viewer then offers "Remove from album"). Brief 07 makes this the only init.
+    @MainActor
+    init?(items: [TimelineItem], start: Int, state: LibraryState, album: Album? = nil) {
+        guard let client = state.client, let thumbnails = state.thumbnails else { return nil }
+        self.init(items: items, start: start, client: client, thumbnails: thumbnails)
+    }
+}

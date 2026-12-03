@@ -122,7 +122,7 @@ struct TimelineView: View {
             LazyVGrid(columns: columns, spacing: 2) {
                 if let items {
                     ForEach(items, id: \.id) { item in
-                        Button { open(item) } label: { Cell(item: item, thumbnails: thumbnails) }
+                        Button { open(item) } label: { GridCell(item: item, thumbnails: thumbnails) }
                             .buttonStyle(.plain)
                     }
                 } else {
@@ -157,7 +157,7 @@ struct TimelineView: View {
     }
 }
 
-private struct Cell: View {
+private struct GridCell: View {
     let item: TimelineItem
     let thumbnails: Thumbnails
     @State private var image: UIImage?

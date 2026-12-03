@@ -1,0 +1,89 @@
+import Observation
+import SwiftUI
+
+/// What every screen that reads the library shares: the libraries this account sees, the one being
+/// viewed, how to ask the server, the thumbnails, and a counter that goes up after every change so
+/// that what is on screen loads again (this version keeps no copy of the library).
+///
+/// The library viewed is a choice of its own, kept on the phone. Backup always goes to the library
+/// chosen at login (`Settings.slug`), whatever is viewed.
+@MainActor
+@Observable
+final class LibraryState {
+    private(set) var libraries: [LibraryInfo] = []
+    private(set) var client: LibraryClient?
+    private(set) var thumbnails: Thumbnails?
+    /// The account's display name, from the session; nil until known.
+    private(set) var accountName: String?
+    private(set) var problem: String?
+    private(set) var loadedOnce = false
+    /// Goes up after every change made from this phone, and on pull to refresh.
+    private(set) var generation = 0
+
+    @ObservationIgnored @AppStorage("photos.slug") private var chosen = ""
+    private var chosenNow = ""
+
+    /// The library viewed: the one chosen, else the backup library, else the first.
+    var slug: String? {
+        if libraries.contains(where: { $0.slug == chosenNow }) { return chosenNow }
+        if let backup = backupSlug, libraries.contains(where: { $0.slug == backup }) { return backup }
+        return libraries.first?.slug
+    }
+
+    var current: LibraryInfo? { libraries.first { $0.slug == slug } }
+
+    /// Whether this account may change the library viewed (favourites, tags, albums, trash).
+    var canWrite: Bool { ["writer", "owner"].contains(current?.level ?? "") }
+
+    private var backupSlug: String?
+
+    init() { chosenNow = chosen }
+
+    /// Reads the libraries and the account again for these settings (nil after logging out).
+    func load(settings: Settings?) async {
+        guard let settings, let token = Token.load() else {
+            libraries = []
+            client = nil
+            thumbnails = nil
+            accountName = nil
+            loadedOnce = false
+            return
+        }
+        backupSlug = settings.slug
+        let client = LibraryClient(base: settings.server, token: token)
+        if self.client?.token != token || self.client?.base != settings.server {
+            self.client = client
+            thumbnails = Thumbnails(client: client)
+        }
+        do {
+            libraries = try await client.libraries().filter { ["reader", "writer", "owner"].contains($0.level) }
+            accountName = try? await client.accountName()
+            problem = nil
+        } catch {
+            problem = Self.message(error)
+        }
+        loadedOnce = true
+    }
+
+    func choose(_ slug: String) {
+        chosen = slug
+        chosenNow = slug
+        generation += 1
+    }
+
+    /// Something changed on the server: screens read again.
+    func changed() { generation += 1 }
+
+    /// Reads the libraries again (their counts change after a change) and bumps the counter.
+    func refresh() async {
+        if let client, let found = try? await client.libraries() {
+            libraries = found.filter { ["reader", "writer", "owner"].contains($0.level) }
+        }
+        generation += 1
+    }
+
+    static func message(_ error: Error) -> String {
+        if let e = error as? ServerError, e.status == 401 { return "The server asks to log in again. Open your account at the top of Photos." }
+        return error.localizedDescription
+    }
+}

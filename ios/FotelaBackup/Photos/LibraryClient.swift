@@ -47,4 +47,89 @@ struct LibraryClient: Sendable {
     func undated(slug: String, after: String?) async throws -> TimelinePage {
         try readPage(json: try await text(try undatedPath(slug: slug, after: after, limit: 200)))
     }
+
+    /// Every page of a paged route, one after another, while the server says there is more.
+    func allPages(_ path: (String?) throws -> String) async throws -> [TimelineItem] {
+        var all: [TimelineItem] = []
+        var after: String?
+        while true {
+            let page = try readPage(json: try await text(try path(after)))
+            all += page.items
+            guard page.more, let next = page.next else { return all }
+            after = next
+        }
+    }
+
+    func asset(_ id: String) async throws -> AssetDetail {
+        try readAsset(json: try await text(assetPath(assetId: id)))
+    }
+
+    func albums(slug: String) async throws -> [Album] {
+        try readAlbums(json: try await text(try albumsPath(slug: slug)))
+    }
+
+    func album(_ id: String) async throws -> Album {
+        try readAlbum(json: try await text(albumPath(albumId: id)))
+    }
+
+    func albumItems(_ id: String) async throws -> [TimelineItem] {
+        try await allPages { albumAssetsPath(albumId: id, after: $0, limit: 200) }
+    }
+
+    func tags(slug: String) async throws -> [TagCount] {
+        try readTags(json: try await text(try tagsPath(slug: slug)))
+    }
+
+    func collection(slug: String, filter: Filter) async throws -> [TimelineItem] {
+        try await allPages { try collectionPath(slug: slug, filter: filter, after: $0, limit: 200) }
+    }
+
+    func trash(slug: String, after: String?) async throws -> TrashPage {
+        try readTrashPage(json: try await text(try trashPath(slug: slug, after: after, limit: 200)))
+    }
+
+    func shared() async throws -> [Album] {
+        try readShared(json: try await text(sharedPath()))
+    }
+
+    func people() async throws -> [Person] {
+        try readPeople(json: try await text(peoplePath()))
+    }
+
+    /// The account's display name, from `GET /api/v1/session`.
+    func accountName() async throws -> String? {
+        struct Session: Decodable { struct Account: Decodable { var name: String? ; var login: String }; var account: Account? }
+        let s = try JSONDecoder().decode(Session.self, from: try await get("api/v1/session"))
+        return s.account.map { $0.name ?? $0.login }
+    }
+
+    /// Sends one change, already given its op id; retrying with the same id records it at most once.
+    func send(_ change: Change, opId: String, slug: String) async throws -> ChangeAnswer {
+        var request = request(try changePath(slug: slug, change: change))
+        request.httpMethod = "POST"
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = Data(try changeBody(opId: opId, change: change).utf8)
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else {
+            let f = try? JSONDecoder().decode(Failure.self, from: data)
+            throw ServerError(status: status, code: f?.code, message: f?.error ?? "no error text")
+        }
+        return try readChangeAnswer(json: String(decoding: data, as: UTF8.self))
+    }
+
+    /// Downloads an original into a temporary file named as on the server, for sharing.
+    func downloadOriginal(_ item: TimelineItem) async throws -> URL {
+        let (temp, response) = try await URLSession.shared.download(for: request(originalPath(assetId: item.id, liveVideo: false)))
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else { throw ServerError(status: status, code: nil, message: "the original could not be read") }
+        let folder = FileManager.default.temporaryDirectory.appending(path: "share-\(item.id)")
+        try? FileManager.default.removeItem(at: folder)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = (item.name?.isEmpty == false ? item.name! : item.id).replacingOccurrences(of: "/", with: "_")
+        let target = folder.appending(path: name)
+        try FileManager.default.moveItem(at: temp, to: target)
+        return target
+    }
 }
