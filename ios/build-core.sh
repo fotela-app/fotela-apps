@@ -7,7 +7,7 @@ set -eu
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"
 # The same floor as project.yml, for rustc and for the C that blake3 compiles.
-export IPHONEOS_DEPLOYMENT_TARGET=27.0
+export IPHONEOS_DEPLOYMENT_TARGET=26.1
 
 out=ios/Generated
 rm -rf "$out"

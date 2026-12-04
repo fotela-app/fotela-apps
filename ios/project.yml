@@ -54,6 +54,8 @@ targets:
         INFOPLIST_KEY_NSFaceIDUsageDescription: fotela asks for Face ID before this phone signs a browser in or sets a new password.
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: fotela shows the photos and videos on this phone, and copies them only to a fotela server you set up.
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        # HTTPS through the system only: exempt, so App Store Connect asks nothing per build.
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         CODE_SIGN_ENTITLEMENTS: FotelaBackup/FotelaBackup.entitlements

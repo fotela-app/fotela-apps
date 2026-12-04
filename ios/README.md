@@ -109,6 +109,20 @@ xcodebuild -project FotelaBackup.xcodeproj -scheme FotelaBackup -destination 'ge
 
 For a phone, build with `-allowProvisioningUpdates`.
 
+### TestFlight
+
+`./testflight.sh` builds the core, generates the project, archives a Release build and uploads it
+to App Store Connect (`--no-upload` exports the `.ipa` into `build/export` instead). It signs as
+the Apple account in Xcode › Settings › Accounts, or as an App Store Connect API key when
+`FOTELA_ASC_KEY_ID` and `FOTELA_ASC_ISSUER` are set; the app record for `app.fotela.ios` must
+already exist in App Store Connect. The build number is the UTC time unless `FOTELA_BUILD` says
+otherwise. Builds go to internal testers only (`ExportOptions.plist`): each carries the one
+server address in `Local.xcconfig`.
+
+After the core's floor (`IPHONEOS_DEPLOYMENT_TARGET` in `build-core.sh`) changes, run
+`cargo clean --target aarch64-apple-ios` and the same for `aarch64-apple-ios-sim` first: cargo
+does not rebuild for it.
+
 ## Not tested
 
 Built for the simulator only. Nothing has run on a phone. In the iOS 27.2 simulator, against a
