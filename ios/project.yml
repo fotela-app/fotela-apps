@@ -28,6 +28,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.fotela.ios
+        # The app icon, light, dark and tinted: FotelaBackup/Assets.xcassets/AppIcon.appiconset.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: fotela
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: fotela copies your photos and videos to the fotela server you set up, and nowhere else.
