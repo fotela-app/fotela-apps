@@ -92,7 +92,10 @@ struct AlbumView: View {
             }
         }
         .fullScreenCover(item: $opened) { o in
-            if let v = ViewerView(items: items, start: o.start, state: state, album: album) { v }
+            // An album shown to this account by someone else says nothing about who is in its
+            // photos: `belongs` is false there.
+            if let v = ViewerView(items: items, start: o.start, state: state, album: album,
+                                  facesAllowed: belongs) { v }
         }
         .task(id: [state.generation.description, state.slug ?? ""]) { await load() }
         .refreshable { await state.refresh() }
