@@ -96,6 +96,23 @@ struct LibraryClient: Sendable {
         try readPeople(json: try await text(peoplePath()))
     }
 
+    /// `GET …/faces`: whether this library finds faces, how far it has got and what waits for an
+    /// answer. A 404 means faces are not for this account, and nothing of them is shown.
+    func facesState(slug: String) async throws -> FacesState {
+        try readFacesState(json: try await text(try facesPath(slug: slug)))
+    }
+
+    /// `GET …/people`: the library's named people, the most faces first. Not `people()`, which is
+    /// the accounts an album can be shown to.
+    func namedPeople(slug: String) async throws -> [NamedPerson] {
+        try readNamedPeople(json: try await text(try libraryPeoplePath(slug: slug))).people
+    }
+
+    /// `GET …/faces/queue`: the questions to ask next, each list 50 long at most, as the page asks.
+    func faceQueue(slug: String) async throws -> FaceQueue {
+        try readFaceQueue(json: try await text(try faceQueuePath(slug: slug, limit: 50)))
+    }
+
     /// The account's display name, from `GET /api/v1/session`.
     func accountName() async throws -> String? {
         struct Session: Decodable { struct Account: Decodable { var name: String? ; var login: String }; var account: Account? }
