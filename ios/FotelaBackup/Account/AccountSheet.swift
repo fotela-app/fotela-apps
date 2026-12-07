@@ -252,6 +252,11 @@ struct AccountSheet: View {
     private var server: some View {
         Section {
             LabeledContent(host, value: model.settings?.login ?? "")
+            NavigationLink {
+                DevicesView(model: model)
+            } label: {
+                Text("Devices")
+            }
             Button("Log out of this phone", role: .destructive) { askingLogOut = true }
                 .foregroundStyle(Palette.danger)
                 .confirmationDialog("Log out of this phone?", isPresented: $askingLogOut, titleVisibility: .visible) {
