@@ -30,6 +30,18 @@ struct Library: Decodable, Sendable, Identifiable, Hashable {
     var takesUploads: Bool { uploads && level != "reader" }
 }
 
+/// One phone or program logged in to the account, from `GET /api/v1/devices`.
+struct Device: Decodable, Sendable, Identifiable, Hashable {
+    var device_id: String
+    var name: String
+    /// When it logged in: RFC 3339 in UTC, to the second.
+    var created: String
+    /// When the server last saw its token, the same way. Absent when it has not been used since
+    /// the server started, which is all the server remembers.
+    var last_used: String?
+    var id: String { device_id }
+}
+
 struct Server: Sendable {
     var base: URL
     var token: String?
@@ -37,6 +49,7 @@ struct Server: Sendable {
     private struct Discovery: Decodable { var versions: [Int]; var features: [String] }
     private struct Login: Decodable { var token: String; var device_id: String }
     private struct Libraries: Decodable { var libraries: [Library] }
+    private struct Devices: Decodable { var devices: [Device] }
     private struct Session: Decodable { struct Account: Decodable { var login: String }; var account: Account? }
     private struct Failure: Decodable { var error: String; var code: String? }
 
@@ -73,9 +86,21 @@ struct Server: Sendable {
         return try readHasAnswer(json: String(decoding: data, as: UTF8.self))
     }
 
+    /// `GET /api/v1/devices`: this account's own devices, in the order the server gives them.
+    func devices() async throws -> [Device] {
+        let d: Devices = try await send("GET", "api/v1/devices")
+        return d.devices
+    }
+
+    /// `DELETE /api/v1/devices/{id}`: takes a device's token away, so it must log in again. The
+    /// body is empty but carries `Content-Type: application/json`, which `raw` sets for a body.
+    func revoke(deviceID: String) async throws {
+        let _: Empty = try await send("DELETE", "api/v1/devices/\(deviceID)", body: Data())
+    }
+
     /// A device deleting itself with its own token is how an app logs out.
     func logOut(deviceID: String) async throws {
-        let _: Empty = try await send("DELETE", "api/v1/devices/\(deviceID)", body: Data())
+        try await revoke(deviceID: deviceID)
     }
 
     private struct Empty: Decodable {}
