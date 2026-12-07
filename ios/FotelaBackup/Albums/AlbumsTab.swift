@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The Albums tab: Favourites and the library's albums as cover cards, then the lists that lead
-/// to what is shown to this account, tags, pictures without a date, and the trash.
+/// The Albums tab: the People strip when the library finds faces, Favourites and the library's
+/// albums as cover cards, then the lists that lead to what is shown to this account, tags,
+/// pictures without a date, and the trash.
 struct AlbumsTab: View {
     let state: LibraryState
 
@@ -20,6 +21,7 @@ struct AlbumsTab: View {
             ScrollView {
                 VStack(spacing: 20) {
                     if let problem { Text(problem).foregroundStyle(Palette.danger).frame(maxWidth: .infinity, alignment: .leading) }
+                    PeopleStrip(state: state)
                     LazyVGrid(columns: columns, spacing: 16) {
                         if let favourites, favourites.count > 0 {
                             NavigationLink { CollectionView(state: state, title: "Favourites", filter: .favorite) } label: {
