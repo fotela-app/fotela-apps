@@ -1,25 +1,16 @@
 import SwiftUI
 
 /// Above the albums: "People", the four people with the most photos, and, for who may change the
-/// library, the way into the review with the number of questions. Nothing at all unless the
-/// library's face route says faces are on.
+/// library, the way into the review with the number of questions. The Albums tab reads the face
+/// state and shows this only while faces are on, so nothing of it is laid out otherwise.
 struct PeopleStrip: View {
     let state: LibraryState
-
-    @State private var feed = PeopleFeed()
+    let feed: PeopleFeed
 
     var body: some View {
-        Group {
-            if feed.enabled {
-                VStack(spacing: 10) {
-                    heading
-                    if !feed.people.isEmpty { faces }
-                }
-            }
-        }
-        .task(id: [state.generation.description, state.slug ?? ""]) {
-            guard let client = state.client, let slug = state.slug else { return }
-            await feed.watch(client: client, slug: slug)
+        VStack(spacing: 10) {
+            heading
+            if !feed.people.isEmpty { faces }
         }
     }
 
