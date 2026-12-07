@@ -4,7 +4,7 @@
 //! answers. What a person then answers is in `review.rs`.
 
 use crate::CoreError;
-use crate::library::{encode, query, read};
+use crate::library::{encode, query, read, slug_text};
 
 /// Where a face is in its photo: a rectangle from the top left corner, in whole units of 1/10000
 /// of the picture's width and height as shown upright, as the journal writes it. A box the server
@@ -26,11 +26,15 @@ pub struct Face {
     pub face_box: FaceBox,
 }
 
+pub(crate) fn key_of(face: &Face) -> String {
+    let FaceBox { x, y, w, h } = face.face_box;
+    format!("{}:{x},{y},{w},{h}", face.asset)
+}
+
 /// One face of one photo as a key: the same face in two answers has the same key.
 #[uniffi::export]
 pub fn face_key(face: Face) -> String {
-    let FaceBox { x, y, w, h } = face.face_box;
-    format!("{}:{x},{y},{w},{h}", face.asset)
+    key_of(&face)
 }
 
 /// One face model the server knows of, and whether it can be used.
@@ -366,27 +370,21 @@ pub(crate) fn asset_face(raw: RawAssetFace) -> AssetFace {
 /// this account, and the app then shows nothing of them.
 #[uniffi::export]
 pub fn faces_path(slug: String) -> Result<String, CoreError> {
-    Ok(format!(
-        "api/v1/libraries/{}/faces",
-        crate::library::slug_text(&slug)?
-    ))
+    Ok(format!("api/v1/libraries/{}/faces", slug_text(&slug)?))
 }
 
 /// "api/v1/libraries/{slug}/people": the library's named people. Not `people_path`, which is the
 /// accounts an album can be shown to.
 #[uniffi::export]
 pub fn library_people_path(slug: String) -> Result<String, CoreError> {
-    Ok(format!(
-        "api/v1/libraries/{}/people",
-        crate::library::slug_text(&slug)?
-    ))
+    Ok(format!("api/v1/libraries/{}/people", slug_text(&slug)?))
 }
 
 /// "api/v1/libraries/{slug}/faces/queue" plus "?limit=.." when given. The server takes 1 to 500
 /// and asks 50 when it is left out.
 #[uniffi::export]
 pub fn face_queue_path(slug: String, limit: Option<u32>) -> Result<String, CoreError> {
-    let slug = crate::library::slug_text(&slug)?;
+    let slug = slug_text(&slug)?;
     let parts: Vec<String> = limit.map(|l| format!("limit={l}")).into_iter().collect();
     Ok(format!(
         "api/v1/libraries/{slug}/faces/queue{}",
