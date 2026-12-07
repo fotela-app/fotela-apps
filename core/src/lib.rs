@@ -15,6 +15,7 @@ pub mod layout;
 pub mod ledger;
 pub mod library;
 pub mod ops;
+pub mod review;
 pub mod search;
 pub mod upload;
 
