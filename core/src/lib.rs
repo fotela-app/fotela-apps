@@ -8,6 +8,7 @@
 uniffi::setup_scaffolding!();
 
 pub mod collections;
+pub mod faces;
 pub mod has;
 pub mod hash;
 pub mod layout;
