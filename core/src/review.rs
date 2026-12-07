@@ -880,7 +880,7 @@ fn taken_back(answer: Answer) -> Vec<Change> {
 
 /// What takes the last answer of this visit back. Empty when nothing was answered here. Whether
 /// the faces are skipped again is read from the list the question was answered in, so that the
-/// platform does not have to know the rule.
+/// platform does not have to know the rule. Call this before `undone`, which drops that answer.
 #[uniffi::export]
 pub fn undo_of_last(review: Review) -> Vec<Change> {
     match review.done.last() {
@@ -1957,10 +1957,25 @@ mod tests {
                     true
                 ),
                 vec![Change::FaceSkip {
-                    faces,
+                    faces: faces.clone(),
                     value: false
                 }],
                 "a skip taken back is not skipped again"
+            );
+            assert_eq!(
+                undo_changes(
+                    Answer::NotFace {
+                        faces: faces.clone()
+                    },
+                    true
+                ),
+                vec![
+                    Change::FaceIgnore {
+                        faces: faces.clone(),
+                        value: false
+                    },
+                    Change::FaceSkip { faces, value: true }
+                ]
             );
             assert_eq!(undo_of_last(start_review()), Vec::new());
         }
