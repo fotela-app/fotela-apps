@@ -24,7 +24,11 @@ struct ViewerView: View {
     /// The faces of the item shown, as this account may see them; empty when the library finds none
     /// or faces are not allowed here.
     @State private var faces: [AssetFace] = []
+    /// Which photo `faces` belong to.
+    @State private var facesOf: String?
     @State private var people: [NamedPerson] = []
+    /// The library's state when the people were last read.
+    @State private var peopleAt = -1
     @State private var facesChecked = false
     @State private var facesEnabled = false
     @State private var boxesShown = ViewerFaces.shown
@@ -63,7 +67,7 @@ struct ViewerView: View {
                             ViewerPage(
                                 item: list[index], client: client, thumbnails: thumbnails,
                                 isCurrent: index == selection,
-                                faces: index == selection && boxesShown ? faces : [],
+                                faces: index == selection && boxesShown ? facesHere : [],
                                 writer: canWrite,
                                 onAsk: { asking = $0 },
                                 onTap: { withAnimation { barShown.toggle() } },
@@ -126,7 +130,7 @@ struct ViewerView: View {
         case .details:
             if let state {
                 DetailsSheet(state: state, item: item, onClose: { sheet = nil },
-                             faces: faces, people: people, answer: answer)
+                             faces: facesHere, people: people, answer: answer)
                     .presentationDetents([.medium, .large])
             }
         case .album:
@@ -161,7 +165,7 @@ struct ViewerView: View {
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
 
-            if !faces.isEmpty {
+            if !facesHere.isEmpty {
                 Button {
                     boxesShown.toggle()
                     ViewerFaces.shown = boxesShown
@@ -229,6 +233,13 @@ struct ViewerView: View {
 
     // MARK: Faces
 
+    /// The faces of the photo shown, once they have been read for it: after a swipe the last
+    /// photo's are not drawn over this one.
+    private var facesHere: [AssetFace] {
+        guard list.indices.contains(selection), facesOf == list[selection].id else { return [] }
+        return faces
+    }
+
     /// The item shown and the library's state: read the faces again for either, and again once an
     /// answer has reached the server.
     private var facesKey: String {
@@ -241,6 +252,12 @@ struct ViewerView: View {
             return
         }
         let item = list[selection]
+        // Another photo: its faces are not this one's, so nothing is drawn or asked until they come.
+        if facesOf != item.id {
+            faces = []
+            facesOf = item.id
+            asking = nil
+        }
         let mark = answers
         do {
             if !facesChecked {
@@ -248,7 +265,12 @@ struct ViewerView: View {
                 facesChecked = true
             }
             guard facesEnabled else { faces = []; return }
-            if people.isEmpty { people = try await client.namedPeople(slug: slug) }
+            // The people again after every change: a person named a moment ago is offered, not made
+            // a second time.
+            if peopleAt != state.generation {
+                people = try await client.namedPeople(slug: slug)
+                peopleAt = state.generation
+            }
             let detail = try await client.asset(item.id)
             // An answer given while this was on its way has already changed what is on screen.
             guard mark == answers, list.indices.contains(selection), list[selection].id == item.id else { return }

@@ -13,6 +13,9 @@ struct AlbumsTab: View {
     @State private var problem: String?
     @State private var creating = false
     @State private var newTitle = ""
+    /// Whether the library finds faces, and its people: read here, so that nothing of the strip is
+    /// laid out when it does not.
+    @State private var faces = PeopleFeed()
 
     private let columns = [GridItem(.flexible(), spacing: 14, alignment: .top), GridItem(.flexible(), spacing: 14, alignment: .top)]
 
@@ -21,7 +24,7 @@ struct AlbumsTab: View {
             ScrollView {
                 VStack(spacing: 20) {
                     if let problem { Text(problem).foregroundStyle(Palette.danger).frame(maxWidth: .infinity, alignment: .leading) }
-                    PeopleStrip(state: state)
+                    if faces.enabled { PeopleStrip(state: state, feed: faces) }
                     LazyVGrid(columns: columns, spacing: 16) {
                         if let favourites, favourites.count > 0 {
                             NavigationLink { CollectionView(state: state, title: "Favourites", filter: .favorite) } label: {
@@ -59,6 +62,10 @@ struct AlbumsTab: View {
                 Button("Create") { create() }
             }
             .task(id: [state.generation.description, state.slug ?? ""]) { await load() }
+            .task(id: [state.generation.description, state.slug ?? ""]) {
+                guard let client = state.client, let slug = state.slug else { return }
+                await faces.watch(client: client, slug: slug)
+            }
             .refreshable { await state.refresh() }
         }
     }

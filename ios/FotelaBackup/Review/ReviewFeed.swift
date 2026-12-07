@@ -32,9 +32,13 @@ final class ReviewFeed {
         var stateReadAt: UInt64 = 0
         var wasFinding = false
         while !Task.isCancelled {
+            // Faces are off or not for this account: there is nothing to read, ever.
+            if facesOff { return }
             let now = Self.nowMs()
             let finding = progress.running
-            if state == nil || outbox.sentAtMs > stateReadAt || (finding && now - stateReadAt >= Self.findingMs) {
+            // A first read that failed is not tried again by itself: the person asks.
+            if (state == nil && problem == nil) || outbox.sentAtMs > stateReadAt
+                || (finding && now - stateReadAt >= Self.findingMs) {
                 stateReadAt = now
                 await readState(client: client, slug: slug)
             }

@@ -50,6 +50,8 @@ struct PersonView: View {
         .background(Palette.bg)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
+        // While picking, the selection bar takes the bottom, as it does in the timeline.
+        .toolbar(selection.on ? .hidden : .automatic, for: .tabBar)
         .overlay(alignment: .bottom) {
             if selection.on { SelectionBar(state: state, selection: selection, items: items) }
         }

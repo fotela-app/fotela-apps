@@ -23,16 +23,41 @@ struct FaceBoxesView: View {
     /// A box is given in whole units of this many parts of the picture.
     private static let parts: CGFloat = 10000
 
+    /// A box of a face is as small as the face; what is tapped is never smaller than this.
+    private static let touch: CGFloat = 44
+
     var body: some View {
         ForEach(faces, id: \.faceBox) { face in
             let place = rect(face.faceBox)
-            box(face)
-                .frame(width: place.width, height: place.height, alignment: .topLeading)
-                .overlay(alignment: .topLeading) {
-                    name(face).offset(y: place.height + 4).allowsHitTesting(false)
+            Group {
+                frame(face)
+                    .frame(width: place.width, height: place.height)
+                    .offset(x: place.minX, y: place.minY)
+                name(face)
+                    .offset(x: place.minX, y: place.maxY + 4)
+                    .allowsHitTesting(false)
+                if asks(face) {
+                    let touch = touchArea(place)
+                    Button { onAsk(face) } label: {
+                        Color.clear
+                            .frame(width: touch.width, height: touch.height)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .offset(x: touch.minX, y: touch.minY)
+                    .accessibilityLabel(face.state == .unknown ? "Name this face"
+                                                               : FaceWords.isThis(face.name ?? ""))
                 }
-                .offset(x: place.minX, y: place.minY)
+            }
         }
+    }
+
+    /// Whether this face asks something of this account.
+    private func asks(_ face: AssetFace) -> Bool { writer && face.state != .assigned }
+
+    /// The box grown to at least 44 pt each way, about its middle.
+    private func touchArea(_ place: CGRect) -> CGRect {
+        place.insetBy(dx: min(0, (place.width - Self.touch) / 2), dy: min(0, (place.height - Self.touch) / 2))
     }
 
     private func rect(_ box: FaceBox) -> CGRect {
@@ -42,20 +67,13 @@ struct FaceBoxesView: View {
                height: max(8, CGFloat(box.h) / Self.parts * picture.height))
     }
 
-    @ViewBuilder private func box(_ face: AssetFace) -> some View {
-        if writer, face.state != .assigned {
-            Button { onAsk(face) } label: { frame(face) }
-                .buttonStyle(.plain)
-                .accessibilityLabel(face.state == .unknown ? "Name this face" : FaceWords.isThis(face.name ?? ""))
-        } else {
-            frame(face).allowsHitTesting(false).accessibilityLabel(FaceWords.onPhoto(face))
-        }
-    }
-
+    /// The box itself: drawn, never tapped — what is tapped is the area over it.
     private func frame(_ face: AssetFace) -> some View {
         RoundedRectangle(cornerRadius: 10, style: .continuous)
             .strokeBorder(colour(face), style: style(face))
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .allowsHitTesting(false)
+            .accessibilityHidden(asks(face))
+            .accessibilityLabel(FaceWords.onPhoto(face))
     }
 
     private func colour(_ face: AssetFace) -> Color {
