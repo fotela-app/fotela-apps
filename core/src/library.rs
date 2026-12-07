@@ -76,6 +76,9 @@ pub struct AssetDetail {
     pub trashed_at: Option<String>,
     /// A full-size JPEG copy can be made.
     pub copy: bool,
+    /// The faces found on it, with who each one is. None when its library does not find faces, or
+    /// the account is one the asset is only shown to; empty when none is there to show.
+    pub faces: Option<Vec<crate::faces::AssetFace>>,
 }
 
 /// One file of an asset: the original, a Live Photo's video, and so on.
@@ -176,6 +179,7 @@ struct RawAsset {
     trashed_at: Option<String>,
     #[serde(default)]
     copy: bool,
+    faces: Option<Vec<crate::faces::RawAssetFace>>,
 }
 
 #[derive(serde::Deserialize)]
@@ -402,6 +406,9 @@ pub fn read_asset(json: String) -> Result<AssetDetail, crate::CoreError> {
         }),
         trashed_at: raw.trashed_at,
         copy: raw.copy,
+        faces: raw
+            .faces
+            .map(|f| f.into_iter().map(crate::faces::asset_face).collect()),
     })
 }
 
@@ -568,6 +575,50 @@ mod tests {
         assert_eq!((asset.gps, asset.captured_offset_min), (None, None));
         assert_eq!(asset.trashed_at, None);
         assert!(!asset.copy);
+        assert_eq!(
+            asset.faces, None,
+            "a library that finds no faces says nothing of them"
+        );
+    }
+
+    #[test]
+    fn an_asset_of_a_library_that_finds_faces_reads_each_face_its_person_and_how_it_stands() {
+        use crate::faces::{FaceBox, FaceState};
+        let asset = read_asset(
+            r#"{"id":"01J","mime":"image/jpeg","version":"v1","faces":[
+                 {"box":[1200,800,900,1100],"person_id":"P1","name":"Mum","state":"assigned"},
+                 {"box":[5000,800,900,1100],"state":"suggested","person_id":"P2","name":"Dad"},
+                 {"box":[7000,800,900,1100],"state":"unknown"},
+                 {"box":[9000,800,900,1100],"state":"something a later server knows"}]}"#
+                .into(),
+        )
+        .unwrap();
+        let faces = asset.faces.unwrap();
+        assert_eq!(faces.len(), 4);
+        assert_eq!(
+            faces[0].face_box,
+            FaceBox {
+                x: 1200,
+                y: 800,
+                w: 900,
+                h: 1100
+            }
+        );
+        assert_eq!(faces[0].state, FaceState::Assigned);
+        assert_eq!(faces[0].name.as_deref(), Some("Mum"));
+        assert_eq!(faces[1].state, FaceState::Suggested);
+        assert_eq!(faces[1].person_id.as_deref(), Some("P2"));
+        assert_eq!(faces[2].state, FaceState::Unknown);
+        assert_eq!((&faces[2].person_id, &faces[2].name), (&None, &None));
+        assert_eq!(
+            faces[3].state,
+            FaceState::Unknown,
+            "a state this build does not know"
+        );
+        let none =
+            read_asset(r#"{"id":"01J","mime":"image/jpeg","version":"v1","faces":[]}"#.into())
+                .unwrap();
+        assert_eq!(none.faces, Some(vec![]), "faces on, none to show");
     }
 
     #[test]
