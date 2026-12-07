@@ -19,6 +19,9 @@ final class LibraryState {
     private(set) var loadedOnce = false
     /// Goes up after every change made from this phone, and on pull to refresh.
     private(set) var generation = 0
+    /// The answers about faces on their way to the server, one queue for every screen that asks
+    /// about them (the review and the viewer). What it records, the screens read again.
+    let outbox = FaceOutbox()
 
     @ObservationIgnored @AppStorage("photos.slug") private var chosen = ""
     private var chosenNow = ""
@@ -37,7 +40,10 @@ final class LibraryState {
 
     private var backupSlug: String?
 
-    init() { chosenNow = chosen }
+    init() {
+        chosenNow = chosen
+        outbox.onDrained = { [weak self] in self?.changed() }
+    }
 
     /// Reads the libraries and the account again for these settings (nil after logging out).
     func load(settings: Settings?) async {
@@ -48,6 +54,8 @@ final class LibraryState {
             accountName = nil
             loadedOnce = false
             problem = nil
+            // Logged out: the answers waiting are nobody's to send.
+            outbox.clear()
             return
         }
         backupSlug = settings.slug
