@@ -66,6 +66,8 @@ struct Tile: View {
     private var picked: Bool { selection?.contains(item.id) ?? false }
 
     var body: some View {
+        // One already in memory is drawn at once, rather than after the load below hops back.
+        let image = self.image ?? thumbnails.cached(for: item, edge: 256, trash: trash)
         Palette.tile
             .overlay {
                 if let image {
@@ -111,7 +113,7 @@ struct Tile: View {
             .task(id: "\(item.id)/\(item.version)/\(trash)") {
                 let loaded = await thumbnails.image(for: item, edge: 256, trash: trash)
                 // A cancelled load must not overwrite what the next one already set.
-                if !Task.isCancelled { image = loaded }
+                if !Task.isCancelled { self.image = loaded }
             }
     }
 
