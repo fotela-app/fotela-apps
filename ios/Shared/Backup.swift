@@ -51,6 +51,9 @@ struct JobPump {
     static let budget: TimeInterval = 15
     /// A job still not sent after this long is cancelled, and the file is queued again.
     static let stuckAfter: TimeInterval = 24 * 3600
+    /// An upload of the app's own with no answer for this long is no longer taken to be going:
+    /// its answer may have been lost with the app.
+    static let appUploadHolds: TimeInterval = 6 * 3600
 
     /// One run, unless another holds the lock: then nothing.
     func run() -> PHBackgroundResourceUploadProcessingResult {
@@ -214,6 +217,10 @@ struct JobPump {
                 .filter { $0.who != "fg" }.compactMap(\.key))
         }
 
+        // The app's own uploads, which the system does not list: their files are being sent.
+        let appUploads = Set(ledger.awaitingAnswer(now: started, withinSecs: UInt64(Self.appUploadHolds))
+            .filter { $0.who == "fg" }.compactMap(\.key))
+
         // 3. What is waiting, from the change history.
         var discovery = Discovery.load()
         guard let cutoff = settings.cutoff else { return .completed }
@@ -223,6 +230,14 @@ struct JobPump {
         } catch {
             note("saving the list of waiting photos failed: \(error)")
             return .failure
+        }
+
+        // The app is open and sends what is waiting itself: no new job, so no file goes twice.
+        // When it leaves the screen it ends this and runs the loop, which then makes them.
+        if AppSending.isOn {
+            EventLog.append(Event(t: Date(), who: who, kind: .slept, count: 0,
+                                  detail: "completed; the app is sending, finished \(finished.count), cancelled \(stuck.count), waiting \(discovery.pending.count)"))
+            return .completed
         }
 
         // 4. New jobs, oldest first, while there is room and time. A Live Photo's two halves go
@@ -256,7 +271,7 @@ struct JobPump {
             let live = resources.contains { $0.type == .pairedVideo }
             let needed = resources.filter {
                 let key = Upload.key($0)
-                return ledger.wanted(key: key) && !inFlight.contains(key) && !finishedNow.contains(key)
+                return ledger.wanted(key: key) && !inFlight.contains(key) && !finishedNow.contains(key) && !appUploads.contains(key)
             }
             if needed.count > room { break }
             todo += needed.map { ($0, live, asset.creationDate) }
@@ -288,6 +303,23 @@ struct JobPump {
         EventLog.append(Event(t: Date(), who: who, kind: .slept, count: UInt32(made),
                               detail: "\(more ? "processing" : "completed"); limit \(PHAssetResourceUploadJob.jobLimit), in use \(used), finished \(finished.count) (retried \(finished.filter(\.retry).count)), made \(made), cancelled \(stuck.count), deferred \(deferred), waiting \(discovery.pending.count), \(String(format: "%.1f", Date().timeIntervalSince(started))) s"))
         return more ? .processing : .completed
+    }
+
+    /// The files the system holds a job for, unfinished or finished and not yet dealt with: the
+    /// app leaves them to the system. Before iOS 26.5 the system does not list its unfinished
+    /// jobs, so what the log handed to it in the last day without a final answer stands in.
+    static func systemKeys(ledger: Ledger) -> Set<String> {
+        guard #available(iOS 26.5, *) else {
+            return Set(ledger.awaitingAnswer(now: Date(), withinSecs: UInt64(stuckAfter))
+                .filter { $0.who != "fg" }.compactMap(\.key))
+        }
+        var keys = Set<String>()
+        for action in [PHAssetResourceUploadJob.Action.process, .acknowledge, .retry] {
+            PHAssetResourceUploadJob.fetchJobs(action: action, options: nil).enumerateObjects { job, _, _ in
+                if let key = ledger.queued(job: job.localIdentifier)?.key { keys.insert(key) }
+            }
+        }
+        return keys
     }
 
     /// Whether a failed job gets its one retry: always, unless fotela refused the file. An HTTP

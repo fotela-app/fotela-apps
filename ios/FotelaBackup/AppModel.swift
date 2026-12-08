@@ -44,19 +44,29 @@ final class AppModel {
     /// `log_in`), and the person has not logged in again since. From the event log.
     var needsLogin = false
     private var lastCheck: Date?
-    /// With backup scope "everything": the older photos not yet checked against the server. Nil
-    /// before the first check lists them, and with scope "from now".
+    /// With scope "everything": the older photos the app has not yet looked at. They are sent
+    /// only by the app, while it is open, after a check with the server. Nil before they are
+    /// listed, and with scope "from now".
     var backlogLeft: Int?
-    /// Whether the check of older photos is running now (only while the app is in the foreground).
-    var backlogRunning = false
-    /// Why the last check of older photos stopped early, if it did.
-    var backlogProblem: String?
-    private var backlogGo: GoFlag?
     /// Whether the app is in the foreground now.
     private var active = false
-    /// Whether the app is sending photos itself (the extension cannot run); true while the
-    /// uploader's loop is going.
-    var foregroundActive = false
+    /// Whether the app is sending photos itself, open on the screen; true while the uploader's
+    /// loop is going.
+    var foregroundActive = false { didSet { keepScreenOn() } }
+    /// "Keep the screen on while syncing": the person's choice, off by default. Only the app reads
+    /// it, so it lives in the app's own defaults, not in the settings.
+    var keepAwake = UserDefaults.standard.bool(forKey: "sync.keepAwake") {
+        didSet {
+            UserDefaults.standard.set(keepAwake, forKey: "sync.keepAwake")
+            keepScreenOn()
+        }
+    }
+    /// The photos left when this stretch of syncing began, or more if more came: what the
+    /// progress bar counts down from. Zero when nothing is left.
+    private(set) var runTotal = 0
+    /// Why sending may be slow, from the phone: too hot, or Low Power Mode.
+    private(set) var hot = false
+    private(set) var lowPower = false
     /// `Pause.isOn`, kept here so the screen sees it change.
     private(set) var paused = Pause.isOn
     /// Reads of the status, numbered: the newest started and the newest applied. A read is
@@ -131,12 +141,12 @@ final class AppModel {
             refresh()
             let token = device.token
             let current = s
-            // The system's jobs only where the extension can run; otherwise the app sends itself.
+            // The app sends while open; the job loop deals with the jobs made with the old token
+            // and, while the app sends, makes none.
+            startForeground()
             if extensionUsable {
                 await Task.detached { _ = JobPump(settings: current, token: token, who: "app").run() }.value
             }
-            startBacklog()
-            startForeground()
             refresh()
         } catch {
             problem = error.localizedDescription
@@ -147,7 +157,6 @@ final class AppModel {
         if let s = settings, let token = Token.load() {
             try? await Server(base: s.server, token: token).logOut(deviceID: s.deviceID)
         }
-        stopBacklog()
         setBackground(false)
         stopForeground()
         Token.remove()
@@ -210,9 +219,7 @@ final class AppModel {
             }
         }
         backgroundOn = PHPhotoLibrary.shared().uploadJobExtensionEnabled
-        if backgroundOn { startBacklog() } else { stopBacklog() }
-        // Switched off, or the switch failed: the app sends while open instead.
-        if extensionUsable { stopForeground() } else { startForeground() }
+        startForeground()
         refresh()
     }
 
@@ -235,30 +242,28 @@ final class AppModel {
         startForeground()
     }
 
-    /// The app came to the foreground or left it. The check of older photos runs only in the
-    /// foreground: hashing originals is the app's work, not the extension's.
+    /// The app came to the foreground or went to the background (not merely inactive, as under
+    /// Control Centre). Open, the app sends what is waiting itself; gone, it hands it to the system.
     func setActive(_ active: Bool) {
         self.active = active
+        keepScreenOn()
         guard active else {
-            stopBacklog()
             stopForeground()
+            handOver()
             return
         }
-        // The starts decide on the need to log in, what is left to check and the access, so
-        // they wait for a read of them.
+        // The start decides on the need to log in and the access, so it waits for a read of them.
         Task {
             await refresh().value
             guard self.active else { return }
-            startBacklog()
             startForeground()
-            if extensionUsable { stopForeground() }
         }
     }
 
-    /// Starts the app's own uploads when the extension cannot run (limited access, or background
-    /// backup off), the app is open, the phone is logged in and a cutoff was chosen.
+    /// Starts the app's own uploads while the app is open, the phone is logged in, a cutoff was
+    /// chosen and sync is not paused.
     func startForeground() {
-        guard !Pause.isOn, active, !foregroundActive, !extensionUsable, !needsLogin, photoAccess == .authorized || photoAccess == .limited,
+        guard !Pause.isOn, active, !foregroundActive, !needsLogin, photoAccess == .authorized || photoAccess == .limited,
               let s = settings, s.cutoff != nil, let token = Token.load() else { return }
         foregroundActive = true
         let uploader = ForegroundUpload.shared
@@ -275,45 +280,30 @@ final class AppModel {
         uploader.start(settings: s, token: token)
     }
 
+    /// Stops the app's own uploads: those already started finish in the session.
     func stopForeground() {
         ForegroundUpload.shared.stop()
     }
 
-    /// Starts the check of older photos if backup is on with scope "everything" and some are left.
-    func startBacklog() {
-        guard !Pause.isOn, !backlogRunning, backgroundOn, !needsLogin, photoAccess == .authorized,
-              let s = settings, s.scope == .everything, let token = Token.load() else { return }
-        if let left = backlogLeft, left == 0 { return }
-        let go = GoFlag()
-        backlogGo = go
-        backlogRunning = true
-        backlogProblem = nil
+    /// The app left the screen: what is waiting goes to the system now, rather than at the
+    /// extension's next run. Older photos not yet looked at stay for the app, which checks them
+    /// with the server first. Under a background task, and without waiting for the lock: a run
+    /// that holds it is making the jobs already, and one waiting here could be suspended
+    /// holding it.
+    private func handOver() {
+        guard extensionUsable, !Pause.isOn, !needsLogin, let s = settings, s.cutoff != nil, let token = Token.load() else { return }
+        let app = UIApplication.shared
+        let task = BackgroundTask()
+        task.id = app.beginBackgroundTask(withName: "hand over to iOS") { task.end() }
         Task {
-            let result = await Task.detached {
-                await BacklogCheck.run(settings: s, token: token, shouldGo: { go.go }, progress: { left in
-                    Task { @MainActor in self.backlogLeft = left }
-                })
-            }.value
-            backlogRunning = false
-            switch result {
-            case .done:
-                backlogLeft = 0
-                log(.note, "all photos taken before backup was switched on are checked")
-            case .stopped:
-                // Stopped by a trip to the background that ended before this run noticed: the
-                // foreground's own start was refused while this one ran, so go on here.
-                if active { startBacklog() }
-            case .failed(let why):
-                backlogProblem = why
-                log(.note, "checking older photos stopped: \(why)")
-            }
-            refresh()
+            await Task.detached { _ = JobPump(settings: s, token: token, who: "app").run() }.value
+            task.end()
         }
     }
 
-    func stopBacklog() {
-        backlogGo?.stop()
-        backlogGo = nil
+    /// The screen stays on only while the app is open and sending, and the person asked for it.
+    private func keepScreenOn() {
+        UIApplication.shared.isIdleTimerDisabled = keepAwake && active && foregroundActive
     }
 
     /// Pauses backup or resumes it. Paused, nothing is checked or sent: the check of older
@@ -333,18 +323,17 @@ final class AppModel {
         defer { busy = false }
         log(.note, on ? "backup paused" : "backup resumed")
         if on {
-            stopBacklog()
             ForegroundUpload.shared.cancelAll()
         } else {
-            startBacklog()
             startForeground()
         }
-        // The system's jobs now rather than at the extension's next run: cancelled when paused,
-        // handed over when resumed. A run going now is waited for; it may have read the flag
-        // before it changed.
+        // The system's jobs now rather than at the extension's next run: cancelled when paused;
+        // when resumed, finished ones are dealt with, and new ones are made only if the app is
+        // not sending itself. A run going now is waited for; it may have read the flag before it
+        // changed.
         if extensionUsable, let s = settings, let token = Token.load() {
             await Task.detached {
-                _ = await BacklogCheck.locked { JobPump(settings: s, token: token, who: "app").runHoldingLock() }
+                _ = await JobPump.locked { JobPump(settings: s, token: token, who: "app").runHoldingLock() }
             }.value
         }
         await refresh().value
@@ -355,9 +344,10 @@ final class AppModel {
 
     /// After a long outage the system may not call the extension until the next photo. This
     /// sends what is missing now: it checks the server first, gives files that were given up one
-    /// more round of attempts (a file fotela refused stays refused), and makes the jobs from the
-    /// app. Two passes, because Photos refuses a new job for a file whose failed job was dealt
-    /// with in the same pass. Events are marked `app`.
+    /// more round of attempts (a file fotela refused stays refused), cancels the jobs the system
+    /// holds back, and sends from the app while it is open; where the app cannot send, the job
+    /// loop makes the jobs. Two passes, because Photos refuses a new job for a file whose failed
+    /// job was dealt with in the same pass. Events are marked `app`.
     func sendMissing() async {
         guard !Pause.isOn, let s = settings, let token = Token.load() else { return }
         busy = true
@@ -372,6 +362,8 @@ final class AppModel {
             sendResult = "The server no longer accepts this phone. Log in again first."
             return
         }
+        // Before the passes: while the app sends, they make no jobs.
+        startForeground()
         let made = await Task.detached {
             let ledger = Ledger(events: EventLog.readAll())
             for failure in ledger.failures() {
@@ -387,7 +379,13 @@ final class AppModel {
             _ = JobPump(settings: s, token: token, who: "app").run()
             return EventLog.readAll().filter { $0.kind == .queued && $0.who == "app" && $0.t >= started }.count
         }.value
+        // Files the passes took back from the system, if the app's loop ended meanwhile.
+        startForeground()
         await refresh().value
+        if foregroundActive {
+            sendResult = "Sending from the app while it is open."
+            return
+        }
         let left = status.waiting
         sendResult = switch (made, left) {
         case (0, 0): "Nothing was missing."
@@ -425,6 +423,9 @@ final class AppModel {
         }
     }
 
+    /// The photos not yet on the server: those waiting, and the older ones not yet looked at.
+    var photosLeft: Int { status.waiting + (backlogLeft ?? 0) }
+
     /// For the screen's timer: a read only when none is going, so slow reads do not pile up.
     func refreshIfIdle() {
         if readsApplied == readsStarted { refresh() }
@@ -437,6 +438,10 @@ final class AppModel {
         needsLogin = read.needsLogin
         status = read.status
         if let left = read.backlogLeft { backlogLeft = left }
+        let left = photosLeft
+        runTotal = left == 0 ? 0 : max(runTotal, left)
+        hot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
+        lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
         if lastCheck.map({ Date().timeIntervalSince($0) > 30 }) ?? true {
             lastCheck = Date()
             Task { await check() }
@@ -532,8 +537,37 @@ final class AppModel {
     }
 }
 
+/// A background task's identifier, ended once, whichever comes first: the work's end or the
+/// system's call that time is up.
+@MainActor
+private final class BackgroundTask {
+    var id = UIBackgroundTaskIdentifier.invalid
+
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
+    }
+}
+
 private extension Duration {
     var milliseconds: Double {
         Double(components.seconds) * 1000 + Double(components.attoseconds) / 1e15
     }
 }
+
+#if DEBUG
+extension AppModel {
+    /// For runs on the simulator without touching the screen: with `FOTELA_DEBUG_LOGIN` set to
+    /// "<server> <login> <password>", a phone not logged in logs in and syncs everything.
+    func debugLogIn() async {
+        guard !loggedIn, let text = ProcessInfo.processInfo.environment["FOTELA_DEBUG_LOGIN"] else { return }
+        let parts = text.split(separator: " ").map(String.init)
+        guard parts.count == 3 else { return }
+        // The setup screen would stay up over the tabs.
+        UserDefaults.standard.set(true, forKey: "setup.notNow")
+        await logIn(server: parts[0], login: parts[1], password: parts[2])
+        chooseScope(.everything)
+    }
+}
+#endif

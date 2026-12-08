@@ -113,14 +113,8 @@ struct AccountSheet: View {
             if let result = model.sendResult {
                 Text(result).font(.system(size: 14)).foregroundStyle(Palette.muted)
             }
-        } else if let flight = model.status.inFlight, flight.sending > 0 {
-            Text("Sending \(flight.sending) to \(host)")
-                .font(.system(size: 15)).foregroundStyle(Palette.muted).monospacedDigit()
-            ProgressView().progressViewStyle(.linear).tint(Palette.accent)
-                .frame(width: 220).padding(.top, 4)
-        } else if model.backlogRunning, let left = model.backlogLeft {
-            Text("Checking older photos with the server: \(left) left")
-                .font(.system(size: 15)).foregroundStyle(Palette.muted).monospacedDigit()
+        } else if model.photosLeft > 0 || model.foregroundActive || (model.status.inFlight?.sending ?? 0) > 0 {
+            SyncProgress(model: model, host: host)
         } else {
             if let t = model.status.lastReached {
                 Text("Synced to \(host) \(t.formatted(.relative(presentation: .named)))")
@@ -131,7 +125,6 @@ struct AccountSheet: View {
             if model.loggedIn && !model.extensionUsable {
                 Text(model.settings?.cutoff == nil
                      ? "Choose which photos to sync"
-                     : model.foregroundActive ? "Sending from the app while it is open"
                      : model.photoAccess == .limited
                         ? "Photos are sent only while the app is open, because access is limited to selected photos"
                         : "Photos are sent only while the app is open")
@@ -169,7 +162,7 @@ struct AccountSheet: View {
     // MARK: Sync
 
     private var scopeMessage: some View {
-        Text("Older photos are first checked with the server while this app is open, so what it already has is not sent again. This is asked once.")
+        Text("Older photos are checked with the server and sent while this app is open, so what it already has is not sent again. This is asked once.")
     }
 
     private var whichPhotos: String {
@@ -221,6 +214,7 @@ struct AccountSheet: View {
                     .monospacedDigit()
             }
             if model.loggedIn && model.settings?.cutoff != nil {
+                Toggle("Keep screen on while syncing", isOn: $model.keepAwake)
                 Button(model.paused ? "Resume sync" : "Pause sync") {
                     Task { await model.setPaused(!model.paused) }
                 }
@@ -306,4 +300,54 @@ struct AccountSheet: View {
         }
     }
     #endif
+}
+
+/// Where syncing is: how many photos are left of this stretch, what is being sent now and by
+/// whom, and why it may be slow.
+private struct SyncProgress: View {
+    let model: AppModel
+    let host: String
+
+    var body: some View {
+        let left = model.photosLeft
+        let total = max(model.runTotal, left)
+        let uploader = ForegroundUpload.shared
+        let transfers = uploader.transfers.values
+        Text(left == 0 ? "Sending to \(host)" : "\(left.formatted()) photo\(left == 1 ? "" : "s") left to sync")
+            .font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink).monospacedDigit()
+        Group {
+            if total > 0 {
+                ProgressView(value: Double(total - left), total: Double(total))
+            } else {
+                ProgressView()
+            }
+        }
+        .progressViewStyle(.linear).tint(Palette.accent).frame(width: 240).padding(.vertical, 4)
+        Text(activity(transfers: Array(transfers)))
+            .font(.system(size: 14)).foregroundStyle(Palette.muted).monospacedDigit()
+        if uploader.cooling || model.hot {
+            Text("The phone is hot: sending waits until it cools down.")
+                .font(.system(size: 14)).foregroundStyle(Palette.warnInk)
+        } else if model.lowPower {
+            Text("Low Power Mode is on: iOS may hold uploads back.")
+                .font(.system(size: 14)).foregroundStyle(Palette.warnInk)
+        }
+        if !model.foregroundActive, let older = model.backlogLeft, older > 0 {
+            Text("\(older.formatted()) older photo\(older == 1 ? "" : "s") are sent only while the app is open.")
+                .font(.system(size: 14)).foregroundStyle(Palette.muted)
+        }
+    }
+
+    private func activity(transfers: [ForegroundUpload.Transfer]) -> String {
+        let system = model.status.inFlight?.sending ?? 0
+        if !transfers.isEmpty {
+            let sent = transfers.reduce(0) { $0 + $1.sent }
+            let size = transfers.reduce(0) { $0 + $1.total }
+            let bytes = "\(sent.formatted(.byteCount(style: .file))) of \(size.formatted(.byteCount(style: .file)))"
+            return "Sending \(transfers.count) from the app · \(bytes)"
+        }
+        if model.foregroundActive { return "Checking photos with the server" }
+        if system > 0 { return "iOS is sending \(system) in the background" }
+        return "Waiting for iOS to send them"
+    }
 }
