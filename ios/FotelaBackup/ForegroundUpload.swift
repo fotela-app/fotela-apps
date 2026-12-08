@@ -68,6 +68,15 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
         go?.stop()
     }
 
+    /// Stops making new uploads and cancels those the session holds, for backup paused. A
+    /// cancelled upload is logged as a note, not a failure, so its file is sent again later.
+    func cancelAll() {
+        stop()
+        Task {
+            for task in await session.allTasks { task.cancel() }
+        }
+    }
+
     // MARK: the loop
 
     private struct Batch: Sendable {
@@ -278,6 +287,11 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
     }
 
     private func queue(_ request: URLRequest, file: URL, key: String, asset: String, resource: String, name: String?, taken: Date?) {
+        // Stopped since the loop last looked: an upload started now could escape `cancelAll`.
+        guard go?.go == true else {
+            try? FileManager.default.removeItem(at: file)
+            return
+        }
         let task = session.uploadTask(with: request, fromFile: file)
         let job = "fg-\(UUID().uuidString)"
         task.taskDescription = "\(job) \(key)"
@@ -298,12 +312,14 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
         let described = Self.described(task.taskDescription)
         let sentWith = task.originalRequest?.value(forHTTPHeaderField: "Authorization")
         let problem = error?.localizedDescription ?? (status.map { (200..<300).contains($0) ? nil : "the server answered \($0)" } ?? "no answer")
+        // Cancelled, by a pause or by the system: this says nothing about the file, which stays wanted.
+        let cancelled = (error as? URLError)?.code == .cancelled
         // Logged here, off the main thread: the log grows with every upload.
         if let key = described?.key { try? FileManager.default.removeItem(at: Self.file(for: key)) }
         let ledger = Ledger(events: EventLog.readAll())
         let queued = described.flatMap { ledger.queued(job: $0.job) }
         let answer = readUploadAnswer(headers: headers)
-        EventLog.append(Event(t: Date(), who: "fg", kind: problem == nil ? .sent : .failed, asset: queued?.asset,
+        EventLog.append(Event(t: Date(), who: "fg", kind: cancelled ? .note : problem == nil ? .sent : .failed, asset: queued?.asset,
                               resource: queued?.resource, name: queued?.name, outcome: headers["fotela-outcome"],
                               assetId: answer.assetId, isFinal: true, serverDate: headers["date"],
                               detail: problem, job: described?.job, code: answer.code))
