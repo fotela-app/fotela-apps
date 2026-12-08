@@ -20,6 +20,15 @@ struct TimelineSection: Identifiable {
     var read: Bool { !rows.isEmpty }
 }
 
+/// One month as the list draws it: its days once read, or the one block standing for it. The list
+/// is a list of months, each a list of days, so that finding a place walks the months and then the
+/// days of one month, not every day read.
+struct TimelineMonth: Identifiable {
+    /// "YYYY-MM", or `TimelineModel.undatedKey`.
+    let id: String
+    let sections: [TimelineSection]
+}
+
 /// A place in the timeline: a section's heading, one of its rows, or the block standing for a month
 /// not read. What the scroll view keeps in place, reports at the top and scrolls to.
 struct TimelineSpot: Hashable {
@@ -41,9 +50,9 @@ final class TimelineModel {
     let client: LibraryClient
     private(set) var months: [MonthCount] = []
     private(set) var undatedCount: UInt64 = 0
-    /// What the list draws, in order: every day read so far, and every month not read yet.
-    private(set) var sections: [TimelineSection] = []
-    /// Bumped whenever `sections` is made again, as when a month is read.
+    /// What the list draws, in order: every month, as its days once read.
+    private(set) var blocks: [TimelineMonth] = []
+    /// Bumped whenever `blocks` is made again, as when a month is read.
     private(set) var revision = 0
     var problem: String?
     /// Bumped by every reload, so a month that arrives for an older one is dropped.
@@ -157,6 +166,12 @@ final class TimelineModel {
         }
     }
 
+    /// The section with this id, found in its month.
+    func section(_ id: String) -> TimelineSection? {
+        let month = id.split(separator: "/", maxSplits: 1).first.map(String.init) ?? id
+        return blocks.first { $0.id == month }?.sections.first { $0.id == id }
+    }
+
     private func makeWaiting() {
         let rowHeight = rowHeightFor(width: Double(width))
         waiting = Dictionary(uniqueKeysWithValues: keys.map { key, count in
@@ -170,7 +185,9 @@ final class TimelineModel {
     }
 
     private func rebuild() {
-        sections = width > 0 ? keys.flatMap { key, _ in laidOut[key] ?? waiting[key].map { [$0] } ?? [] } : []
+        blocks = width > 0
+            ? keys.map { key, _ in TimelineMonth(id: key, sections: laidOut[key] ?? waiting[key].map { [$0] } ?? []) }
+            : []
         revision += 1
     }
 }
@@ -223,26 +240,28 @@ struct TimelineView<Header: View>: View {
                     }
                     .padding(16)
                 }
-                ForEach(model.sections) { section in
-                    Section {
-                        if section.read {
-                            ForEach(section.rows.indices, id: \.self) { index in
-                                PictureRow(row: section.rows[index], items: section.items, width: width,
-                                           thumbnails: thumbnails, selection: selection) { open($0) }
-                                    .padding(.bottom, PictureRows.gap)
-                                    .id(TimelineSpot(section: section.id, row: index))
+                ForEach(model.blocks) { block in
+                    ForEach(block.sections) { section in
+                        Section {
+                            if section.read {
+                                ForEach(section.rows.indices, id: \.self) { index in
+                                    PictureRow(row: section.rows[index], items: section.items, width: width,
+                                               thumbnails: thumbnails, selection: selection) { open($0) }
+                                        .padding(.bottom, PictureRows.gap)
+                                        .id(TimelineSpot(section: section.id, row: index))
+                                }
+                            } else {
+                                Palette.tile.opacity(0.4)
+                                    .frame(height: section.estimate)
+                                    .id(TimelineSpot(section: section.id, row: TimelineSpot.waiting))
+                                    .onAppear { model.load(around: section.month) }
                             }
-                        } else {
-                            Palette.tile.opacity(0.4)
-                                .frame(height: section.estimate)
-                                .id(TimelineSpot(section: section.id, row: TimelineSpot.waiting))
-                                .onAppear { model.load(around: section.month) }
+                        } header: {
+                            DayHeading(title: section.title, count: section.count)
+                                .padding(.top, 10).padding(.bottom, 8)
+                                .background(Palette.bg)
+                                .id(TimelineSpot(section: section.id, row: TimelineSpot.heading))
                         }
-                    } header: {
-                        DayHeading(title: section.title, count: section.count)
-                            .padding(.top, 10).padding(.bottom, 8)
-                            .background(Palette.bg)
-                            .id(TimelineSpot(section: section.id, row: TimelineSpot.heading))
                     }
                 }
             }
@@ -268,7 +287,7 @@ struct TimelineView<Header: View>: View {
         .overlay(alignment: .trailing) {
             if model.months.count >= 2 {
                 MonthScrubber(months: model.months.map(\.month), current: topMonth, visible: scrolling) { key in
-                    guard let first = model.sections.first(where: { $0.month == key }) else { return }
+                    guard let first = model.blocks.first(where: { $0.id == key })?.sections.first else { return }
                     position.scrollTo(id: TimelineSpot(section: first.id, row: TimelineSpot.heading), anchor: .top)
                 }
                 .padding(.top, topInset + 8)
@@ -293,10 +312,10 @@ struct TimelineView<Header: View>: View {
         let section: TimelineSection?
         if let top = position.viewID(type: TimelineSpot.self) {
             // A place no longer in the list leaves what was noted until the next one.
-            guard let found = model.sections.first(where: { $0.id == top.section }) else { return }
+            guard let found = model.section(top.section) else { return }
             section = found
         } else {
-            section = model.sections.first
+            section = model.blocks.first?.sections.first
         }
         let month = section.map(\.month).flatMap { $0 == TimelineModel.undatedKey ? nil : $0 }
         if topMonth != month { topMonth = month }
