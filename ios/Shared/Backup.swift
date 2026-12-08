@@ -115,8 +115,8 @@ struct JobPump {
                     for (job, retry) in finished {
                         guard let change = PHAssetResourceUploadJobChangeRequest(for: job) else { continue }
                         if retry {
-                            var destination = job.destination
-                            destination.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+                            var destination = Self.destination(of: job)
+                            destination?.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
                             change.retry(destination: destination)
                         } else {
                             change.acknowledge()
@@ -306,9 +306,16 @@ struct JobPump {
     static func carriesOtherToken(_ job: PHAssetResourceUploadJob, token: String) -> Bool {
         // Only a readable bearer value that differs counts: if the system ever kept the header
         // back or blanked it, no job would be taken for stale and cancelled.
-        guard let sent = job.destination.value(forHTTPHeaderField: "Authorization"), sent.hasPrefix("Bearer "),
+        guard let sent = destination(of: job)?.value(forHTTPHeaderField: "Authorization"), sent.hasPrefix("Bearer "),
               sent.count > "Bearer ".count else { return false }
         return sent != "Bearer \(token)"
+    }
+
+    /// The job's request. Photos declares it never nil yet gives nil for a job cancelled a moment
+    /// before (iOS 27.2.1, 2026-12-08: resuming after a pause stopped the app reading it), so it
+    /// is read as the optional it is.
+    static func destination(of job: PHAssetResourceUploadJob) -> URLRequest? {
+        job.value(forKey: "destination") as? URLRequest
     }
 
     /// The server's answer headers of a finished job; nil before iOS 26.4, which cannot read them.
