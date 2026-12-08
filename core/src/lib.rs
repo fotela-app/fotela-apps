@@ -17,6 +17,7 @@ pub mod library;
 pub mod ops;
 pub mod review;
 pub mod search;
+pub mod server;
 pub mod upload;
 
 /// What can go wrong in the core.
