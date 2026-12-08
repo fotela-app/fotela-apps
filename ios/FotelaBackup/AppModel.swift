@@ -84,7 +84,7 @@ final class AppModel {
             Token.remove()
             var server = Server(base: base)
             try await server.discover()
-            let device = try await server.logIn(login: login, password: password, deviceName: "\(UIDevice.current.model) (fotela backup)")
+            let device = try await server.logIn(login: login, password: password, deviceName: "\(UIDevice.current.model) (fotela)")
             server.token = device.token
             guard let library = try await server.libraries().first(where: \.takesUploads) else {
                 throw ServerError(status: 0, code: nil, message: "this account cannot upload to any library")
@@ -113,7 +113,7 @@ final class AppModel {
         do {
             var server = Server(base: s.server)
             try await server.discover()
-            let device = try await server.logIn(login: s.login, password: password, deviceName: "\(UIDevice.current.model) (fotela backup)")
+            let device = try await server.logIn(login: s.login, password: password, deviceName: "\(UIDevice.current.model) (fotela)")
             server.token = device.token
             guard let library = try await server.libraries().first(where: { $0.slug == s.slug }), library.takesUploads else {
                 throw ServerError(status: 0, code: nil, message: "this account can no longer upload to the library \(s.libraryName)")
@@ -201,7 +201,7 @@ final class AppModel {
             let message = "Could not switch background upload \(on ? "on" : "off"): \(error.localizedDescription)"
             if PHPhotoLibrary.shared().uploadJobExtensionEnabled == on {
                 // iOS 27.2 has answered PHPhotosErrorDomain 3202 (more than one identifier found)
-                // from "Start backup" in a TestFlight build and switched the extension on all the same.
+                // from "Start sync" in a TestFlight build and switched the extension on all the same.
                 // What counts is the state afterwards; the error is kept in the log.
                 log(on ? .enabled : .disabled, "background upload \(on ? "on" : "off"), though iOS answered: \(error.localizedDescription)")
             } else {
@@ -324,7 +324,7 @@ final class AppModel {
         do {
             try Pause.set(on)
         } catch {
-            problem = "Could not \(on ? "pause" : "resume") backup: \(error.localizedDescription)"
+            problem = "Could not \(on ? "pause" : "resume") sync: \(error.localizedDescription)"
             log(.note, problem!)
         }
         paused = Pause.isOn

@@ -2,7 +2,7 @@ import Combine
 import Photos
 import SwiftUI
 
-/// The sheet the avatar at the top of Photos opens: the account, backup, the library viewed, the
+/// The sheet the avatar at the top of Photos opens: the account, sync, the library viewed, the
 /// server.
 struct AccountSheet: View {
     @Bindable var model: AppModel
@@ -87,14 +87,14 @@ struct AccountSheet: View {
 
     @ViewBuilder private var statusLine: some View {
         if model.needsLogin {
-            Text("Backup has stopped · \(model.status.waiting) waiting")
+            Text("Sync has stopped · \(model.status.waiting) waiting")
                 .font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.danger)
             Text("The server no longer accepts this phone. Photos taken meanwhile are kept for later.")
                 .font(.system(size: 14)).foregroundStyle(Palette.muted)
             Button("Log in again") { loggingInAgain = true }
                 .buttonStyle(.wideFill).padding(.top, 8)
         } else if model.paused {
-            Text("Backup paused · \(model.status.waiting) waiting")
+            Text("Sync paused · \(model.status.waiting) waiting")
                 .font(.system(size: 15)).foregroundStyle(Palette.muted).monospacedDigit()
         } else if let down = model.status.unreachable {
             Text("The server has not answered since \(down.t.formatted(date: .omitted, time: .shortened))")
@@ -123,14 +123,14 @@ struct AccountSheet: View {
                 .font(.system(size: 15)).foregroundStyle(Palette.muted).monospacedDigit()
         } else {
             if let t = model.status.lastReached {
-                Text("Backed up to \(host) \(t.formatted(.relative(presentation: .named)))")
+                Text("Synced to \(host) \(t.formatted(.relative(presentation: .named)))")
                     .font(.system(size: 15)).foregroundStyle(Palette.muted)
             } else {
-                Text("Nothing backed up yet").font(.system(size: 15)).foregroundStyle(Palette.muted)
+                Text("Nothing synced yet").font(.system(size: 15)).foregroundStyle(Palette.muted)
             }
             if model.loggedIn && !model.extensionUsable {
                 Text(model.settings?.cutoff == nil
-                     ? "Choose which photos to back up"
+                     ? "Choose which photos to sync"
                      : model.foregroundActive ? "Sending from the app while it is open"
                      : model.photoAccess == .limited
                         ? "Photos are sent only while the app is open, because access is limited to selected photos"
@@ -166,7 +166,7 @@ struct AccountSheet: View {
         }
     }
 
-    // MARK: Backup
+    // MARK: Sync
 
     private var scopeMessage: some View {
         Text("Older photos are first checked with the server while this app is open, so what it already has is not sent again. This is asked once.")
@@ -186,17 +186,17 @@ struct AccountSheet: View {
         Section {
             switch model.photoAccess {
             case .authorized:
-                Toggle("Back up this phone", isOn: Binding(get: { model.backgroundOn }, set: { on in
+                Toggle("Sync this phone", isOn: Binding(get: { model.backgroundOn }, set: { on in
                     if on && model.asksScope { askingScope = true } else { model.setBackground(on) }
                 }))
-                .confirmationDialog("Which photos should be backed up?", isPresented: $askingScope, titleVisibility: .visible) {
+                .confirmationDialog("Which photos should be synced?", isPresented: $askingScope, titleVisibility: .visible) {
                     Button("Only photos taken from now on") { model.setBackground(true, scope: .fromNow) }
                     Button("Everything, older photos too") { model.setBackground(true, scope: .everything) }
                 } message: { scopeMessage }
             case .notDetermined:
                 Button("Allow access to all photos") { Task { await model.askForPhotos() } }
             default:
-                Text("Background backup needs access to all photos. Change it in Settings › Privacy › Photos.")
+                Text("Background sync needs access to all photos. Change it in Settings › Privacy › Photos.")
                     .foregroundStyle(Palette.danger)
             }
             if model.settings?.cutoff == nil && model.settings != nil {
@@ -206,7 +206,7 @@ struct AccountSheet: View {
                     LabeledContent("Which photos", value: whichPhotos)
                 }
                 .foregroundStyle(Palette.ink)
-                .confirmationDialog("Which photos should be backed up?", isPresented: $askingForegroundScope, titleVisibility: .visible) {
+                .confirmationDialog("Which photos should be synced?", isPresented: $askingForegroundScope, titleVisibility: .visible) {
                     Button("Only photos taken from now on") { model.chooseScope(.fromNow) }
                     Button("Everything, older photos too") { model.chooseScope(.everything) }
                 } message: { scopeMessage }
@@ -221,13 +221,13 @@ struct AccountSheet: View {
                     .monospacedDigit()
             }
             if model.loggedIn && model.settings?.cutoff != nil {
-                Button(model.paused ? "Resume backup" : "Pause backup") {
+                Button(model.paused ? "Resume sync" : "Pause sync") {
                     Task { await model.setPaused(!model.paused) }
                 }
                 .disabled(model.busy)
             }
         } header: {
-            Text("Backup")
+            Text("Sync")
         }
     }
 
@@ -251,7 +251,7 @@ struct AccountSheet: View {
             Text("Library")
         } footer: {
             if let name = model.settings?.libraryName {
-                Text("Backup goes to \(name).")
+                Text("This phone syncs to \(name).")
             }
         }
     }
