@@ -32,8 +32,8 @@ struct FotelaBackupApp: App {
                 if !model.loggedIn {
                     LoginView(model: model)
                 } else if (model.asksScope && !setupNotNow) || setupOpen {
-                    // Stays up until Start backup went through or Not now: a problem from turning
-                    // backup on is shown here, not hidden by the tabs.
+                    // Stays up until Start sync went through or Not now: a problem from turning
+                    // sync on is shown here, not hidden by the tabs.
                     SetupView(model: model) {
                         setupOpen = false
                         if model.asksScope { setupNotNow = true }
