@@ -21,6 +21,9 @@ struct PhotosTab: View {
         }
         .toolbar(selection.on ? .hidden : .automatic, for: .tabBar)
         .sheet(isPresented: $accountOpen) { AccountSheet(model: model, state: state) }
+        #if DEBUG
+        .onAppear { if ProcessInfo.processInfo.environment["FOTELA_DEBUG_ACCOUNT"] != nil { accountOpen = true } }
+        #endif
         .onChange(of: state.slug) { selection.end() }
     }
 
