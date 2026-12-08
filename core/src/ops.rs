@@ -1,8 +1,14 @@
 //! Changing things (the app contract, "Changing things"): the bodies of `/ops` and `/batch`.
+//!
+//! Every operation of the journal is here but the three the write route refuses: `asset.purge`,
+//! which is done on the server alone, and `faces.enable` and `faces.model`, which an
+//! administrator sets on the web page.
 
 use crate::CoreError;
+use crate::faces::Face;
 use crate::library::{read, slug_text};
 use fotela_protocol::Op;
+use fotela_protocol::journal::{self, FaceRef};
 use serde_json::{Value, json};
 
 /// The most assets one `/batch` change takes.
@@ -71,6 +77,52 @@ pub enum Change {
     },
     Restore {
         assets: Vec<String>,
+    },
+    /// Names a new person of the library. A new person and their first face are two changes,
+    /// `PersonCreate` then `FaceAssign`.
+    PersonCreate {
+        person_id: String,
+        name: String,
+    },
+    PersonRename {
+        person_id: String,
+        name: String,
+    },
+    /// Moves every decision about `person_id` to `into`. The old id then stands for `into`.
+    PersonMerge {
+        person_id: String,
+        into: String,
+    },
+    /// Forgets a person and every decision about them. The photos stay.
+    PersonDelete {
+        person_id: String,
+    },
+    /// These faces are this person. A face is one person's at most, so this takes it from anyone
+    /// else.
+    FaceAssign {
+        person_id: String,
+        faces: Vec<Face>,
+    },
+    /// These faces are not this person.
+    FaceReject {
+        person_id: String,
+        faces: Vec<Face>,
+    },
+    /// Takes back this person's assignment or rejection of these faces.
+    FaceClear {
+        person_id: String,
+        faces: Vec<Face>,
+    },
+    /// Leaves these faces unnamed: not a face, or a stranger. `value` false takes that back.
+    FaceIgnore {
+        faces: Vec<Face>,
+        value: bool,
+    },
+    /// These faces were asked about and left to be asked again later. `value` false takes that
+    /// back; a later assignment, rejection or ignoring of a face ends its skip.
+    FaceSkip {
+        faces: Vec<Face>,
+        value: bool,
     },
 }
 
@@ -210,6 +262,45 @@ fn check_assets(assets: &[String]) -> Result<Vec<String>, CoreError> {
     Ok(assets.to_vec())
 }
 
+/// A person's name as typed: trimmed, 1 to 200 characters as the journal takes it, else None. The
+/// record keeps the name as it is sent, and the server shows it without that white space.
+#[uniffi::export]
+pub fn check_person_name(name: String) -> Option<String> {
+    let trimmed = name.trim();
+    (1..=journal::MAX_PERSON_NAME)
+        .contains(&trimmed.chars().count())
+        .then(|| trimmed.to_string())
+}
+
+fn check_name(name: &str) -> Result<String, CoreError> {
+    check_person_name(name.to_string()).ok_or_else(|| {
+        invalid(format!(
+            "a person's name is 1 to {} characters",
+            journal::MAX_PERSON_NAME
+        ))
+    })
+}
+
+/// The faces of an operation, each box checked as the journal's own type checks it.
+fn check_faces(faces: &[Face]) -> Result<Vec<FaceRef>, CoreError> {
+    faces
+        .iter()
+        .map(|one| {
+            let b = one.face_box;
+            let face_box = journal::FaceBox::new(b.x, b.y, b.w, b.h).ok_or_else(|| {
+                invalid(format!(
+                    "the face box [{}, {}, {}, {}] has no size or is not inside the picture",
+                    b.x, b.y, b.w, b.h
+                ))
+            })?;
+            Ok(FaceRef {
+                asset: one.asset.clone(),
+                face_box,
+            })
+        })
+        .collect()
+}
+
 fn check_local(local: &str) -> Result<(), CoreError> {
     let b = local.as_bytes();
     let fine = b.len() == 19
@@ -225,7 +316,18 @@ fn check_local(local: &str) -> Result<(), CoreError> {
     Ok(())
 }
 
+/// The operation a change becomes. The people and face operations are then held to the rules the
+/// journal reads them by (`Op::malformed`): a person id of 1 to 64 of `[A-Za-z0-9_-]`, a name of
+/// 1 to 200 characters, and 1 to 1,000 faces.
 fn to_op(change: Change) -> Result<Op, CoreError> {
+    let op = to_op_unchecked(change)?;
+    match op.malformed() {
+        Some(why) => Err(invalid(why)),
+        None => Ok(op),
+    }
+}
+
+fn to_op_unchecked(change: Change) -> Result<Op, CoreError> {
     Ok(match change {
         Change::TagAdd { assets, tag } => Op::TagAdd {
             assets: check_assets(&assets)?,
@@ -311,12 +413,50 @@ fn to_op(change: Change) -> Result<Op, CoreError> {
         Change::Restore { assets } => Op::AssetRestore {
             assets: check_assets(&assets)?,
         },
+        Change::PersonCreate { person_id, name } => Op::PersonCreate {
+            person_id,
+            name: check_name(&name)?,
+        },
+        Change::PersonRename { person_id, name } => Op::PersonRename {
+            person_id,
+            name: check_name(&name)?,
+        },
+        Change::PersonMerge { person_id, into } => {
+            if person_id == into {
+                // The server refuses this one too, rather than record a merge that does nothing.
+                return Err(invalid("a person cannot be merged into themselves"));
+            }
+            Op::PersonMerge { person_id, into }
+        }
+        Change::PersonDelete { person_id } => Op::PersonDelete { person_id },
+        Change::FaceAssign { person_id, faces } => Op::FaceAssign {
+            person_id,
+            faces: check_faces(&faces)?,
+        },
+        Change::FaceReject { person_id, faces } => Op::FaceReject {
+            person_id,
+            faces: check_faces(&faces)?,
+        },
+        Change::FaceClear { person_id, faces } => Op::FaceClear {
+            person_id,
+            faces: check_faces(&faces)?,
+        },
+        Change::FaceIgnore { faces, value } => Op::FaceIgnore {
+            faces: check_faces(&faces)?,
+            value,
+        },
+        Change::FaceSkip { faces, value } => Op::FaceSkip {
+            faces: check_faces(&faces)?,
+            value,
+        },
     })
 }
 
 /// The JSON body `{"op_id","op","args"}`. Err (Invalid) for an op id that is not a ULID, a list
 /// change with no assets or more than 1,000, an empty tag or title, a bad album id, a bad
-/// capture time or offset. Tags and titles are sent trimmed.
+/// capture time or offset, a bad person id, a person's name that is blank or longer than 200
+/// characters, no faces or more than 1,000, a face box with no size or outside the picture, and a
+/// person merged into themselves. Tags, titles and names are sent trimmed.
 #[uniffi::export]
 pub fn change_body(op_id: String, change: Change) -> Result<String, CoreError> {
     if !fotela_protocol::ids::is_ulid(&op_id) {
@@ -342,10 +482,27 @@ pub fn read_change_answer(json: String) -> Result<ChangeAnswer, CoreError> {
 mod tests {
     use super::*;
 
+    use crate::faces::FaceBox;
+
     const ID: &str = "01J0000000000000000000000A";
 
     fn ids(n: usize) -> Vec<String> {
         (0..n).map(|i| format!("a{i}")).collect()
+    }
+
+    /// `n` faces, each on its own photo.
+    fn faces(n: usize) -> Vec<Face> {
+        (0..n)
+            .map(|i| Face {
+                asset: format!("a{i}"),
+                face_box: FaceBox {
+                    x: 1200,
+                    y: 800,
+                    w: 900,
+                    h: 1100,
+                },
+            })
+            .collect()
     }
 
     fn every_change() -> Vec<Change> {
@@ -413,6 +570,41 @@ mod tests {
                 assets: assets.clone(),
             },
             Change::Restore { assets },
+            Change::PersonCreate {
+                person_id: "P1".into(),
+                name: "Mum".into(),
+            },
+            Change::PersonRename {
+                person_id: "P1".into(),
+                name: "Mum".into(),
+            },
+            Change::PersonMerge {
+                person_id: "P1".into(),
+                into: "P2".into(),
+            },
+            Change::PersonDelete {
+                person_id: "P1".into(),
+            },
+            Change::FaceAssign {
+                person_id: "P1".into(),
+                faces: faces(2),
+            },
+            Change::FaceReject {
+                person_id: "P1".into(),
+                faces: faces(2),
+            },
+            Change::FaceClear {
+                person_id: "P1".into(),
+                faces: faces(1),
+            },
+            Change::FaceIgnore {
+                faces: faces(1),
+                value: true,
+            },
+            Change::FaceSkip {
+                faces: faces(1),
+                value: false,
+            },
         ]
     }
 
@@ -541,6 +733,167 @@ mod tests {
             album_id: "A-z_9".into(),
         };
         assert!(change_body(ID.into(), ok).is_ok());
+    }
+
+    #[test]
+    fn a_face_is_sent_as_its_photo_and_its_box_in_that_order() {
+        let body = change_body(
+            ID.into(),
+            Change::FaceAssign {
+                person_id: "P1".into(),
+                faces: vec![Face {
+                    asset: "01J".into(),
+                    face_box: FaceBox {
+                        x: 1200,
+                        y: 800,
+                        w: 900,
+                        h: 1100,
+                    },
+                }],
+            },
+        )
+        .unwrap();
+        let v: Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(v["op"], "face.assign");
+        assert_eq!(v["args"]["person_id"], "P1");
+        assert_eq!(
+            v["args"]["faces"],
+            json!([{"asset": "01J", "box": [1200, 800, 900, 1100]}])
+        );
+        let skip = change_body(
+            ID.into(),
+            Change::FaceSkip {
+                faces: faces(1),
+                value: true,
+            },
+        )
+        .unwrap();
+        let v: Value = serde_json::from_str(&skip).unwrap();
+        assert_eq!(v["op"], "face.skip");
+        assert_eq!(v["args"]["value"], true);
+    }
+
+    #[test]
+    fn a_face_box_with_no_size_or_outside_the_picture_is_refused() {
+        for bad in [
+            FaceBox {
+                x: 0,
+                y: 0,
+                w: 0,
+                h: 100,
+            },
+            FaceBox {
+                x: 0,
+                y: 0,
+                w: 100,
+                h: 0,
+            },
+            FaceBox {
+                x: 9_950,
+                y: 0,
+                w: 100,
+                h: 100,
+            },
+            FaceBox {
+                x: 0,
+                y: 9_950,
+                w: 100,
+                h: 100,
+            },
+        ] {
+            let change = Change::FaceIgnore {
+                faces: vec![Face {
+                    asset: "a".into(),
+                    face_box: bad,
+                }],
+                value: true,
+            };
+            assert!(change_body(ID.into(), change).is_err(), "{bad:?}");
+        }
+        let edge = Change::FaceIgnore {
+            faces: vec![Face {
+                asset: "a".into(),
+                face_box: FaceBox {
+                    x: 9_900,
+                    y: 9_900,
+                    w: 100,
+                    h: 100,
+                },
+            }],
+            value: true,
+        };
+        assert!(change_body(ID.into(), edge).is_ok(), "a box at the corner");
+    }
+
+    #[test]
+    fn a_face_operation_names_one_to_a_thousand_faces() {
+        let with = |n| {
+            change_body(
+                ID.into(),
+                Change::FaceAssign {
+                    person_id: "P1".into(),
+                    faces: faces(n),
+                },
+            )
+        };
+        assert!(with(0).is_err());
+        assert!(with(1).is_ok());
+        assert!(with(1000).is_ok());
+        assert!(with(1001).is_err());
+    }
+
+    #[test]
+    fn a_persons_name_is_sent_trimmed_and_a_blank_or_too_long_one_is_refused() {
+        let named = |name: &str| {
+            change_body(
+                ID.into(),
+                Change::PersonCreate {
+                    person_id: "P1".into(),
+                    name: name.into(),
+                },
+            )
+        };
+        let v: Value = serde_json::from_str(&named("  Mum  ").unwrap()).unwrap();
+        assert_eq!(v["op"], "person.create");
+        assert_eq!(v["args"], json!({"person_id": "P1", "name": "Mum"}));
+        assert!(named("   ").is_err());
+        assert!(named("").is_err());
+        assert!(named(&"a".repeat(200)).is_ok());
+        assert!(named(&"a".repeat(201)).is_err());
+        // Characters, not bytes: 200 of a letter that takes three bytes is a name.
+        assert!(named(&"妈".repeat(200)).is_ok());
+        assert_eq!(check_person_name("  Mum ".into()).as_deref(), Some("Mum"));
+        assert_eq!(check_person_name(" ".into()), None);
+        assert_eq!(check_person_name("a".repeat(201)), None);
+    }
+
+    #[test]
+    fn a_person_id_the_journal_would_not_read_and_a_merge_into_themselves_are_refused() {
+        for bad in ["", "a b", "é", "a/b", &"x".repeat(65)] {
+            let change = Change::PersonDelete {
+                person_id: bad.into(),
+            };
+            assert!(change_body(ID.into(), change).is_err(), "{bad:?}");
+        }
+        let ok = Change::PersonDelete {
+            person_id: "A-z_9".into(),
+        };
+        assert!(change_body(ID.into(), ok).is_ok());
+        let same = Change::PersonMerge {
+            person_id: "P1".into(),
+            into: "P1".into(),
+        };
+        assert!(change_body(ID.into(), same).is_err());
+        let other = Change::PersonMerge {
+            person_id: "P1".into(),
+            into: "P2".into(),
+        };
+        assert!(change_body(ID.into(), other).is_ok());
+        let bad_into = Change::PersonMerge {
+            person_id: "P1".into(),
+            into: "a b".into(),
+        };
+        assert!(change_body(ID.into(), bad_into).is_err());
     }
 
     #[test]

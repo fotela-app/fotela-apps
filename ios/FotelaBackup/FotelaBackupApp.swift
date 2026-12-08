@@ -32,8 +32,8 @@ struct FotelaBackupApp: App {
                 if !model.loggedIn {
                     LoginView(model: model)
                 } else if (model.asksScope && !setupNotNow) || setupOpen {
-                    // Stays up until Start backup went through or Not now: a problem from turning
-                    // backup on is shown here, not hidden by the tabs.
+                    // Stays up until Start sync went through or Not now: a problem from turning
+                    // sync on is shown here, not hidden by the tabs.
                     SetupView(model: model) {
                         setupOpen = false
                         if model.asksScope { setupNotNow = true }
@@ -54,11 +54,22 @@ struct FotelaBackupApp: App {
                 }
             }
             .tint(Palette.accent)
+            #if DEBUG
+            .task { await model.debugLogIn() }
+            #endif
             .task(id: model.settings) {
                 if model.settings == nil { setupNotNow = false; setupOpen = false }
                 await state.load(settings: model.settings)
             }
         }
-        .onChange(of: phase, initial: true) { _, now in model.setActive(now == .active) }
+        // Not on `.inactive` (Control Centre, a call's banner): sending stops only once the app
+        // is in the background.
+        .onChange(of: phase, initial: true) { _, now in
+            switch now {
+            case .active: model.setActive(true)
+            case .background: model.setActive(false)
+            default: break
+            }
+        }
     }
 }

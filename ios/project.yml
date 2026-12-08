@@ -51,7 +51,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.fotela.ios.upload
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: UploadExtension/Info.plist
-        INFOPLIST_KEY_CFBundleDisplayName: fotela backup
+        INFOPLIST_KEY_CFBundleDisplayName: fotela sync
         CODE_SIGN_ENTITLEMENTS: UploadExtension/UploadExtension.entitlements
     dependencies:
       - framework: Generated/FotelaCore.xcframework

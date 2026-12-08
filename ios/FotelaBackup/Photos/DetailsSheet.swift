@@ -1,10 +1,13 @@
 import SwiftUI
 
-/// What is known about one photo, and what can be changed: title, time, camera, file, place, albums, tags.
+/// What is known about one photo, and what can be changed: who is in it, title, time, camera, file,
+/// place, albums, tags.
 struct DetailsSheet: View {
     let state: LibraryState
     let item: TimelineItem
     let onClose: () -> Void
+    /// The faces of the photo as the viewer has them; only those assigned to a person are listed.
+    var faces: [AssetFace] = []
 
     @Environment(\.openURL) private var openURL
     @State private var detail: AssetDetail?
@@ -37,6 +40,9 @@ struct DetailsSheet: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: String.self) { albumId in
                 AlbumView(state: state, albumId: albumId)
+            }
+            .navigationDestination(for: PersonLink.self) { person in
+                PersonView(state: state, personId: person.personId)
             }
         }
         .task(id: state.generation) { await load() }
@@ -79,6 +85,10 @@ struct DetailsSheet: View {
             Text("In the trash since \(Self.trashedText(since))")
                 .font(.subheadline).foregroundStyle(Palette.muted)
                 .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        let named = ViewerPeopleGroup.named(faces)
+        if !named.isEmpty {
+            ViewerPeopleGroup(asset: item.id, faces: named, thumbnails: state.thumbnails)
         }
         titleField(d)
         let rows = infoRows(d)

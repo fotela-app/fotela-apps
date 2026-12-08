@@ -1,12 +1,14 @@
 import Photos
 import SwiftUI
 
-/// Shown once after logging in: which photos to back up.
+/// Shown once after logging in: which photos to sync.
 struct SetupView: View {
     @Bindable var model: AppModel
-    /// Called after "Start backup" or "Not now".
+    /// Called after "Start sync" or "Not now".
     let onDone: () -> Void
     @State private var scope: Settings.Scope = .everything
+    /// While "Start sync" is at work: a second tap would ask iOS to switch on twice.
+    @State private var starting = false
     /// The number of photos and videos, read only when access is already given.
     @State private var photoCount: Int?
 
@@ -19,7 +21,7 @@ struct SetupView: View {
                     .frame(width: 64, height: 64)
                     .background(Palette.tint, in: Circle())
                     .accessibilityHidden(true)
-                Text("Back up this phone")
+                Text("Sync this phone")
                     .font(.system(size: 28, weight: .bold))
                     .foregroundStyle(Palette.ink)
                 if let s = model.settings {
@@ -44,7 +46,7 @@ struct SetupView: View {
             .background(Palette.surface, in: RoundedRectangle(cornerRadius: 22))
             .padding(.horizontal, 16)
 
-            Text("iOS asks next whether fotela may see your photos. Backup needs all of them; with only some, photos go up only while the app is open.")
+            Text("iOS asks next whether fotela may see your photos. Sync needs all of them; with only some, photos go up only while the app is open.")
                 .font(.system(size: 13))
                 .foregroundStyle(Palette.muted)
                 .padding(.horizontal, 32)
@@ -59,8 +61,11 @@ struct SetupView: View {
                     .padding(.bottom, 10)
             }
             VStack(spacing: 10) {
-                Button("Start backup") {
+                Button("Start sync") {
+                    guard !starting else { return }
+                    starting = true
                     Task {
+                        defer { starting = false }
                         await model.askForPhotos()
                         if model.photoAccess == .authorized {
                             model.setBackground(true, scope: scope)
@@ -71,6 +76,7 @@ struct SetupView: View {
                     }
                 }
                 .buttonStyle(.wideFill)
+                .disabled(starting)
                 Button("Not now") { onDone() }
                     .buttonStyle(.widePlain)
             }
@@ -88,7 +94,7 @@ struct SetupView: View {
     }
 
     private var everythingDetail: String {
-        let older = "Older ones are checked with the server first, so what it already has is not sent again."
+        let older = "While the app is open, older ones are checked with the server first, so what it already has is not sent again."
         guard let photoCount else { return older }
         return "\(photoCount.formatted()) photos and videos. \(older)"
     }

@@ -15,10 +15,15 @@ final class LibraryState {
     private(set) var thumbnails: Thumbnails?
     /// The account's display name, from the session; nil until known.
     private(set) var accountName: String?
+    /// Whether the account is an administrator, from the session; false until known.
+    private(set) var administrator = false
     private(set) var problem: String?
     private(set) var loadedOnce = false
     /// Goes up after every change made from this phone, and on pull to refresh.
     private(set) var generation = 0
+    /// The answers about faces on their way to the server, one queue for every screen that asks
+    /// about them (the review and the viewer). What it records, the screens read again.
+    let outbox = FaceOutbox()
 
     @ObservationIgnored @AppStorage("photos.slug") private var chosen = ""
     private var chosenNow = ""
@@ -37,7 +42,10 @@ final class LibraryState {
 
     private var backupSlug: String?
 
-    init() { chosenNow = chosen }
+    init() {
+        chosenNow = chosen
+        outbox.onDrained = { [weak self] in self?.changed() }
+    }
 
     /// Reads the libraries and the account again for these settings (nil after logging out).
     func load(settings: Settings?) async {
@@ -46,8 +54,11 @@ final class LibraryState {
             client = nil
             thumbnails = nil
             accountName = nil
+            administrator = false
             loadedOnce = false
             problem = nil
+            // Logged out: the answers waiting are nobody's to send.
+            outbox.clear()
             return
         }
         backupSlug = settings.slug
@@ -58,11 +69,12 @@ final class LibraryState {
         }
         do {
             let found = try await client.libraries().filter { ["reader", "writer", "owner"].contains($0.level) }
-            let name = try? await client.accountName()
+            let account = try? await client.account()
             // A newer load (other settings, logout) has taken over: do not overwrite it.
             if Task.isCancelled { return }
             libraries = found
-            accountName = name
+            accountName = account?.name
+            administrator = account?.administrator ?? false
             problem = nil
         } catch {
             if Task.isCancelled || error is CancellationError { return }

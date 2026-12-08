@@ -51,8 +51,17 @@ pub struct TrashPage {
 /// The one filter of a collection.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum Filter {
-    Album { album_id: String },
-    Tag { name: String },
+    Album {
+        album_id: String,
+    },
+    Tag {
+        name: String,
+    },
+    /// The photos with a face assigned to this person. A merged person's id lists the person they
+    /// were merged into.
+    Person {
+        person_id: String,
+    },
     Favorite,
     Undated,
 }
@@ -271,13 +280,14 @@ fn filter_part(filter: Filter) -> String {
     match filter {
         Filter::Album { album_id } => format!("album={}", encode(&album_id)),
         Filter::Tag { name } => format!("tag={}", encode(&name)),
+        Filter::Person { person_id } => format!("person={}", encode(&person_id)),
         Filter::Favorite => "favorite=1".into(),
         Filter::Undated => "undated=1".into(),
     }
 }
 
-/// "api/v1/libraries/{slug}/assets?album=..|tag=..|favorite=1|undated=1" then "&after=..&limit=.."
-/// for each given. Read with `read_page`.
+/// "api/v1/libraries/{slug}/assets?album=..|tag=..|person=..|favorite=1|undated=1" then
+/// "&after=..&limit=.." for each given. Read with `read_page`.
 #[uniffi::export]
 pub fn collection_path(
     slug: String,
@@ -291,7 +301,7 @@ pub fn collection_path(
     Ok(format!("api/v1/libraries/{slug}/assets{}", query(&parts)))
 }
 
-/// "api/v1/libraries/{slug}/assets/ids?album=..|tag=..|favorite=1|undated=1".
+/// "api/v1/libraries/{slug}/assets/ids?album=..|tag=..|person=..|favorite=1|undated=1".
 #[uniffi::export]
 pub fn collection_ids_path(slug: String, filter: Filter) -> Result<String, crate::CoreError> {
     let slug = slug_text(&slug)?;
@@ -411,6 +421,28 @@ mod tests {
             "api/v1/libraries/family/assets/ids?tag=%C3%A9t%C3%A9"
         );
         assert!(collection_path("Garden".into(), Filter::Favorite, None, None).is_err());
+        assert_eq!(
+            collection_path(
+                "family".into(),
+                Filter::Person {
+                    person_id: "01JDX".into()
+                },
+                Some("c2".into()),
+                None
+            )
+            .unwrap(),
+            "api/v1/libraries/family/assets?person=01JDX&after=c2"
+        );
+        assert_eq!(
+            collection_ids_path(
+                "family".into(),
+                Filter::Person {
+                    person_id: "01JDX".into()
+                }
+            )
+            .unwrap(),
+            "api/v1/libraries/family/assets/ids?person=01JDX"
+        );
         assert_eq!(
             tags_path("family".into()).unwrap(),
             "api/v1/libraries/family/tags"

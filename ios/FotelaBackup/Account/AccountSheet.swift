@@ -2,7 +2,7 @@ import Combine
 import Photos
 import SwiftUI
 
-/// The sheet the avatar at the top of Photos opens: the account, backup, the library viewed, the
+/// The sheet the avatar at the top of Photos opens: the account, sync, the library viewed, the
 /// server.
 struct AccountSheet: View {
     @Bindable var model: AppModel
@@ -40,9 +40,9 @@ struct AccountSheet: View {
                         .accessibilityLabel("Close")
                 }
             }
-            .refreshable { model.refresh(); await model.check() }
+            .refreshable { await model.check() }
             .onAppear { model.refresh() }
-            .onReceive(tick) { _ in model.refresh() }
+            .onReceive(tick) { _ in model.refreshIfIdle() }
             .task(id: state.generation) { await loadShared() }
             .sheet(isPresented: $loggingInAgain) {
                 NavigationStack { LogInAgainView(model: model) }
@@ -87,18 +87,24 @@ struct AccountSheet: View {
 
     @ViewBuilder private var statusLine: some View {
         if model.needsLogin {
-            Text("Backup has stopped · \(model.status.waiting) waiting")
+            Text("Sync has stopped · \(model.status.waiting) waiting")
                 .font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.danger)
             Text("The server no longer accepts this phone. Photos taken meanwhile are kept for later.")
                 .font(.system(size: 14)).foregroundStyle(Palette.muted)
             Button("Log in again") { loggingInAgain = true }
                 .buttonStyle(.wideFill).padding(.top, 8)
+        } else if model.paused {
+            Text("Sync paused · \(model.status.waiting) waiting")
+                .font(.system(size: 15)).foregroundStyle(Palette.muted).monospacedDigit()
         } else if let down = model.status.unreachable {
             Text("The server has not answered since \(down.t.formatted(date: .omitted, time: .shortened))")
                 .font(.system(size: 15)).foregroundStyle(Palette.danger)
             if let why = down.detail {
                 Text(why).font(.system(size: 14)).foregroundStyle(Palette.muted)
             }
+        } else if model.foregroundActive {
+            // The app sends itself, and takes back what iOS held: no "held back" while it does.
+            SyncProgress(model: model, host: host)
         } else if let flight = model.status.inFlight, flight.heldBack > 0 {
             let since = flight.oldestHeld.map { " since \($0.formatted(.relative(presentation: .named)))" } ?? ""
             Text("\(flight.heldBack) held back by iOS\(since)")
@@ -110,25 +116,18 @@ struct AccountSheet: View {
             if let result = model.sendResult {
                 Text(result).font(.system(size: 14)).foregroundStyle(Palette.muted)
             }
-        } else if let flight = model.status.inFlight, flight.sending > 0 {
-            Text("Sending \(flight.sending) to \(host)")
-                .font(.system(size: 15)).foregroundStyle(Palette.muted).monospacedDigit()
-            ProgressView().progressViewStyle(.linear).tint(Palette.accent)
-                .frame(width: 220).padding(.top, 4)
-        } else if model.backlogRunning, let left = model.backlogLeft {
-            Text("Checking older photos with the server: \(left) left")
-                .font(.system(size: 15)).foregroundStyle(Palette.muted).monospacedDigit()
+        } else if model.photosLeft > 0 || model.foregroundActive || (model.status.inFlight?.sending ?? 0) > 0 {
+            SyncProgress(model: model, host: host)
         } else {
             if let t = model.status.lastReached {
-                Text("Backed up to \(host) \(t.formatted(.relative(presentation: .named)))")
+                Text("Synced to \(host) \(t.formatted(.relative(presentation: .named)))")
                     .font(.system(size: 15)).foregroundStyle(Palette.muted)
             } else {
-                Text("Nothing backed up yet").font(.system(size: 15)).foregroundStyle(Palette.muted)
+                Text("Nothing synced yet").font(.system(size: 15)).foregroundStyle(Palette.muted)
             }
             if model.loggedIn && !model.extensionUsable {
                 Text(model.settings?.cutoff == nil
-                     ? "Choose which photos to back up"
-                     : model.foregroundActive ? "Sending from the app while it is open"
+                     ? "Choose which photos to sync"
                      : model.photoAccess == .limited
                         ? "Photos are sent only while the app is open, because access is limited to selected photos"
                         : "Photos are sent only while the app is open")
@@ -163,10 +162,10 @@ struct AccountSheet: View {
         }
     }
 
-    // MARK: Backup
+    // MARK: Sync
 
     private var scopeMessage: some View {
-        Text("Older photos are first checked with the server while this app is open, so what it already has is not sent again. This is asked once.")
+        Text("While this app is open, older photos are checked with the server first, so what it already has is not sent again. This is asked once.")
     }
 
     private var whichPhotos: String {
@@ -183,17 +182,17 @@ struct AccountSheet: View {
         Section {
             switch model.photoAccess {
             case .authorized:
-                Toggle("Back up this phone", isOn: Binding(get: { model.backgroundOn }, set: { on in
+                Toggle("Sync this phone", isOn: Binding(get: { model.backgroundOn }, set: { on in
                     if on && model.asksScope { askingScope = true } else { model.setBackground(on) }
                 }))
-                .confirmationDialog("Which photos should be backed up?", isPresented: $askingScope, titleVisibility: .visible) {
+                .confirmationDialog("Which photos should be synced?", isPresented: $askingScope, titleVisibility: .visible) {
                     Button("Only photos taken from now on") { model.setBackground(true, scope: .fromNow) }
                     Button("Everything, older photos too") { model.setBackground(true, scope: .everything) }
                 } message: { scopeMessage }
             case .notDetermined:
                 Button("Allow access to all photos") { Task { await model.askForPhotos() } }
             default:
-                Text("Background backup needs access to all photos. Change it in Settings › Privacy › Photos.")
+                Text("Background sync needs access to all photos. Change it in Settings › Privacy › Photos.")
                     .foregroundStyle(Palette.danger)
             }
             if model.settings?.cutoff == nil && model.settings != nil {
@@ -203,7 +202,7 @@ struct AccountSheet: View {
                     LabeledContent("Which photos", value: whichPhotos)
                 }
                 .foregroundStyle(Palette.ink)
-                .confirmationDialog("Which photos should be backed up?", isPresented: $askingForegroundScope, titleVisibility: .visible) {
+                .confirmationDialog("Which photos should be synced?", isPresented: $askingForegroundScope, titleVisibility: .visible) {
                     Button("Only photos taken from now on") { model.chooseScope(.fromNow) }
                     Button("Everything, older photos too") { model.chooseScope(.everything) }
                 } message: { scopeMessage }
@@ -217,8 +216,15 @@ struct AccountSheet: View {
                 LabeledContent("Not sent", value: "\(model.status.waiting + model.status.failures.count)")
                     .monospacedDigit()
             }
+            if model.loggedIn && model.settings?.cutoff != nil {
+                Toggle("Keep screen on while syncing", isOn: $model.keepAwake)
+                Button(model.paused ? "Resume sync" : "Pause sync") {
+                    Task { await model.setPaused(!model.paused) }
+                }
+                .disabled(model.busy)
+            }
         } header: {
-            Text("Backup")
+            Text("Sync")
         }
     }
 
@@ -242,7 +248,7 @@ struct AccountSheet: View {
             Text("Library")
         } footer: {
             if let name = model.settings?.libraryName {
-                Text("Backup goes to \(name).")
+                Text("This phone syncs to \(name).")
             }
         }
     }
@@ -252,6 +258,18 @@ struct AccountSheet: View {
     private var server: some View {
         Section {
             LabeledContent(host, value: model.settings?.login ?? "")
+            if state.administrator, let client = state.client {
+                NavigationLink {
+                    ServerView(client: client, host: host)
+                } label: {
+                    Text("Server status")
+                }
+            }
+            NavigationLink {
+                DevicesView(model: model)
+            } label: {
+                Text("Devices")
+            }
             Button("Log out of this phone", role: .destructive) { askingLogOut = true }
                 .foregroundStyle(Palette.danger)
                 .confirmationDialog("Log out of this phone?", isPresented: $askingLogOut, titleVisibility: .visible) {
@@ -285,4 +303,51 @@ struct AccountSheet: View {
         }
     }
     #endif
+}
+
+/// Where syncing is: how many photos are left of this stretch, what is being sent now and by
+/// whom, and why it may be slow.
+private struct SyncProgress: View {
+    let model: AppModel
+    let host: String
+
+    var body: some View {
+        let total = max(model.runTotal, model.photosLeft)
+        let done = model.runDone
+        let left = total - done
+        let uploader = ForegroundUpload.shared
+        Text(left == 0 ? "Sending to \(host)" : "\(left.formatted()) photo\(left == 1 ? "" : "s") left to sync")
+            .font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink).monospacedDigit()
+        Group {
+            if total > 0 {
+                ProgressView(value: Double(done), total: Double(total))
+            } else {
+                ProgressView()
+            }
+        }
+        .progressViewStyle(.linear).tint(Palette.accent).frame(width: 240).padding(.top, 4)
+        if total > 0 {
+            Text("\(done.formatted()) of \(total.formatted()) done")
+                .font(.system(size: 13)).foregroundStyle(Palette.muted).monospacedDigit()
+        }
+        Text(activity(uploader))
+            .font(.system(size: 14)).foregroundStyle(Palette.muted).monospacedDigit().padding(.top, 2)
+        if uploader.cooling || model.hot {
+            Text("The phone is hot: sending waits until it cools down.")
+                .font(.system(size: 14)).foregroundStyle(Palette.warnInk)
+        } else if model.lowPower {
+            Text("Low Power Mode is on: iOS may hold uploads back.")
+                .font(.system(size: 14)).foregroundStyle(Palette.warnInk)
+        }
+    }
+
+    private func activity(_ uploader: ForegroundUpload) -> String {
+        let megabytes = (Double(uploader.sentBytes) / 1_000_000).formatted(.number.precision(.fractionLength(0)))
+        let sent = uploader.sentBytes > 0 ? " · \(megabytes) MB sent" : ""
+        if uploader.sending > 0 { return "Sending \(uploader.sending) at a time from the app\(sent)" }
+        if model.foregroundActive { return "Checking photos with the server\(sent)" }
+        let system = model.status.inFlight?.sending ?? 0
+        if system > 0 { return "iOS is sending \(system) in the background" }
+        return "Waiting for iOS to send them"
+    }
 }

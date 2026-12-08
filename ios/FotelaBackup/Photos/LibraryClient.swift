@@ -96,11 +96,38 @@ struct LibraryClient: Sendable {
         try readPeople(json: try await text(peoplePath()))
     }
 
-    /// The account's display name, from `GET /api/v1/session`.
-    func accountName() async throws -> String? {
-        struct Session: Decodable { struct Account: Decodable { var name: String? ; var login: String }; var account: Account? }
+    /// `GET …/faces`: whether this library finds faces, how far it has got and what waits for an
+    /// answer. A 404 means faces are not for this account, and nothing of them is shown.
+    func facesState(slug: String) async throws -> FacesState {
+        try readFacesState(json: try await text(try facesPath(slug: slug)))
+    }
+
+    /// `GET …/people`: the library's named people, the most faces first. Not `people()`, which is
+    /// the accounts an album can be shown to.
+    func namedPeople(slug: String) async throws -> [NamedPerson] {
+        try readNamedPeople(json: try await text(try libraryPeoplePath(slug: slug))).people
+    }
+
+    /// `GET …/faces/queue`: the questions to ask next, each list 50 long at most, as the page asks.
+    func faceQueue(slug: String) async throws -> FaceQueue {
+        try readFaceQueue(json: try await text(try faceQueuePath(slug: slug, limit: 50)))
+    }
+
+    /// Who the token belongs to, from `GET /api/v1/session`: the display name, and whether the
+    /// account is an administrator. Nil when the server knows no account for it.
+    func account() async throws -> (name: String, administrator: Bool)? {
+        struct Session: Decodable {
+            struct Account: Decodable { var name: String?; var login: String; var role: String? }
+            var account: Account?
+        }
         let s = try JSONDecoder().decode(Session.self, from: try await get("api/v1/session"))
-        return s.account.map { $0.name ?? $0.login }
+        return s.account.map { ($0.name ?? $0.login, $0.role == "administrator") }
+    }
+
+    /// `GET /api/v1/server`, for an administrator: the server's version, uptime, resources and
+    /// libraries.
+    func serverState() async throws -> ServerState {
+        try readServer(json: try await text(serverPath()))
     }
 
     /// Sends one change, already given its op id; retrying with the same id records it at most once.
