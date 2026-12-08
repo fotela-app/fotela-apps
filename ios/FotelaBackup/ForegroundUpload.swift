@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import Photos
+import Synchronization
 
 /// While the app is open on the screen it sends what is waiting itself, whether or not Apple's
 /// upload extension can run: each file is read from Photos once (downloaded from iCloud if it is
@@ -27,16 +28,15 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
     nonisolated static let groupFiles = 10
     nonisolated static let groupBytes: Int64 = 200_000_000
 
-    /// One upload with the session, for the screen.
-    struct Transfer: Sendable {
-        var sent: Int64
-        var total: Int64
-    }
-
     /// Whether the loop that makes new uploads is going.
     private(set) var running = false
-    /// The uploads with the session that have sent bytes, by task.
-    private(set) var transfers: [Int: Transfer] = [:]
+    /// The uploads with the session not yet answered, for the screen.
+    private(set) var sending = 0
+    /// Bytes sent since the app started, for the screen: only ever grows, and changes at most
+    /// once a second.
+    private(set) var sentBytes: Int64 = 0
+    /// Bytes sent not yet added to `sentBytes`, and when it last grew.
+    @ObservationIgnored private nonisolated let unsent = Mutex<(bytes: Int64, at: Date)>((0, .distantPast))
     /// The loop waits because the phone is hot.
     private(set) var cooling = false
     /// Called when the loop ends; `interrupted` when it ended because `stop()` was called.
@@ -83,6 +83,7 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
         Task {
             // Uploads an earlier run of the app left with the session.
             inFlight = Set(await session.allTasks.compactMap { Self.described($0.taskDescription)?.key })
+            sending = inFlight.count
             await Task.detached(priority: .utility) { await Self.loop(settings: settings, token: token, go: flag) }.value
             let interrupted = !flag.go
             if !interrupted {
@@ -365,6 +366,7 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
         let task = session.uploadTask(with: request, fromFile: file)
         task.taskDescription = text
         inFlight.insert(described.key)
+        sending = inFlight.count
         // Logged before the task starts, so its answer always finds this event.
         EventLog.append(Event(t: Date(), who: "fg", kind: .queued, asset: described.asset, resource: described.resource,
                               name: described.name, taken: taken, job: described.job))
@@ -373,9 +375,14 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
 
     nonisolated func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64,
                                 totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {
-        let id = task.taskIdentifier
-        Task { @MainActor in
-            self.transfers[id] = Transfer(sent: totalBytesSent, total: max(totalBytesExpectedToSend, totalBytesSent))
+        let due: Int64? = unsent.withLock { state in
+            state.bytes += bytesSent
+            guard Date().timeIntervalSince(state.at) >= 1 else { return nil }
+            defer { state = (0, Date()) }
+            return state.bytes
+        }
+        if let due {
+            Task { @MainActor in self.sentBytes += due }
         }
     }
 
@@ -409,10 +416,9 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
             EventLog.append(Event(t: Date(), who: "fg", kind: .logIn,
                                   detail: "the server refused this phone's token on an upload (log_in)", code: answer.code))
         }
-        let id = task.taskIdentifier
         Task { @MainActor in
-            self.transfers[id] = nil
             if let key = described?.key { self.inFlight.remove(key) }
+            self.sending = self.inFlight.count
             if refused { self.stop() }
         }
     }

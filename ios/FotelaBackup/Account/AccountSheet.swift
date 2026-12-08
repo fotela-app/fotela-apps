@@ -102,6 +102,9 @@ struct AccountSheet: View {
             if let why = down.detail {
                 Text(why).font(.system(size: 14)).foregroundStyle(Palette.muted)
             }
+        } else if model.foregroundActive {
+            // The app sends itself, and takes back what iOS held: no "held back" while it does.
+            SyncProgress(model: model, host: host)
         } else if let flight = model.status.inFlight, flight.heldBack > 0 {
             let since = flight.oldestHeld.map { " since \($0.formatted(.relative(presentation: .named)))" } ?? ""
             Text("\(flight.heldBack) held back by iOS\(since)")
@@ -312,7 +315,6 @@ private struct SyncProgress: View {
         let left = model.photosLeft
         let total = max(model.runTotal, left)
         let uploader = ForegroundUpload.shared
-        let transfers = uploader.transfers.values
         Text(left == 0 ? "Sending to \(host)" : "\(left.formatted()) photo\(left == 1 ? "" : "s") left to sync")
             .font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink).monospacedDigit()
         Group {
@@ -322,9 +324,13 @@ private struct SyncProgress: View {
                 ProgressView()
             }
         }
-        .progressViewStyle(.linear).tint(Palette.accent).frame(width: 240).padding(.vertical, 4)
-        Text(activity(transfers: Array(transfers)))
-            .font(.system(size: 14)).foregroundStyle(Palette.muted).monospacedDigit()
+        .progressViewStyle(.linear).tint(Palette.accent).frame(width: 240).padding(.top, 4)
+        if total > 0 {
+            Text("\((total - left).formatted()) of \(total.formatted()) done")
+                .font(.system(size: 13)).foregroundStyle(Palette.muted).monospacedDigit()
+        }
+        Text(activity(uploader))
+            .font(.system(size: 14)).foregroundStyle(Palette.muted).monospacedDigit().padding(.top, 2)
         if uploader.cooling || model.hot {
             Text("The phone is hot: sending waits until it cools down.")
                 .font(.system(size: 14)).foregroundStyle(Palette.warnInk)
@@ -334,15 +340,11 @@ private struct SyncProgress: View {
         }
     }
 
-    private func activity(transfers: [ForegroundUpload.Transfer]) -> String {
+    private func activity(_ uploader: ForegroundUpload) -> String {
+        let sent = uploader.sentBytes > 0 ? " · \(uploader.sentBytes.formatted(.byteCount(style: .file))) sent" : ""
+        if uploader.sending > 0 { return "Sending \(uploader.sending) at a time from the app\(sent)" }
+        if model.foregroundActive { return "Checking photos with the server\(sent)" }
         let system = model.status.inFlight?.sending ?? 0
-        if !transfers.isEmpty {
-            let sent = transfers.reduce(0) { $0 + $1.sent }
-            let size = transfers.reduce(0) { $0 + $1.total }
-            let bytes = "\(sent.formatted(.byteCount(style: .file))) of \(size.formatted(.byteCount(style: .file)))"
-            return "Sending \(transfers.count) from the app · \(bytes)"
-        }
-        if model.foregroundActive { return "Checking photos with the server" }
         if system > 0 { return "iOS is sending \(system) in the background" }
         return "Waiting for iOS to send them"
     }
