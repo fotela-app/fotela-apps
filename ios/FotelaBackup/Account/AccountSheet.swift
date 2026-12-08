@@ -261,6 +261,13 @@ struct AccountSheet: View {
     private var server: some View {
         Section {
             LabeledContent(host, value: model.settings?.login ?? "")
+            if state.administrator, let client = state.client {
+                NavigationLink {
+                    ServerView(client: client, host: host)
+                } label: {
+                    Text("Server status")
+                }
+            }
             NavigationLink {
                 DevicesView(model: model)
             } label: {
