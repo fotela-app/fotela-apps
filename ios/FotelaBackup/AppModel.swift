@@ -57,6 +57,8 @@ final class AppModel {
     /// Whether the app is sending photos itself (the extension cannot run); true while the
     /// uploader's loop is going.
     var foregroundActive = false
+    /// `Pause.isOn`, kept here so the screen sees it change.
+    private(set) var paused = Pause.isOn
     /// Reads of the status, numbered: the newest started and the newest applied. A read is
     /// applied only if no other started after it, so an older read never overwrites a newer one.
     private var readsStarted = 0
@@ -151,6 +153,8 @@ final class AppModel {
         Token.remove()
         Settings.remove()
         Discovery.remove()
+        try? Pause.set(false)
+        paused = Pause.isOn
         needsLogin = false
         settings = nil
         log(.note, "logged out")
@@ -249,7 +253,7 @@ final class AppModel {
     /// Starts the app's own uploads when the extension cannot run (limited access, or background
     /// backup off), the app is open, the phone is logged in and a cutoff was chosen.
     func startForeground() {
-        guard active, !foregroundActive, !extensionUsable, !needsLogin, photoAccess == .authorized || photoAccess == .limited,
+        guard !Pause.isOn, active, !foregroundActive, !extensionUsable, !needsLogin, photoAccess == .authorized || photoAccess == .limited,
               let s = settings, s.cutoff != nil, let token = Token.load() else { return }
         foregroundActive = true
         let uploader = ForegroundUpload.shared
@@ -270,7 +274,7 @@ final class AppModel {
 
     /// Starts the check of older photos if backup is on with scope "everything" and some are left.
     func startBacklog() {
-        guard !backlogRunning, backgroundOn, !needsLogin, photoAccess == .authorized,
+        guard !Pause.isOn, !backlogRunning, backgroundOn, !needsLogin, photoAccess == .authorized,
               let s = settings, s.scope == .everything, let token = Token.load() else { return }
         if let left = backlogLeft, left == 0 { return }
         let go = GoFlag()
@@ -305,6 +309,40 @@ final class AppModel {
         backlogGo = nil
     }
 
+    /// Pauses backup or resumes it. Paused, nothing is checked or sent: the check of older
+    /// photos and the app's own uploads stop, and the job loop cancels the system's jobs and
+    /// makes none, in the app and in the extension, until backup is resumed.
+    func setPaused(_ on: Bool) async {
+        problem = nil
+        do {
+            try Pause.set(on)
+        } catch {
+            problem = "Could not \(on ? "pause" : "resume") backup: \(error.localizedDescription)"
+            log(.note, problem!)
+        }
+        paused = Pause.isOn
+        guard paused == on else { return }
+        busy = true
+        defer { busy = false }
+        log(.note, on ? "backup paused" : "backup resumed")
+        if on {
+            stopBacklog()
+            ForegroundUpload.shared.cancelAll()
+        } else {
+            startBacklog()
+            startForeground()
+        }
+        // The system's jobs now rather than at the extension's next run: cancelled when paused,
+        // handed over when resumed. A run going now is waited for; it may have read the flag
+        // before it changed.
+        if extensionUsable, let s = settings, let token = Token.load() {
+            await Task.detached {
+                _ = await BacklogCheck.locked { JobPump(settings: s, token: token, who: "app").runHoldingLock() }
+            }.value
+        }
+        await refresh().value
+    }
+
     /// What "Send what's missing" last did, for the screen.
     var sendResult: String?
 
@@ -314,7 +352,7 @@ final class AppModel {
     /// app. Two passes, because Photos refuses a new job for a file whose failed job was dealt
     /// with in the same pass. Events are marked `app`.
     func sendMissing() async {
-        guard let s = settings, let token = Token.load() else { return }
+        guard !Pause.isOn, let s = settings, let token = Token.load() else { return }
         busy = true
         defer { busy = false }
         sendResult = nil

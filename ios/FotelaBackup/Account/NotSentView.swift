@@ -13,7 +13,7 @@ struct NotSentView: View {
                     Button(model.status.waiting > 0 ? "Send what's missing (\(model.status.waiting))" : "Send what's missing") {
                         Task { await model.sendMissing() }
                     }
-                    .disabled(model.busy)
+                    .disabled(model.busy || model.paused)
                     if let result = model.sendResult {
                         Text(result).font(.caption).foregroundStyle(Palette.muted)
                     }

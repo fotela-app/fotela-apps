@@ -93,6 +93,9 @@ struct AccountSheet: View {
                 .font(.system(size: 14)).foregroundStyle(Palette.muted)
             Button("Log in again") { loggingInAgain = true }
                 .buttonStyle(.wideFill).padding(.top, 8)
+        } else if model.paused {
+            Text("Backup paused · \(model.status.waiting) waiting")
+                .font(.system(size: 15)).foregroundStyle(Palette.muted).monospacedDigit()
         } else if let down = model.status.unreachable {
             Text("The server has not answered since \(down.t.formatted(date: .omitted, time: .shortened))")
                 .font(.system(size: 15)).foregroundStyle(Palette.danger)
@@ -216,6 +219,12 @@ struct AccountSheet: View {
             } label: {
                 LabeledContent("Not sent", value: "\(model.status.waiting + model.status.failures.count)")
                     .monospacedDigit()
+            }
+            if model.loggedIn && model.settings?.cutoff != nil {
+                Button(model.paused ? "Resume backup" : "Pause backup") {
+                    Task { await model.setPaused(!model.paused) }
+                }
+                .disabled(model.busy)
             }
         } header: {
             Text("Backup")

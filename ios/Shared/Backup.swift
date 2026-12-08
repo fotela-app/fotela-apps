@@ -52,14 +52,21 @@ struct JobPump {
     /// A job still not sent after this long is cancelled, and the file is queued again.
     static let stuckAfter: TimeInterval = 24 * 3600
 
-
+    /// One run, unless another holds the lock: then nothing.
     func run() -> PHBackgroundResourceUploadProcessingResult {
-        let started = Date()
         guard let lock = Store.lock("pump") else {
             note("another run is in progress")
             return .completed
         }
         defer { Store.unlock(lock) }
+        return runHoldingLock()
+    }
+
+    /// One run, for a caller that holds the lock already.
+    func runHoldingLock() -> PHBackgroundResourceUploadProcessingResult {
+        let started = Date()
+        // Paused, finished jobs are still dealt with, but nothing is sent: see below.
+        let paused = Pause.isOn
         let library = PHPhotoLibrary.shared()
         let uploads: URL
         do {
@@ -88,7 +95,11 @@ struct JobPump {
             if refusal && !stale { refusedLogin = true }
             // While a refusal stands, the token in use is refused: nothing is retried with it.
             let worth = ledger.needsLogin() != nil ? false : (refusal ? stale : Self.worthRetrying(job))
-            finished.append((job, retryable.contains(job.localIdentifier) && worth))
+            let retry = retryable.contains(job.localIdentifier) && worth
+            // Paused, a job worth retrying is left for the first run after resume: a retry would
+            // send it, and acknowledging it instead would count fotela's answer against its file.
+            if paused && retry { return }
+            finished.append((job, retry))
         }
         if !finished.isEmpty {
             let records = finished.map { event(for: $0.job, retried: $0.retry, ledger: ledger) }
@@ -123,6 +134,33 @@ struct JobPump {
             } catch {
                 note("acknowledging \(finished.count) finished jobs failed: \(error)")
             }
+        }
+
+        // Paused by the person: every job not yet finished is cancelled, and none is made. The
+        // system acknowledges a cancelled job itself and the log gets no final answer for its
+        // file, which stays wanted and is queued again after resume. Before iOS 26.5 the system
+        // does not list its unfinished jobs, so they go on.
+        if paused {
+            var cancelled = 0
+            if #available(iOS 26.5, *) {
+                var unfinished: [PHAssetResourceUploadJob] = []
+                PHAssetResourceUploadJob.fetchJobs(action: .process, options: nil).enumerateObjects { job, _, _ in
+                    unfinished.append(job)
+                }
+                if !unfinished.isEmpty {
+                    do {
+                        try library.performChangesAndWait {
+                            for job in unfinished { PHAssetResourceUploadJobChangeRequest(for: job)?.cancel() }
+                        }
+                        cancelled = unfinished.count
+                    } catch {
+                        note("cancelling \(unfinished.count) jobs while paused failed: \(error)")
+                    }
+                }
+            }
+            EventLog.append(Event(t: Date(), who: who, kind: .slept, count: 0,
+                                  detail: "completed; paused, cancelled \(cancelled), finished \(finished.count)"))
+            return .completed
         }
 
         // Until the person logs in again, only finished jobs are dealt with: anything made now
