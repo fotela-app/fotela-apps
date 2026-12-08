@@ -188,7 +188,8 @@ struct ViewerView: View {
                 }
                 .glassEffect(.regular.interactive(), in: Circle())
                 .accessibilityLabel("More actions")
-            } else {
+            } else if facesHere.isEmpty {
+                // Nothing on the right at all: a placeholder keeps the date in the middle.
                 Color.clear.frame(width: 44, height: 44)
             }
         }

@@ -75,15 +75,20 @@ struct ReviewView: View {
     // MARK: The lists
 
     private func chips(tab: ReviewTab, unmatched: Int) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(shownTabs(tab: tab, unmatched: unmatched), id: \.self) { one in
-                    chip(one, current: one == tab)
+        // The lists do not fit across a phone: the one open is brought into view, since an answer
+        // can move the review to another list by itself.
+        ScrollViewReader { chips in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(shownTabs(tab: tab, unmatched: unmatched), id: \.self) { one in
+                        chip(one, current: one == tab).id(one)
+                    }
                 }
+                .padding(.horizontal, 16)
             }
-            .padding(.horizontal, 16)
+            .scrollBounceBehavior(.basedOnSize)
+            .onChange(of: tab, initial: true) { chips.scrollTo(tab, anchor: .center) }
         }
-        .scrollBounceBehavior(.basedOnSize)
     }
 
     /// The three lists always; the decisions that match no face and the questions skipped only
