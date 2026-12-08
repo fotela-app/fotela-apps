@@ -239,15 +239,20 @@ final class AppModel {
     /// foreground: hashing originals is the app's work, not the extension's.
     func setActive(_ active: Bool) {
         self.active = active
-        if active {
-            refresh()
-            startBacklog()
-            startForeground()
-        } else {
+        guard active else {
             stopBacklog()
             stopForeground()
+            return
         }
-        if extensionUsable { stopForeground() }
+        // The starts decide on the need to log in, what is left to check and the access, so
+        // they wait for a read of them.
+        Task {
+            await refresh().value
+            guard self.active else { return }
+            startBacklog()
+            startForeground()
+            if extensionUsable { stopForeground() }
+        }
     }
 
     /// Starts the app's own uploads when the extension cannot run (limited access, or background
@@ -260,10 +265,12 @@ final class AppModel {
         uploader.onFinish = { [weak self] interrupted in
             guard let self else { return }
             foregroundActive = false
-            refresh()
-            // Stopped by a trip to the background that ended before the loop noticed: the
-            // foreground's own start was refused while it ran, so go on here.
-            if interrupted { startForeground() }
+            Task {
+                await self.refresh().value
+                // Stopped by a trip to the background that ended before the loop noticed: the
+                // foreground's own start was refused while it ran, so go on here.
+                if interrupted { self.startForeground() }
+            }
         }
         uploader.start(settings: s, token: token)
     }
