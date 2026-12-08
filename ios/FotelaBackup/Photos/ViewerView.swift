@@ -131,8 +131,7 @@ struct ViewerView: View {
             ShareOriginalsSheet(client: client, items: [item]) { sheet = nil }
         case .details:
             if let state {
-                DetailsSheet(state: state, item: item, onClose: { sheet = nil },
-                             faces: facesHere, people: people, answer: answer)
+                DetailsSheet(state: state, item: item, onClose: { sheet = nil }, faces: facesHere)
                     .presentationDetents([.medium, .large])
             }
         case .album:

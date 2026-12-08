@@ -6,11 +6,8 @@ struct DetailsSheet: View {
     let state: LibraryState
     let item: TimelineItem
     let onClose: () -> Void
-    /// The faces of the photo as the screen showing it has them, and the library's named people:
-    /// the viewer holds both, so an answer given here shows there at once. Empty: nothing of faces.
+    /// The faces of the photo as the viewer has them; only those assigned to a person are listed.
     var faces: [AssetFace] = []
-    var people: [NamedPerson] = []
-    var answer: ((AssetFace, Answer) -> Void)?
 
     @Environment(\.openURL) private var openURL
     @State private var detail: AssetDetail?
@@ -89,10 +86,9 @@ struct DetailsSheet: View {
                 .font(.subheadline).foregroundStyle(Palette.muted)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        if !faces.isEmpty, let answer {
-            UnsavedBanner(outbox: state.outbox)
-            ViewerPeopleGroup(asset: item.id, faces: faces, people: people,
-                              thumbnails: state.thumbnails, writer: editable, answer: answer)
+        let named = ViewerPeopleGroup.named(faces)
+        if !named.isEmpty {
+            ViewerPeopleGroup(asset: item.id, faces: named, thumbnails: state.thumbnails)
         }
         titleField(d)
         let rows = infoRows(d)
