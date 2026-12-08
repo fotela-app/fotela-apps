@@ -255,27 +255,49 @@ struct JobPump {
         var todo: [(resource: PHAssetResource, live: Bool, taken: Date?)] = []
         var settled = Set<String>()
         var outOfTime = false
-        for id in discovery.pending {
-            if Date().timeIntervalSince(started) > Self.budget { outOfTime = true; break }
-            guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else {
-                settled.insert(id) // deleted from the library
-                continue
+        var full = false
+        func consider(_ ids: [String]) {
+            for id in ids {
+                if Date().timeIntervalSince(started) > Self.budget { outOfTime = true; break }
+                guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else {
+                    settled.insert(id) // deleted from the library
+                    continue
+                }
+                let resources = Upload.resources(of: asset)
+                // A photo leaves the list only when none of its files is wanted any more (on the
+                // server, refused, or given up); one with a job in flight stays, in case it fails.
+                if resources.allSatisfy({ !ledger.wanted(key: Upload.key($0)) }) {
+                    settled.insert(id)
+                    continue
+                }
+                let live = resources.contains { $0.type == .pairedVideo }
+                let needed = resources.filter {
+                    let key = Upload.key($0)
+                    return ledger.wanted(key: key) && !inFlight.contains(key) && !finishedNow.contains(key) && !appUploads.contains(key)
+                }
+                if needed.count > room { full = true; break }
+                todo += needed.map { ($0, live, asset.creationDate) }
+                room -= needed.count
             }
-            let resources = Upload.resources(of: asset)
-            // A photo leaves the list only when none of its files is wanted any more (on the
-            // server, refused, or given up); one with a job in flight stays, in case it fails.
-            if resources.allSatisfy({ !ledger.wanted(key: Upload.key($0)) }) {
-                settled.insert(id)
-                continue
+        }
+        consider(discovery.pending)
+        // With scope "everything", the older photos the app has not looked at go to the system
+        // too once what is waiting has a job, newest first. Unchecked: only the app reads and
+        // hashes a file before sending it, so a file the server has is answered `duplicate`.
+        if settings.scope == .everything, !full, !outOfTime, room > 0 {
+            if !discovery.backlogListed { discovery.listBacklog(cutoff: cutoff) }
+            let older = Array(discovery.backlog.prefix(room))
+            if !older.isEmpty {
+                // Saved before any job is made from it, as the rest of the list is.
+                discovery.handOver(older)
+                do {
+                    try discovery.save()
+                } catch {
+                    note("saving the list of waiting photos failed: \(error)")
+                    return .failure
+                }
+                consider(older)
             }
-            let live = resources.contains { $0.type == .pairedVideo }
-            let needed = resources.filter {
-                let key = Upload.key($0)
-                return ledger.wanted(key: key) && !inFlight.contains(key) && !finishedNow.contains(key) && !appUploads.contains(key)
-            }
-            if needed.count > room { break }
-            todo += needed.map { ($0, live, asset.creationDate) }
-            room -= needed.count
         }
         // One batch; if Photos refuses it, each file on its own, so one refused file does not
         // hold back the rest.
@@ -299,7 +321,7 @@ struct JobPump {
         // bring the extension straight back to fail again (31 POSTs in 11 min, 2026-12-03). Such
         // a file waits for the next photo, the app being opened, or "Send what's missing".
         let deferred = answeredNow.filter { ledger.wanted(key: $0) }.count
-        let more = (outOfTime && room > 0 && !discovery.pending.isEmpty) || deferred > 0
+        let more = (outOfTime && room > 0 && !(discovery.pending.isEmpty && discovery.backlog.isEmpty)) || deferred > 0
         EventLog.append(Event(t: Date(), who: who, kind: .slept, count: UInt32(made),
                               detail: "\(more ? "processing" : "completed"); limit \(PHAssetResourceUploadJob.jobLimit), in use \(used), finished \(finished.count) (retried \(finished.filter(\.retry).count)), made \(made), cancelled \(stuck.count), deferred \(deferred), waiting \(discovery.pending.count), \(String(format: "%.1f", Date().timeIntervalSince(started))) s"))
         return more ? .processing : .completed

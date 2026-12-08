@@ -22,7 +22,7 @@ struct NotSentView: View {
                     Text(model.status.lastReached.map { $0.formatted(.relative(presentation: .named)) } ?? "not yet")
                 }
                 if let left = model.backlogLeft, left > 0 {
-                    Text("\(left) older photo\(left == 1 ? "" : "s") still to look at. They are checked with the server and sent only while the app is open.")
+                    Text("\(left) older photo\(left == 1 ? "" : "s") still to look at. While the app is open they are checked with the server first; otherwise iOS sends them in the background.")
                 }
                 if let problem = model.problem { Text(problem).foregroundStyle(Palette.danger) }
             }

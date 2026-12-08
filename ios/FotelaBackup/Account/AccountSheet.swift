@@ -162,7 +162,7 @@ struct AccountSheet: View {
     // MARK: Sync
 
     private var scopeMessage: some View {
-        Text("Older photos are checked with the server and sent while this app is open, so what it already has is not sent again. This is asked once.")
+        Text("While this app is open, older photos are checked with the server first, so what it already has is not sent again. This is asked once.")
     }
 
     private var whichPhotos: String {
@@ -331,10 +331,6 @@ private struct SyncProgress: View {
         } else if model.lowPower {
             Text("Low Power Mode is on: iOS may hold uploads back.")
                 .font(.system(size: 14)).foregroundStyle(Palette.warnInk)
-        }
-        if !model.foregroundActive, let older = model.backlogLeft, older > 0 {
-            Text("\(older.formatted()) older photo\(older == 1 ? "" : "s") are sent only while the app is open.")
-                .font(.system(size: 14)).foregroundStyle(Palette.muted)
         }
     }
 

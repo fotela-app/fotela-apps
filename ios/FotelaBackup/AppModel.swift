@@ -44,9 +44,9 @@ final class AppModel {
     /// `log_in`), and the person has not logged in again since. From the event log.
     var needsLogin = false
     private var lastCheck: Date?
-    /// With scope "everything": the older photos the app has not yet looked at. They are sent
-    /// only by the app, while it is open, after a check with the server. Nil before they are
-    /// listed, and with scope "from now".
+    /// With scope "everything": the older photos not yet looked at. The app, open, checks them
+    /// with the server first; otherwise the job loop hands them to the system. Nil before they
+    /// are listed, and with scope "from now".
     var backlogLeft: Int?
     /// Whether the app is in the foreground now.
     private var active = false
@@ -188,7 +188,7 @@ final class AppModel {
                     s.scope = scope ?? .fromNow
                     try s.save()
                     settings = s
-                    if s.scope == .everything { log(.note, "backing up everything: photos taken before now are checked with the server first") }
+                    if s.scope == .everything { log(.note, "syncing everything: photos taken before now are sent too") }
                 }
                 if #available(iOS 27.0, *) {
                     let options = PHAssetResourceUploadJobOptions()
@@ -238,7 +238,7 @@ final class AppModel {
             return
         }
         settings = s
-        if scope == .everything { log(.note, "backing up everything: photos taken before now are checked with the server first") }
+        if scope == .everything { log(.note, "syncing everything: photos taken before now are sent too") }
         startForeground()
     }
 
@@ -285,9 +285,8 @@ final class AppModel {
         ForegroundUpload.shared.stop()
     }
 
-    /// The app left the screen: what is waiting goes to the system now, rather than at the
-    /// extension's next run. Older photos not yet looked at stay for the app, which checks them
-    /// with the server first. Under a background task, and without waiting for the lock: a run
+    /// The app left the screen: what is waiting, older photos included, goes to the system now,
+    /// rather than at the extension's next run. Under a background task, and without waiting for the lock: a run
     /// that holds it is making the jobs already, and one waiting here could be suspended
     /// holding it.
     private func handOver() {

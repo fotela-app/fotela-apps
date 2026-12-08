@@ -94,7 +94,7 @@ struct SetupView: View {
     }
 
     private var everythingDetail: String {
-        let older = "Older ones are checked with the server first, so what it already has is not sent again."
+        let older = "While the app is open, older ones are checked with the server first, so what it already has is not sent again."
         guard let photoCount else { return older }
         return "\(photoCount.formatted()) photos and videos. \(older)"
     }
