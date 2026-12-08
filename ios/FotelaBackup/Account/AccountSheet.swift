@@ -312,21 +312,22 @@ private struct SyncProgress: View {
     let host: String
 
     var body: some View {
-        let left = model.photosLeft
-        let total = max(model.runTotal, left)
+        let total = max(model.runTotal, model.photosLeft)
+        let done = model.runDone
+        let left = total - done
         let uploader = ForegroundUpload.shared
         Text(left == 0 ? "Sending to \(host)" : "\(left.formatted()) photo\(left == 1 ? "" : "s") left to sync")
             .font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink).monospacedDigit()
         Group {
             if total > 0 {
-                ProgressView(value: Double(total - left), total: Double(total))
+                ProgressView(value: Double(done), total: Double(total))
             } else {
                 ProgressView()
             }
         }
         .progressViewStyle(.linear).tint(Palette.accent).frame(width: 240).padding(.top, 4)
         if total > 0 {
-            Text("\((total - left).formatted()) of \(total.formatted()) done")
+            Text("\(done.formatted()) of \(total.formatted()) done")
                 .font(.system(size: 13)).foregroundStyle(Palette.muted).monospacedDigit()
         }
         Text(activity(uploader))
@@ -341,7 +342,8 @@ private struct SyncProgress: View {
     }
 
     private func activity(_ uploader: ForegroundUpload) -> String {
-        let sent = uploader.sentBytes > 0 ? " · \(uploader.sentBytes.formatted(.byteCount(style: .file))) sent" : ""
+        let megabytes = (Double(uploader.sentBytes) / 1_000_000).formatted(.number.precision(.fractionLength(0)))
+        let sent = uploader.sentBytes > 0 ? " · \(megabytes) MB sent" : ""
         if uploader.sending > 0 { return "Sending \(uploader.sending) at a time from the app\(sent)" }
         if model.foregroundActive { return "Checking photos with the server\(sent)" }
         let system = model.status.inFlight?.sending ?? 0

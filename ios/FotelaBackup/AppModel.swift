@@ -64,6 +64,14 @@ final class AppModel {
     /// The photos left when this stretch of syncing began, or more if more came: what the
     /// progress bar counts down from. Zero when nothing is left.
     private(set) var runTotal = 0
+    /// The app's count of photos done when this stretch began.
+    private(set) var runStartDone = 0
+    /// Photos done in this stretch: by the count of photos left, or by the app's own count when
+    /// that is ahead, as it is until the status is next read.
+    var runDone: Int {
+        let total = max(runTotal, photosLeft)
+        return min(total, max(total - photosLeft, ForegroundUpload.shared.photosDone - runStartDone))
+    }
     /// Why sending may be slow, from the phone: too hot, or Low Power Mode.
     private(set) var hot = false
     private(set) var lowPower = false
@@ -454,6 +462,7 @@ final class AppModel {
         status = read.status
         if let left = read.backlogLeft { backlogLeft = left }
         let left = photosLeft
+        if runTotal == 0 && left > 0 { runStartDone = ForegroundUpload.shared.photosDone }
         runTotal = left == 0 ? 0 : max(runTotal, left)
         hot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
         lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
