@@ -1,11 +1,12 @@
 import Foundation
 import Observation
+import os
 import Photos
 import UIKit
 
 /// The status the screen shows (D23 S6): when the last photo reached the server, how many are
 /// waiting, and what failed. Read from the event log and the system's job list.
-struct BackupStatus {
+struct BackupStatus: Sendable {
     var lastReached: Date?
     var inFlight: InFlight? = nil
     var waiting = 0
@@ -13,6 +14,20 @@ struct BackupStatus {
     var lastWake: Date?
     /// Since when, and how, the server has not answered the app's checks.
     var unreachable: Event?
+}
+
+/// What one read of the status found, made off the main thread and applied on it: the whole
+/// event log and every waiting photo are read, and both grow with the library.
+struct StatusSnapshot: Sendable {
+    var photoAccess: PHAuthorizationStatus
+    var backgroundOn: Bool
+    var events: [Event]
+    var needsLogin: Bool
+    var status = BackupStatus()
+    /// Only once the older photos are listed (scope "everything").
+    var backlogLeft: Int?
+    /// The photos on the list of waiting ones, each looked at: for the log line only.
+    var pending = 0
 }
 
 @MainActor
@@ -42,6 +57,12 @@ final class AppModel {
     /// Whether the app is sending photos itself (the extension cannot run); true while the
     /// uploader's loop is going.
     var foregroundActive = false
+    /// Reads of the status, numbered: the newest started and the newest applied. A read is
+    /// applied only if no other started after it, so an older read never overwrites a newer one.
+    private var readsStarted = 0
+    private var readsApplied = 0
+    private var newestRead: Task<Void, Never>?
+    private static let logger = Logger(subsystem: "app.fotela.ios", category: "status")
 
     var loggedIn: Bool { settings != nil && Token.load() != nil }
 
@@ -72,6 +93,7 @@ final class AppModel {
             settings = s
             needsLogin = false
             log(.loggedIn, "logged in as \(login), library \(library.slug)")
+            refresh()
         } catch {
             problem = error.localizedDescription
         }
@@ -103,6 +125,8 @@ final class AppModel {
             settings = s
             needsLogin = false
             log(.loggedIn, "logged in again as \(s.login)")
+            // A read already going would bring back the need to log in.
+            refresh()
             let token = device.token
             let current = s
             // The system's jobs only where the extension can run; otherwise the app sends itself.
@@ -130,10 +154,12 @@ final class AppModel {
         needsLogin = false
         settings = nil
         log(.note, "logged out")
+        refresh()
     }
 
     func askForPhotos() async {
         photoAccess = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+        refresh()
     }
 
     /// Whether switching on asks which photos to back up: only the first time, before a cutoff.
@@ -183,6 +209,7 @@ final class AppModel {
         if backgroundOn { startBacklog() } else { stopBacklog() }
         // Switched off, or the switch failed: the app sends while open instead.
         if extensionUsable { stopForeground() } else { startForeground() }
+        refresh()
     }
 
     /// With access limited to selected photos there is no switch: this is how the person chooses
@@ -300,22 +327,22 @@ final class AppModel {
             sendResult = "The server no longer accepts this phone. Log in again first."
             return
         }
-        let ledger = Ledger(events: EventLog.readAll())
-        for failure in ledger.failures() {
-            guard let asset = failure.asset, let resource = failure.resource, !ledger.wanted(key: resourceKey(asset: asset, resource: resource)) else { continue }
-            EventLog.append(Event(t: Date(), who: "app", kind: .reset, asset: asset, resource: resource, name: failure.name,
-                                  detail: "tried again at the person's request"))
-        }
-        let started = Date()
-        // The first pass also cancels jobs the system holds back after failures; Photos may
-        // refuse to make a job for a file in the same pass that dealt with its old one.
-        await Task.detached {
+        let made = await Task.detached {
+            let ledger = Ledger(events: EventLog.readAll())
+            for failure in ledger.failures() {
+                guard let asset = failure.asset, let resource = failure.resource, !ledger.wanted(key: resourceKey(asset: asset, resource: resource)) else { continue }
+                EventLog.append(Event(t: Date(), who: "app", kind: .reset, asset: asset, resource: resource, name: failure.name,
+                                      detail: "tried again at the person's request"))
+            }
+            let started = Date()
+            // The first pass also cancels jobs the system holds back after failures; Photos may
+            // refuse to make a job for a file in the same pass that dealt with its old one.
             _ = JobPump(settings: s, token: token, who: "app", cancelFailing: true).run()
             _ = JobPump(settings: s, token: token, who: "app").run()
             _ = JobPump(settings: s, token: token, who: "app").run()
+            return EventLog.readAll().filter { $0.kind == .queued && $0.who == "app" && $0.t >= started }.count
         }.value
-        let made = EventLog.readAll().filter { $0.kind == .queued && $0.who == "app" && $0.t >= started }.count
-        refresh()
+        await refresh().value
         let left = status.waiting
         sendResult = switch (made, left) {
         case (0, 0): "Nothing was missing."
@@ -324,17 +351,66 @@ final class AppModel {
         }
     }
 
-    func refresh() {
-        photoAccess = PHPhotoLibrary.authorizationStatus(for: .readWrite)
-        backgroundOn = PHPhotoLibrary.shared().uploadJobExtensionEnabled
-        events = EventLog.readAll()
+    /// Reads the status again, off the main thread, and applies it here. Call it right after
+    /// changing anything a read looks at: a read already going is then not applied, since it may
+    /// have missed the change. The task returned ends once a read started by this call, or a
+    /// later one, is applied.
+    @discardableResult
+    func refresh() -> Task<Void, Never> {
+        readsStarted += 1
+        let number = readsStarted
+        let settings = settings
+        newestRead = Task {
+            let (read, took) = await Task.detached(priority: .userInitiated) {
+                let start = ContinuousClock.now
+                let read = Self.readStatus(settings: settings)
+                return (read, ContinuousClock.now - start)
+            }.value
+            guard number == readsStarted else {
+                Self.logger.notice("status read: \(took.milliseconds, format: .fixed(precision: 1), privacy: .public) ms off main, \(read.events.count, privacy: .public) events, \(read.pending, privacy: .public) pending; not applied, a newer read started")
+                return
+            }
+            let start = ContinuousClock.now
+            apply(read)
+            readsApplied = number
+            Self.logger.notice("status read: \(took.milliseconds, format: .fixed(precision: 1), privacy: .public) ms off main, \(read.events.count, privacy: .public) events, \(read.pending, privacy: .public) pending; applied in \((ContinuousClock.now - start).milliseconds, format: .fixed(precision: 2), privacy: .public) ms")
+        }
+        return Task {
+            while readsApplied < number, let read = newestRead { await read.value }
+        }
+    }
+
+    /// For the screen's timer: a read only when none is going, so slow reads do not pile up.
+    func refreshIfIdle() {
+        if readsApplied == readsStarted { refresh() }
+    }
+
+    private func apply(_ read: StatusSnapshot) {
+        photoAccess = read.photoAccess
+        backgroundOn = read.backgroundOn
+        events = read.events
+        needsLogin = read.needsLogin
+        status = read.status
+        if let left = read.backlogLeft { backlogLeft = left }
+        if lastCheck.map({ Date().timeIntervalSince($0) > 30 }) ?? true {
+            lastCheck = Date()
+            Task { await check() }
+        }
+    }
+
+    /// Everything the status screen shows, from the event log, the system's job lists and the
+    /// list of waiting photos. Touches nothing on the main actor.
+    nonisolated static func readStatus(settings: Settings?) -> StatusSnapshot {
+        let photoAccess = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        let events = EventLog.readAll()
         let ledger = Ledger(events: events)
-        needsLogin = ledger.needsLogin() != nil
+        var read = StatusSnapshot(photoAccess: photoAccess, backgroundOn: PHPhotoLibrary.shared().uploadJobExtensionEnabled,
+                                  events: events, needsLogin: ledger.needsLogin() != nil)
         var st = BackupStatus()
         st.lastReached = ledger.lastReached()
         st.failures = ledger.failures()
         st.lastWake = events.last { $0.kind == .wake }?.t
-        guard photoAccess == .authorized else { status = st; return }
+        guard photoAccess == .authorized else { read.status = st; return read }
         st.unreachable = ledger.unreachable()
         var ids: [String]
         if #available(iOS 26.5, *) {
@@ -358,52 +434,61 @@ final class AppModel {
                                      name: queued.name, outcome: JobPump.headers(of: job)?["fotela-outcome"],
                                      detail: error ?? "failed, not yet retried", job: job.localIdentifier), at: 0)
         }
-        if let cutoff = settings?.cutoff {
+        if let settings, let cutoff = settings.cutoff {
             // A copy brought up to date and not saved: the extension owns the stored list.
             var discovery = Discovery.load()
-            if settings?.scope == .everything, discovery.backlogListed { backlogLeft = discovery.backlog.count }
+            if settings.scope == .everything, discovery.backlogListed { read.backlogLeft = discovery.backlog.count }
             _ = discovery.update(cutoff: cutoff)
+            read.pending = discovery.pending.count
             // Only photos with a file still wanted: the list keeps finished ones until the
             // extension's next run settles them.
             PHAsset.fetchAssets(withLocalIdentifiers: discovery.pending, options: nil).enumerateObjects { asset, _, _ in
                 if Upload.resources(of: asset).contains(where: { ledger.wanted(key: Upload.key($0)) }) { st.waiting += 1 }
             }
         }
-        status = st
-        if lastCheck.map({ Date().timeIntervalSince($0) > 30 }) ?? true {
-            lastCheck = Date()
-            Task { await check() }
-        }
+        read.status = st
+        return read
     }
 
     /// Asks the server who this phone is, and logs a change in whether it answers. Pending jobs
     /// look the same whether they are being sent or cannot reach the server, so the app must
-    /// look for itself (D23 S6).
+    /// look for itself (D23 S6). Ends with a read of the status that includes the answer.
     func check() async {
-        guard let s = settings, let token = Token.load() else { return }
-        let wasUnreachable = Ledger(events: EventLog.readAll()).unreachable() != nil
-        let refused = { [self] in
-            // The person may have logged in again while the check was going: its answer was for the old token.
-            guard Token.load() == token else { return }
-            if Ledger(events: EventLog.readAll()).needsLogin() == nil {
+        guard let s = settings, let token = Token.load() else { await refresh().value; return }
+        let wasUnreachable = await Self.readLedger().unreachable() != nil
+        var refused = false
+        do {
+            let known = try await Server(base: s.server, token: token).session()
+            if wasUnreachable { log(.reachable, "the server answers again") }
+            refused = !known
+        } catch let error as ServerError where error.status == 401 {
+            if wasUnreachable { log(.reachable, "the server answers again") }
+            refused = true
+        } catch {
+            if !wasUnreachable { log(.unreachable, error.localizedDescription) }
+        }
+        // The person may have logged in again while the check was going: its answer was for the old token.
+        if refused, Token.load() == token {
+            if await Self.readLedger().needsLogin() == nil {
                 log(.logIn, "the server no longer accepts this phone's token")
             }
             needsLogin = true
         }
-        do {
-            let known = try await Server(base: s.server, token: token).session()
-            if wasUnreachable { log(.reachable, "the server answers again") }
-            if !known { refused() }
-        } catch let error as ServerError where error.status == 401 {
-            if wasUnreachable { log(.reachable, "the server answers again") }
-            refused()
-        } catch {
-            if !wasUnreachable { log(.unreachable, error.localizedDescription) }
-        }
-        status.unreachable = Ledger(events: EventLog.readAll()).unreachable()
+        await refresh().value
+    }
+
+    /// The ledger of the whole event log, made off the main thread: the log grows with every upload.
+    private nonisolated static func readLedger() async -> Ledger {
+        await Task.detached { Ledger(events: EventLog.readAll()) }.value
     }
 
     private func log(_ kind: EventKind, _ text: String) {
         EventLog.append(Event(t: Date(), who: "app", kind: kind, detail: text))
+    }
+}
+
+private extension Duration {
+    var milliseconds: Double {
+        Double(components.seconds) * 1000 + Double(components.attoseconds) / 1e15
     }
 }

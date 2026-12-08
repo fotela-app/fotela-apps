@@ -47,7 +47,7 @@ struct NotSentView: View {
         .background(Palette.bg)
         .navigationTitle("Not sent")
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable { model.refresh(); await model.check() }
+        .refreshable { await model.check() }
         .onAppear { model.refresh() }
     }
 }

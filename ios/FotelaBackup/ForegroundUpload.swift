@@ -298,8 +298,24 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
         let described = Self.described(task.taskDescription)
         let sentWith = task.originalRequest?.value(forHTTPHeaderField: "Authorization")
         let problem = error?.localizedDescription ?? (status.map { (200..<300).contains($0) ? nil : "the server answered \($0)" } ?? "no answer")
+        // Logged here, off the main thread: the log grows with every upload.
+        if let key = described?.key { try? FileManager.default.removeItem(at: Self.file(for: key)) }
+        let ledger = Ledger(events: EventLog.readAll())
+        let queued = described.flatMap { ledger.queued(job: $0.job) }
+        let answer = readUploadAnswer(headers: headers)
+        EventLog.append(Event(t: Date(), who: "fg", kind: problem == nil ? .sent : .failed, asset: queued?.asset,
+                              resource: queued?.resource, name: queued?.name, outcome: headers["fotela-outcome"],
+                              assetId: answer.assetId, isFinal: true, serverDate: headers["date"],
+                              detail: problem, job: described?.job, code: answer.code))
+        // The token this upload carried is still the phone's current one: it was revoked.
+        let refused = problem != nil && codeNeedsLogin(code: answer.code)
+        if refused, sentWith == Token.load().map({ "Bearer \($0)" }), ledger.needsLogin() == nil {
+            EventLog.append(Event(t: Date(), who: "fg", kind: .logIn,
+                                  detail: "the server refused this phone's token on an upload (log_in)", code: answer.code))
+        }
         Task { @MainActor in
-            self.answered(key: described?.key, job: described?.job, sentWith: sentWith, headers: headers, problem: problem)
+            if let key = described?.key { self.inFlight.remove(key) }
+            if refused { self.stop() }
         }
     }
 
@@ -307,28 +323,6 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
         Task { @MainActor in
             self.completion?()
             self.completion = nil
-        }
-    }
-
-    private func answered(key: String?, job: String?, sentWith: String?, headers: [String: String], problem: String?) {
-        if let key {
-            inFlight.remove(key)
-            try? FileManager.default.removeItem(at: Self.file(for: key))
-        }
-        let ledger = Ledger(events: EventLog.readAll())
-        let queued = job.flatMap { ledger.queued(job: $0) }
-        let answer = readUploadAnswer(headers: headers)
-        EventLog.append(Event(t: Date(), who: "fg", kind: problem == nil ? .sent : .failed, asset: queued?.asset,
-                              resource: queued?.resource, name: queued?.name, outcome: headers["fotela-outcome"],
-                              assetId: answer.assetId, isFinal: true, serverDate: headers["date"],
-                              detail: problem, job: job, code: answer.code))
-        // The token this upload carried is still the phone's current one: it was revoked.
-        if problem != nil, codeNeedsLogin(code: answer.code) {
-            if sentWith == Token.load().map({ "Bearer \($0)" }), ledger.needsLogin() == nil {
-                EventLog.append(Event(t: Date(), who: "fg", kind: .logIn,
-                                      detail: "the server refused this phone's token on an upload (log_in)", code: answer.code))
-            }
-            stop()
         }
     }
 }
