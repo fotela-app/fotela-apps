@@ -113,11 +113,21 @@ struct LibraryClient: Sendable {
         try readFaceQueue(json: try await text(try faceQueuePath(slug: slug, limit: 50)))
     }
 
-    /// The account's display name, from `GET /api/v1/session`.
-    func accountName() async throws -> String? {
-        struct Session: Decodable { struct Account: Decodable { var name: String? ; var login: String }; var account: Account? }
+    /// Who the token belongs to, from `GET /api/v1/session`: the display name, and whether the
+    /// account is an administrator. Nil when the server knows no account for it.
+    func account() async throws -> (name: String, administrator: Bool)? {
+        struct Session: Decodable {
+            struct Account: Decodable { var name: String?; var login: String; var role: String? }
+            var account: Account?
+        }
         let s = try JSONDecoder().decode(Session.self, from: try await get("api/v1/session"))
-        return s.account.map { $0.name ?? $0.login }
+        return s.account.map { ($0.name ?? $0.login, $0.role == "administrator") }
+    }
+
+    /// `GET /api/v1/server`, for an administrator: the server's version, uptime, resources and
+    /// libraries.
+    func serverState() async throws -> ServerState {
+        try readServer(json: try await text(serverPath()))
     }
 
     /// Sends one change, already given its op id; retrying with the same id records it at most once.
