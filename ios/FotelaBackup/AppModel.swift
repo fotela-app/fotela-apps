@@ -50,6 +50,7 @@ final class AppModel {
     var backlogLeft: Int?
     /// Whether the app is in the foreground now.
     private var active = false
+    private var heartbeat: Task<Void, Never>?
     /// Whether the app is sending photos itself, open on the screen; true while the uploader's
     /// loop is going.
     var foregroundActive = false { didSet { keepScreenOn() } }
@@ -62,8 +63,11 @@ final class AppModel {
         }
     }
     /// The photos left when this stretch of syncing began, or more if more came: what the
-    /// progress bar counts down from. Zero when nothing is left.
-    private(set) var runTotal = 0
+    /// progress bar counts down from. Zero when nothing is left. Kept across launches, so the
+    /// bar goes on where it was after the app was killed.
+    private(set) var runTotal = UserDefaults.standard.integer(forKey: "sync.runTotal") {
+        didSet { if runTotal != oldValue { UserDefaults.standard.set(runTotal, forKey: "sync.runTotal") } }
+    }
     /// The app's count of photos done when this stretch began.
     private(set) var runStartDone = 0
     /// Photos done in this stretch: by the count of photos left, or by the app's own count when
@@ -256,15 +260,22 @@ final class AppModel {
         self.active = active
         keepScreenOn()
         guard active else {
+            heartbeat?.cancel()
             stopForeground()
             handOver()
             return
         }
         // The start decides on the need to log in and the access, so it waits for a read of them.
-        Task {
+        // While open, the status is read every half minute even with the sync settings closed:
+        // each read starts the app's sending again if it stopped with photos left.
+        heartbeat?.cancel()
+        heartbeat = Task {
             await refresh().value
-            guard self.active else { return }
-            startForeground()
+            while !Task.isCancelled && self.active {
+                startForeground()
+                try? await Task.sleep(for: .seconds(30))
+                refreshIfIdle()
+            }
         }
     }
 
@@ -286,18 +297,18 @@ final class AppModel {
             }
         }
         uploader.start(settings: s, token: token)
-        takeBackHeld(settings: s, token: token)
+        takeBack(settings: s, token: token)
     }
 
-    /// Jobs the system has held back while the app was away are cancelled, so the app, now open
-    /// and sending, sends their files itself. Off the main thread: the run may wait for the
+    /// What was handed to the system while the app was away and is not sent yet is cancelled,
+    /// so the app, now open, sends it itself. Off the main thread: the run may wait for the
     /// extension's. The app's loop may have finished before the files were freed: then it starts
     /// again.
-    private func takeBackHeld(settings s: Settings, token: String) {
+    private func takeBack(settings s: Settings, token: String) {
         guard extensionUsable else { return }
         Task {
             await Task.detached {
-                _ = await JobPump.locked { JobPump(settings: s, token: token, who: "app", takeBackHeld: true).runHoldingLock() }
+                _ = await JobPump.locked { JobPump(settings: s, token: token, who: "app", takeBack: true).runHoldingLock() }
             }.value
             await refresh().value
             startForeground()
@@ -490,7 +501,7 @@ final class AppModel {
         if #available(iOS 26.5, *) {
             ids = []
             PHAssetResourceUploadJob.fetchJobs(action: .process, options: nil).enumerateObjects { job, _, _ in
-                ids.append(job.localIdentifier)
+                if job.state != .cancelled { ids.append(job.localIdentifier) }
             }
         } else {
             ids = ledger.awaitingAnswer(now: Date(), withinSecs: UInt64(JobPump.stuckAfter))
