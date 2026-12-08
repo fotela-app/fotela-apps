@@ -38,7 +38,7 @@ final class ReviewFeed {
             let finding = progress.running
             // A first read that failed is not tried again by itself: the person asks.
             if (state == nil && problem == nil) || outbox.sentAtMs > stateReadAt
-                || (finding && now - stateReadAt >= Self.findingMs) {
+                || (finding && stateReadAt + Self.findingMs <= now) {
                 stateReadAt = now
                 await readState(client: client, slug: slug)
             }
@@ -47,9 +47,9 @@ final class ReviewFeed {
             if queue == nil {
                 due = problem == nil
             } else if queue?.current == false {
-                due = now - readAtMs >= Self.catchingUpMs
+                due = readAtMs + Self.catchingUpMs <= now
             } else if finding {
-                due = now - readAtMs >= Self.findingMs
+                due = readAtMs + Self.findingMs <= now
             } else {
                 due = wasFinding || outbox.sentAtMs > readAtMs
             }
@@ -96,5 +96,6 @@ final class ReviewFeed {
         }
     }
 
-    private static func nowMs() -> UInt64 { UInt64(Date().timeIntervalSince1970 * 1000) }
+    /// Uptime, not the wall clock: a clock set back does not make a reading look newer than it is.
+    private static func nowMs() -> UInt64 { DispatchTime.now().uptimeNanoseconds / 1_000_000 }
 }

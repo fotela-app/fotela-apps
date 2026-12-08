@@ -86,6 +86,8 @@ struct ViewerView: View {
                 VStack {
                     topBar(list[selection])
                     Spacer()
+                    // An answer given here that could not be saved says so, with a way to send it again.
+                    if let state { UnsavedBanner(outbox: state.outbox).padding(.horizontal, 12) }
                     bottomBar(list[selection])
                 }
                 .transition(.opacity)
@@ -278,6 +280,9 @@ struct ViewerView: View {
             // Nothing is asked about a photo in the trash: only the faces already named show.
             faces = shownFaces(faces: detail.faces ?? [], writer: canWrite && detail.trashedAt == nil)
         } catch {
+            // A read cancelled by a swipe says nothing about the photo shown now.
+            if error is CancellationError || (error as? URLError)?.code == .cancelled { return }
+            guard list.indices.contains(selection), list[selection].id == item.id else { return }
             // Faces are an extra here: a photo that cannot say who is in it simply shows none.
             if let server = error as? ServerError, server.status == 404 {
                 facesChecked = true

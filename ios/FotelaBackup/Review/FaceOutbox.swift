@@ -148,5 +148,6 @@ final class FaceOutbox {
         return error.localizedDescription
     }
 
-    private static func nowMs() -> UInt64 { UInt64(Date().timeIntervalSince1970 * 1000) }
+    /// The same uptime clock as `ReviewFeed`, which compares its readings with these.
+    private static func nowMs() -> UInt64 { DispatchTime.now().uptimeNanoseconds / 1_000_000 }
 }

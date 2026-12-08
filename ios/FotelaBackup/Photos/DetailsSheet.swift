@@ -90,6 +90,7 @@ struct DetailsSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         if !faces.isEmpty, let answer {
+            UnsavedBanner(outbox: state.outbox)
             ViewerPeopleGroup(asset: item.id, faces: faces, people: people,
                               thumbnails: state.thumbnails, writer: editable, answer: answer)
         }

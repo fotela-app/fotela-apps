@@ -207,6 +207,7 @@ struct ReviewView: View {
             case .group:
                 Button("Name them") { nameTyped(shown, questions: questions) }
                     .buttonStyle(.wideFill)
+                    .disabled(checkPersonName(name: name) == nil)
             }
         }
         .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 8)
@@ -316,7 +317,10 @@ struct ReviewView: View {
     /// "Name them": the first name offered for what was typed, as Enter takes it on the page.
     private func nameTyped(_ question: Question, questions: [Question]) {
         guard !ticked(question).isEmpty else { problem = "Tick at least one face."; return }
-        guard let first = PersonOffers.offered(feed.people, text: name, allowNew: true).first else {
+        // Nothing typed names no one: the first person offered for an empty field is only the one
+        // with the most photos.
+        guard let typed = checkPersonName(name: name),
+              let first = PersonOffers.offered(feed.people, text: typed, allowNew: true).first else {
             problem = "Type a name."
             return
         }
