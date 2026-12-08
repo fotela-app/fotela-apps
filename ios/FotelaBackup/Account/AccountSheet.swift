@@ -40,9 +40,9 @@ struct AccountSheet: View {
                         .accessibilityLabel("Close")
                 }
             }
-            .refreshable { model.refresh(); await model.check() }
+            .refreshable { await model.check() }
             .onAppear { model.refresh() }
-            .onReceive(tick) { _ in model.refresh() }
+            .onReceive(tick) { _ in model.refreshIfIdle() }
             .task(id: state.generation) { await loadShared() }
             .sheet(isPresented: $loggingInAgain) {
                 NavigationStack { LogInAgainView(model: model) }
