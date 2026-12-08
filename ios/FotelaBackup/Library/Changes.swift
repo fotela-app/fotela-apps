@@ -31,10 +31,14 @@ enum Changes {
         return leftOut
     }
 
-    /// A new album id: ULID text, which the server's album-id rule allows.
-    static func newAlbumId() throws -> String {
+    /// A new ULID: an op id, and also an album id or a person's id, which the server's rules allow
+    /// and the page makes the same way (its `opId()`).
+    static func newId() throws -> String {
         try newOpId(nowMs: UInt64(Date().timeIntervalSince1970 * 1000), random: randomBytes(10))
     }
+
+    /// A new album id: ULID text, which the server's album-id rule allows.
+    static func newAlbumId() throws -> String { try newId() }
 
     private static func randomBytes(_ n: Int) -> Data {
         var bytes = [UInt8](repeating: 0, count: n)

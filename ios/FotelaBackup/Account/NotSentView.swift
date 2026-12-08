@@ -13,7 +13,7 @@ struct NotSentView: View {
                     Button(model.status.waiting > 0 ? "Send what's missing (\(model.status.waiting))" : "Send what's missing") {
                         Task { await model.sendMissing() }
                     }
-                    .disabled(model.busy)
+                    .disabled(model.busy || model.paused)
                     if let result = model.sendResult {
                         Text(result).font(.caption).foregroundStyle(Palette.muted)
                     }
@@ -21,13 +21,8 @@ struct NotSentView: View {
                 LabeledContent("Last photo reached the server") {
                     Text(model.status.lastReached.map { $0.formatted(.relative(presentation: .named)) } ?? "not yet")
                 }
-                if let left = model.backlogLeft, left > 0 || model.backlogRunning {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(model.backlogRunning
-                             ? "Checking older photos with the server: \(left) left"
-                             : "\(left) older photo\(left == 1 ? "" : "s") still to check. This goes on while the app is open.")
-                        if let why = model.backlogProblem { Text(why).font(.caption).foregroundStyle(Palette.danger) }
-                    }
+                if let left = model.backlogLeft, left > 0 {
+                    Text("\(left) older photo\(left == 1 ? "" : "s") still to look at. While the app is open they are checked with the server first; otherwise iOS sends them in the background.")
                 }
                 if let problem = model.problem { Text(problem).foregroundStyle(Palette.danger) }
             }
@@ -47,7 +42,7 @@ struct NotSentView: View {
         .background(Palette.bg)
         .navigationTitle("Not sent")
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable { model.refresh(); await model.check() }
+        .refreshable { await model.check() }
         .onAppear { model.refresh() }
     }
 }

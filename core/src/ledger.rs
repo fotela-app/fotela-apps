@@ -50,6 +50,9 @@ pub enum EventKind {
     /// The server's `has` said it already has this file. Carries `asset` and `resource`, as a
     /// `sent` does.
     Present,
+    /// An upload of the app's own was cancelled before any answer: by a pause, or by the system.
+    /// It ends the wait for an answer and says nothing about the file, which stays wanted.
+    Cancelled,
 }
 
 /// One line of the log. The field names on disk are those the first (Swift-only) prototype
@@ -292,7 +295,7 @@ impl Ledger {
                 EventKind::Queued => {
                     l.awaiting.insert(key.clone(), e.clone());
                 }
-                EventKind::Sent | EventKind::Present => {
+                EventKind::Sent | EventKind::Present | EventKind::Cancelled => {
                     l.awaiting.remove(&key);
                 }
                 EventKind::Failed if e.is_final != Some(false) => {
@@ -740,6 +743,19 @@ mod tests {
             vec![key("A"), key("B")]
         );
         assert_eq!(keys(l.awaiting_answer(at(100), 95)), vec![key("B")]);
+    }
+
+    #[test]
+    fn a_cancelled_upload_awaits_no_answer_and_its_file_stays_wanted() {
+        let l = Ledger::fold(&[
+            job(EventKind::Queued, 0, "A", None, None),
+            job(EventKind::Cancelled, 10, "A", None, Some(true)),
+            job(EventKind::Queued, 20, "B", None, None),
+        ]);
+        let keys = |v: Vec<Event>| v.iter().filter_map(key_of).collect::<Vec<_>>();
+        assert_eq!(keys(l.awaiting_answer(at(100), 1000)), vec![key("B")]);
+        assert!(l.wanted(key("A")));
+        assert!(l.failures().is_empty());
     }
 
     #[test]

@@ -21,7 +21,7 @@ final class Selection {
 /// each picture at its own width ÷ height. Put it inside a `LazyVStack(spacing: PictureRows.gap)`
 /// (rows are lazy there); give it the width to fill (see `readScrollWidth`).
 struct PictureRows: View {
-    static let gap: CGFloat = 3
+    nonisolated static let gap: CGFloat = 3
 
     let items: [TimelineItem]
     let width: CGFloat
@@ -36,20 +36,37 @@ struct PictureRows: View {
         let rows = justify(aspects: items.map(\.aspect), width: Double(width),
                            rowHeight: rowHeightFor(width: Double(width)), gap: Double(Self.gap))
         ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-            ZStack(alignment: .topLeading) {
-                ForEach(row.cells, id: \.index) { cell in
-                    let item = items[Int(cell.index)]
-                    Tile(item: item, thumbnails: thumbnails, selection: selection, trash: trash)
-                        .frame(width: cell.width, height: row.height)
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            if let selection, selection.on { selection.toggle(item.id) } else { open(item) }
-                        }
-                        .offset(x: cell.x)
-                }
-            }
-            .frame(width: width, height: row.height, alignment: .topLeading)
+            PictureRow(row: row, items: items, width: width, thumbnails: thumbnails, selection: selection,
+                       trash: trash, open: open)
         }
+    }
+}
+
+/// One justified row: each picture at the place and width the layout gave it.
+struct PictureRow: View {
+    let row: Row
+    /// What the row's cells index into.
+    let items: [TimelineItem]
+    let width: CGFloat
+    let thumbnails: Thumbnails
+    var selection: Selection? = nil
+    var trash = false
+    let open: (TimelineItem) -> Void
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(row.cells, id: \.index) { cell in
+                let item = items[Int(cell.index)]
+                Tile(item: item, thumbnails: thumbnails, selection: selection, trash: trash)
+                    .frame(width: cell.width, height: row.height)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        if let selection, selection.on { selection.toggle(item.id) } else { open(item) }
+                    }
+                    .offset(x: cell.x)
+            }
+        }
+        .frame(width: width, height: row.height, alignment: .topLeading)
     }
 }
 
@@ -66,6 +83,8 @@ struct Tile: View {
     private var picked: Bool { selection?.contains(item.id) ?? false }
 
     var body: some View {
+        // One already in memory is drawn at once, rather than after the load below hops back.
+        let image = self.image ?? thumbnails.cached(for: item, edge: 256, trash: trash)
         Palette.tile
             .overlay {
                 if let image {
@@ -111,7 +130,7 @@ struct Tile: View {
             .task(id: "\(item.id)/\(item.version)/\(trash)") {
                 let loaded = await thumbnails.image(for: item, edge: 256, trash: trash)
                 // A cancelled load must not overwrite what the next one already set.
-                if !Task.isCancelled { image = loaded }
+                if !Task.isCancelled { self.image = loaded }
             }
     }
 

@@ -21,6 +21,9 @@ struct PhotosTab: View {
         }
         .toolbar(selection.on ? .hidden : .automatic, for: .tabBar)
         .sheet(isPresented: $accountOpen) { AccountSheet(model: model, state: state) }
+        #if DEBUG
+        .onAppear { if ProcessInfo.processInfo.environment["FOTELA_DEBUG_ACCOUNT"] != nil { accountOpen = true } }
+        #endif
         .onChange(of: state.slug) { selection.end() }
     }
 
@@ -43,7 +46,7 @@ struct PhotosTab: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { accountOpen = true } label: { avatar }
                     .accessibilityLabel(model.needsLogin
-                        ? "Account and backup: backup has stopped" : "Account and backup: up to date")
+                        ? "Account and sync: sync has stopped" : "Account and sync: up to date")
             }
         }
     }
@@ -125,9 +128,9 @@ struct PhotosTab: View {
             Image(systemName: "photo").font(.system(size: 26)).foregroundStyle(Palette.tintInk)
                 .frame(width: 64, height: 64).background(Palette.tint, in: Circle())
             Text("No photos yet").font(.system(size: 20, weight: .bold)).foregroundStyle(Palette.ink)
-            Text("Photos from this phone appear here as they are backed up. Photos added on the web page or from a watched folder appear too.")
+            Text("Photos from this phone appear here as they sync. Photos added on the web page or from a watched folder appear too.")
                 .font(.system(size: 15)).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
-            Button("See backup") { accountOpen = true }.buttonStyle(.wideSoft).padding(.horizontal, 24).padding(.top, 8)
+            Button("Sync settings") { accountOpen = true }.buttonStyle(.wideSoft).padding(.horizontal, 24).padding(.top, 8)
         }
         .padding(.horizontal, 32).padding(.top, 80)
         .frame(maxWidth: .infinity)

@@ -13,9 +13,9 @@ struct Discovery: Codable {
     var pending: [String] = []
     /// The archived `PHPersistentChangeToken` the list is current to.
     var token: Data?
-    /// With backup scope "everything": the photos taken up to the cutoff that the app has not yet
-    /// checked against the server's `has`, newest first. A photo moves to `pending` once checked
-    /// (or at once, when its original is not on the phone). Only the app works through it.
+    /// With sync scope "everything": the photos taken up to the cutoff not yet looked at, newest
+    /// first. A photo moves to `pending` when the app, open, has checked it with the server's
+    /// `has`, or when the job loop hands it to the system unchecked while the app is not sending.
     var backlog: [String] = []
     /// Whether the photos up to the cutoff were listed into `backlog` (once).
     var backlogListed = false
@@ -60,7 +60,7 @@ struct Discovery: Codable {
         backlogListed = true
     }
 
-    /// Moves checked photos from `backlog` to the end of `pending`, for the job loop.
+    /// Moves photos from `backlog` to the end of `pending`.
     mutating func handOver(_ ids: [String]) {
         let moving = Set(ids)
         backlog.removeAll { moving.contains($0) }

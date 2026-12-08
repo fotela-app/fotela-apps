@@ -70,6 +70,46 @@ struct Settings: Codable, Equatable, Sendable {
     }
 }
 
+/// Whether the person paused backup: a file of its own beside the settings rather than a field
+/// of them, because a change of settings makes the app load the library again. Only the app
+/// writes it; the job loop reads it at each run, in the app and in the extension.
+enum Pause {
+    private static var file: URL { Store.container.appending(path: "paused") }
+
+    static var isOn: Bool { FileManager.default.fileExists(atPath: file.path) }
+
+    static func set(_ on: Bool) throws {
+        if on {
+            try Data().write(to: file, options: .completeFileProtectionUntilFirstUserAuthentication)
+        } else if isOn {
+            try FileManager.default.removeItem(at: file)
+        }
+    }
+}
+
+/// Whether the app, open on the screen, is sending photos itself: a file whose modification time
+/// the app renews while its loop runs. While it is fresh the job loop makes no new jobs, so no
+/// file is sent by both; one the app left behind when it was killed goes stale.
+enum AppSending {
+    private static var file: URL { Store.container.appending(path: "app-sending") }
+    /// How long a renewal holds. The app renews on a timer, a third of this, not per file: one
+    /// large export outlasts it.
+    static let holds: TimeInterval = 90
+
+    static var isOn: Bool {
+        guard let at = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date else { return false }
+        return Date().timeIntervalSince(at) < holds
+    }
+
+    static func renew() {
+        try? Data().write(to: file, options: .completeFileProtectionUntilFirstUserAuthentication)
+    }
+
+    static func end() {
+        try? FileManager.default.removeItem(at: file)
+    }
+}
+
 /// The device token, in the keychain under the App Group so the extension can read it, and
 /// readable after the first unlock because the extension runs while the phone is locked.
 enum Token {
