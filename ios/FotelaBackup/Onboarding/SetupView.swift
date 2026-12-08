@@ -7,6 +7,8 @@ struct SetupView: View {
     /// Called after "Start backup" or "Not now".
     let onDone: () -> Void
     @State private var scope: Settings.Scope = .everything
+    /// While "Start backup" is at work: a second tap would ask iOS to switch on twice.
+    @State private var starting = false
     /// The number of photos and videos, read only when access is already given.
     @State private var photoCount: Int?
 
@@ -60,7 +62,10 @@ struct SetupView: View {
             }
             VStack(spacing: 10) {
                 Button("Start backup") {
+                    guard !starting else { return }
+                    starting = true
                     Task {
+                        defer { starting = false }
                         await model.askForPhotos()
                         if model.photoAccess == .authorized {
                             model.setBackground(true, scope: scope)
@@ -71,6 +76,7 @@ struct SetupView: View {
                     }
                 }
                 .buttonStyle(.wideFill)
+                .disabled(starting)
                 Button("Not now") { onDone() }
                     .buttonStyle(.widePlain)
             }

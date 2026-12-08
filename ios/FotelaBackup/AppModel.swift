@@ -168,8 +168,16 @@ final class AppModel {
                 log(.disabled, "background upload off")
             }
         } catch {
-            problem = "Could not switch background upload \(on ? "on" : "off"): \(error.localizedDescription)"
-            log(.note, problem!)
+            let message = "Could not switch background upload \(on ? "on" : "off"): \(error.localizedDescription)"
+            if PHPhotoLibrary.shared().uploadJobExtensionEnabled == on {
+                // iOS 27.2 has answered PHPhotosErrorDomain 3202 (more than one identifier found)
+                // from "Start backup" in a TestFlight build and switched the extension on all the same.
+                // What counts is the state afterwards; the error is kept in the log.
+                log(on ? .enabled : .disabled, "background upload \(on ? "on" : "off"), though iOS answered: \(error.localizedDescription)")
+            } else {
+                problem = message
+                log(.note, message)
+            }
         }
         backgroundOn = PHPhotoLibrary.shared().uploadJobExtensionEnabled
         if backgroundOn { startBacklog() } else { stopBacklog() }
