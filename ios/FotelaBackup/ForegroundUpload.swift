@@ -35,6 +35,10 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
     /// Bytes sent since the app started, for the screen: only ever grows, and changes at most
     /// once a second.
     private(set) var sentBytes: Int64 = 0
+    /// Photos with a file that reached the server, or that the server had already, since the app
+    /// started, for the screen: counted as each happens, not when the status is next read.
+    private(set) var photosDone = 0
+    @ObservationIgnored private var doneAssets = Set<String>()
     /// Bytes sent not yet added to `sentBytes`, and when it last grew.
     @ObservationIgnored private nonisolated let unsent = Mutex<(bytes: Int64, at: Date)>((0, .distantPast))
     /// The loop waits because the phone is hot.
@@ -180,6 +184,7 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
                     EventLog.append(Event(t: Date(), who: "fg", kind: .present, asset: resource.assetLocalIdentifier,
                                           resource: String(resource.type.rawValue), name: resource.fileName,
                                           detail: "the server has it (checked with has)"))
+                    await shared.finished(resource.assetLocalIdentifier)
                 } else {
                     while await shared.inFlight.count >= parallel {
                         guard go.go else { discard(group[index...]); return false }
@@ -268,6 +273,7 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
                 // Between photos, so a Live Photo's two halves go together.
                 if group.count >= groupFiles || groupSize >= groupBytes {
                     guard await send(group) else { return }
+                    if found.fromBacklog, !(await handOver(group.map(\.resource.assetLocalIdentifier))) { return }
                     group = []
                     groupSize = 0
                 }
@@ -275,21 +281,32 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
             guard await send(group) else { return }
 
             // Photos from the backlog join the list, which now holds their queued files as
-            // unwanted and the rest as settled.
-            if found.fromBacklog {
-                let ids = found.ids
-                guard await JobPump.locked({ () -> Void in
-                    // Logged out meanwhile: the list was removed and must stay removed.
-                    guard Settings.load() != nil else { return }
-                    var d = Discovery.load()
-                    d.handOver(ids)
-                    try? d.save()
-                }) != nil else {
-                    note("the job loop held the list for too long")
-                    return
-                }
-            }
+            // unwanted and the rest as settled: each group's as soon as it is sent, so the count
+            // of photos left moves with them, and here the rest of the round's.
+            if found.fromBacklog, !(await handOver(found.ids)) { return }
         }
+    }
+
+    /// Moves photos from the backlog to the list of waiting ones. False when the list could not
+    /// be had.
+    private nonisolated static func handOver(_ ids: [String]) async -> Bool {
+        guard !ids.isEmpty else { return true }
+        guard await JobPump.locked({ () -> Void in
+            // Logged out meanwhile: the list was removed and must stay removed.
+            guard Settings.load() != nil else { return }
+            var d = Discovery.load()
+            d.handOver(ids)
+            try? d.save()
+        }) != nil else {
+            note("the job loop held the list for too long")
+            return false
+        }
+        return true
+    }
+
+    private func finished(_ asset: String?) {
+        guard let asset, doneAssets.insert(asset).inserted else { return }
+        photosDone += 1
     }
 
     /// Waits while the phone is too hot, so reading and sending do not heat it further. False
@@ -418,6 +435,7 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
         }
         Task { @MainActor in
             if let key = described?.key { self.inFlight.remove(key) }
+            if problem == nil { self.finished(described?.asset) }
             self.sending = self.inFlight.count
             if refused { self.stop() }
         }
