@@ -9,6 +9,9 @@ final class Thumbnails {
 
     init(client: LibraryClient) {
         self.client = client
+        // A review goes through thousands of face crops: keep the recent ones, not all of them.
+        memory.countLimit = 500
+        memory.totalCostLimit = 64 << 20
         let configuration = URLSessionConfiguration.default
         configuration.urlCache = URLCache(memoryCapacity: 64 << 20, diskCapacity: 512 << 20)
         configuration.requestCachePolicy = .useProtocolCachePolicy
@@ -35,7 +38,7 @@ final class Thumbnails {
         guard let (data, response) = try? await session.data(for: client.request(path)),
               let status = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(status),
               let image = UIImage(data: data) else { return nil }
-        memory.setObject(image, forKey: key)
+        memory.setObject(image, forKey: key, cost: data.count)
         return image
     }
 }
