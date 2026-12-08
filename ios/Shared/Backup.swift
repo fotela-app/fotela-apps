@@ -46,12 +46,10 @@ struct JobPump {
     /// failed, so they are made again. After many failures in a row the system holds a job back
     /// and does not send it, even once the server answers (seen 2026-12-03: 46 min and counting).
     var cancelFailing = false
-    /// Set when the app comes to the screen: cancel the jobs the system has held back for half an
-    /// hour while the server answers, so the app sends their files itself.
-    var takeBackHeld = false
-    /// After this long unfinished while the server answers, a job counts as held back (the
-    /// core's `HELD_AFTER_SECS`).
-    static let heldAfter: TimeInterval = 30 * 60
+    /// Set when the app comes to the screen: cancel every job the system has not finished, so
+    /// the app, faster while open, sends their files itself. One the system is sending now
+    /// starts again from the app.
+    var takeBack = false
 
     /// Time for making new jobs in one run; Apple publishes no budget.
     static let budget: TimeInterval = 15
@@ -154,7 +152,7 @@ struct JobPump {
             if #available(iOS 26.5, *) {
                 var unfinished: [PHAssetResourceUploadJob] = []
                 PHAssetResourceUploadJob.fetchJobs(action: .process, options: nil).enumerateObjects { job, _, _ in
-                    unfinished.append(job)
+                    if job.state != .cancelled { unfinished.append(job) }
                 }
                 if !unfinished.isEmpty {
                     do {
@@ -189,6 +187,8 @@ struct JobPump {
             let failing = Set(ledger.failures().compactMap(\.key))
             var unknown = 0
             PHAssetResourceUploadJob.fetchJobs(action: .process, options: nil).enumerateObjects { job, _, _ in
+                // Cancelled a moment ago and still listed: nothing is sending it.
+                if job.state == .cancelled { return }
                 // Made with a token from before logging in again: it would only be refused.
                 if Self.carriesOtherToken(job, token: token) {
                     stuck.append(job)
@@ -198,8 +198,7 @@ struct JobPump {
                 if queued == nil { unknown += 1 }
                 guard let queued, let key = queued.key else { return }
                 let age = started.timeIntervalSince(queued.t)
-                if age > Self.stuckAfter || (cancelFailing && failing.contains(key) && age > 60)
-                    || (takeBackHeld && ledger.unreachable() == nil && age > Self.heldAfter) {
+                if age > Self.stuckAfter || (cancelFailing && failing.contains(key) && age > 60) || takeBack {
                     stuck.append(job)
                 } else {
                     inFlight.insert(key)
@@ -213,7 +212,7 @@ struct JobPump {
                     try library.performChangesAndWait {
                         for job in stuck { PHAssetResourceUploadJobChangeRequest(for: job)?.cancel() }
                     }
-                    note("cancelled \(stuck.count) jobs \(cancelFailing ? "held back after failures, " : "")\(takeBackHeld ? "held back by iOS for the app to send, " : "")made with an earlier token or not sent for a day; their files are queued again")
+                    note("cancelled \(stuck.count) jobs \(cancelFailing ? "held back after failures, " : "")\(takeBack ? "taken back for the app to send, " : "")made with an earlier token or not sent for a day; their files are queued again")
                 } catch {
                     note("cancelling \(stuck.count) stuck jobs failed: \(error)")
                 }
@@ -345,6 +344,8 @@ struct JobPump {
         var keys = Set<String>()
         for action in [PHAssetResourceUploadJob.Action.process, .acknowledge, .retry] {
             PHAssetResourceUploadJob.fetchJobs(action: action, options: nil).enumerateObjects { job, _, _ in
+                // Cancelled: the system acknowledges it itself and sends nothing.
+                if job.state == .cancelled { return }
                 if let key = ledger.queued(job: job.localIdentifier)?.key { keys.insert(key) }
             }
         }

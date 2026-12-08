@@ -151,25 +151,35 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
         var unreadable = Set<String>()
 
         /// Asks the server which files of the group it lacks and hands those to the session.
-        /// False when the loop must end.
+        /// False when the loop must end. A server that does not answer (the phone just woke, the
+        /// network is gone) is asked again every half minute while the app is open: the loop
+        /// does not end on it, or nothing would start it again until the app is reopened.
         func send(_ group: [Item]) async -> Bool {
             guard !group.isEmpty else { return true }
-            let answer: HasAnswer
-            do {
-                answer = try await server.has(slug: settings.slug, hashes: Array(Set(group.map(\.hash))))
-            } catch {
-                discard(group[...])
-                if let e = error as? ServerError, e.status == 401 || codeNeedsLogin(code: e.code) {
-                    // As for an upload's log_in: only for the token still in use.
-                    if Token.load() == token, Ledger(events: EventLog.readAll()).needsLogin() == nil {
-                        EventLog.append(Event(t: Date(), who: "fg", kind: .logIn,
-                                              detail: "the server refused this phone's token on has", code: e.code))
+            var answer: HasAnswer?
+            var noted = false
+            while answer == nil {
+                do {
+                    answer = try await server.has(slug: settings.slug, hashes: Array(Set(group.map(\.hash))))
+                } catch {
+                    if let e = error as? ServerError, e.status == 401 || codeNeedsLogin(code: e.code) {
+                        discard(group[...])
+                        // As for an upload's log_in: only for the token still in use.
+                        if Token.load() == token, Ledger(events: EventLog.readAll()).needsLogin() == nil {
+                            EventLog.append(Event(t: Date(), who: "fg", kind: .logIn,
+                                                  detail: "the server refused this phone's token on has", code: e.code))
+                        }
+                        return false
                     }
-                } else {
-                    note("sending from the app stopped, the check with the server failed: \(error.localizedDescription)")
+                    if !noted {
+                        noted = true
+                        note("the check with the server failed, asking again every 30 s: \(error.localizedDescription)")
+                    }
+                    try? await Task.sleep(for: .seconds(30))
+                    guard go.go else { discard(group[...]); return false }
                 }
-                return false
             }
+            guard let answer else { return false }
             let send = Set(answer.missing).union(answer.trashed)
             let purged = Set(answer.purged)
             for (index, item) in group.enumerated() {
@@ -204,7 +214,8 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
         while go.go {
             let ledger = Ledger(events: EventLog.readAll())
             // A refused token, or a server that does not answer: nothing new is made.
-            if ledger.needsLogin() != nil || ledger.unreachable() != nil { return }
+            // A refused token: nothing new is made until the person logs in again.
+            if ledger.needsLogin() != nil { return }
             // Sent by this session, or by the system: left to whoever has it.
             let busy = await shared.inFlight.union(JobPump.systemKeys(ledger: ledger)).union(unreadable)
 
