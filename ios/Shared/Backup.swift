@@ -46,6 +46,12 @@ struct JobPump {
     /// failed, so they are made again. After many failures in a row the system holds a job back
     /// and does not send it, even once the server answers (seen 2026-12-03: 46 min and counting).
     var cancelFailing = false
+    /// Set when the app comes to the screen: cancel the jobs the system has held back for half an
+    /// hour while the server answers, so the app sends their files itself.
+    var takeBackHeld = false
+    /// After this long unfinished while the server answers, a job counts as held back (the
+    /// core's `HELD_AFTER_SECS`).
+    static let heldAfter: TimeInterval = 30 * 60
 
     /// Time for making new jobs in one run; Apple publishes no budget.
     static let budget: TimeInterval = 15
@@ -192,7 +198,8 @@ struct JobPump {
                 if queued == nil { unknown += 1 }
                 guard let queued, let key = queued.key else { return }
                 let age = started.timeIntervalSince(queued.t)
-                if age > Self.stuckAfter || (cancelFailing && failing.contains(key) && age > 60) {
+                if age > Self.stuckAfter || (cancelFailing && failing.contains(key) && age > 60)
+                    || (takeBackHeld && ledger.unreachable() == nil && age > Self.heldAfter) {
                     stuck.append(job)
                 } else {
                     inFlight.insert(key)
@@ -206,7 +213,7 @@ struct JobPump {
                     try library.performChangesAndWait {
                         for job in stuck { PHAssetResourceUploadJobChangeRequest(for: job)?.cancel() }
                     }
-                    note("cancelled \(stuck.count) jobs \(cancelFailing ? "held back after failures, " : "")made with an earlier token or not sent for a day; their files are queued again")
+                    note("cancelled \(stuck.count) jobs \(cancelFailing ? "held back after failures, " : "")\(takeBackHeld ? "held back by iOS for the app to send, " : "")made with an earlier token or not sent for a day; their files are queued again")
                 } catch {
                     note("cancelling \(stuck.count) stuck jobs failed: \(error)")
                 }

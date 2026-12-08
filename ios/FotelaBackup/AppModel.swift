@@ -278,6 +278,22 @@ final class AppModel {
             }
         }
         uploader.start(settings: s, token: token)
+        takeBackHeld(settings: s, token: token)
+    }
+
+    /// Jobs the system has held back while the app was away are cancelled, so the app, now open
+    /// and sending, sends their files itself. Off the main thread: the run may wait for the
+    /// extension's. The app's loop may have finished before the files were freed: then it starts
+    /// again.
+    private func takeBackHeld(settings s: Settings, token: String) {
+        guard extensionUsable else { return }
+        Task {
+            await Task.detached {
+                _ = await JobPump.locked { JobPump(settings: s, token: token, who: "app", takeBackHeld: true).runHoldingLock() }
+            }.value
+            await refresh().value
+            startForeground()
+        }
     }
 
     /// Stops the app's own uploads: those already started finish in the session.
@@ -318,8 +334,8 @@ final class AppModel {
         }
         paused = Pause.isOn
         guard paused == on else { return }
-        busy = true
-        defer { busy = false }
+        // Not busy: the job loop's run below may wait for the extension's, and the button must
+        // stay usable meanwhile.
         log(.note, on ? "backup paused" : "backup resumed")
         if on {
             ForegroundUpload.shared.cancelAll()
