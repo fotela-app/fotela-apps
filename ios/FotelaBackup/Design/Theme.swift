@@ -116,14 +116,19 @@ enum Dates {
     /// A wall-clock "YYYY-MM-DDTHH:MM:SS" (no zone) as a Date in UTC, so that formatting it in UTC
     /// shows the clock time as taken.
     static func wallClock(_ text: String) -> Date? {
+        wallClockFormat.date(from: String(text.prefix(19)))
+    }
+
+    /// Made once: making a formatter costs more than reading many dates with it.
+    private static let wallClockFormat: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.timeZone = utc
         f.calendar = Calendar(identifier: .gregorian)
         f.calendar.timeZone = utc
         f.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
-        return f.date(from: String(text.prefix(19)))
-    }
+        return f
+    }()
 
     /// A UTC "YYYY-MM-DDTHH:MM:SSZ" as a Date.
     static func utcText(_ text: String) -> Date? { try? Date(text, strategy: .iso8601) }
