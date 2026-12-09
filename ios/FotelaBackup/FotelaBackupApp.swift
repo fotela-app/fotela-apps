@@ -21,46 +21,43 @@ struct FotelaBackupApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model = AppModel()
     @State private var state = LibraryState()
-    @State private var setupOpen = false
     @Environment(\.scenePhase) private var phase
-    /// "Not now" on the setup screen: not shown again until the next login.
-    @AppStorage("setup.notNow") private var setupNotNow = false
 
     var body: some Scene {
         WindowGroup {
-            Group {
-                if !model.loggedIn {
-                    LoginView(model: model)
-                } else if (model.asksScope && !setupNotNow) || setupOpen {
-                    // Stays up until Start sync went through or Not now: a problem from turning
-                    // sync on is shown here, not hidden by the tabs.
-                    SetupView(model: model) {
-                        setupOpen = false
-                        if model.asksScope { setupNotNow = true }
+            // The phone's photos show from the first launch; a server is set up only for sync,
+            // from the avatar or a tab's "Set up sync".
+            TabView {
+                Tab("Photos", systemImage: "photo.on.rectangle") {
+                    PhotosTab(model: model, state: state)
+                }
+                Tab("Albums", systemImage: "rectangle.stack") {
+                    if model.loggedIn {
+                        AlbumsTab(state: state)
+                    } else {
+                        SetUpSyncPrompt(title: "Albums", symbol: "rectangle.stack",
+                                        text: "Albums, people, favourites and the trash are kept on your fotela server. Set up sync to see them here.") {
+                            model.setupOpen = true
+                        }
                     }
-                    .onAppear { setupOpen = true }
-                } else {
-                    TabView {
-                        Tab("Photos", systemImage: "photo.on.rectangle") {
-                            PhotosTab(model: model, state: state)
-                        }
-                        Tab("Albums", systemImage: "rectangle.stack") {
-                            AlbumsTab(state: state)
-                        }
-                        Tab(role: .search) {
-                            SearchView(state: state)
+                }
+                Tab(role: .search) {
+                    if model.loggedIn {
+                        SearchView(state: state)
+                    } else {
+                        SetUpSyncPrompt(title: "Search", symbol: "magnifyingglass",
+                                        text: "Search looks through the tags, albums and months on your fotela server. Set up sync to use it.") {
+                            model.setupOpen = true
                         }
                     }
                 }
             }
+            .sheet(isPresented: $model.setupOpen) { SyncSetupSheet(model: model) }
             .tint(Palette.accent)
             #if DEBUG
             .task { await model.debugLogIn() }
             #endif
-            .task(id: model.settings) {
-                if model.settings == nil { setupNotNow = false; setupOpen = false }
-                await state.load(settings: model.settings)
-            }
+            .task(id: model.settings) { await state.load(settings: model.settings) }
         }
         // Not on `.inactive` (Control Centre, a call's banner): sending stops only once the app
         // is in the background.
