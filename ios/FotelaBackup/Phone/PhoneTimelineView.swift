@@ -94,7 +94,8 @@ struct PhoneTimelineView<Header: View>: View {
         }
         #endif
         .fullScreenCover(item: $opened) { o in
-            ViewerView(phone: library.items, start: o.start, state: synced, links: links)
+            ViewerView(phone: library.items, start: o.start, state: synced, links: links,
+                       marks: marks)
         }
     }
 

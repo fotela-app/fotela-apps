@@ -46,6 +46,9 @@ pub struct HasAnswer {
     pub purged: Vec<String>,
     /// In the trash: uploading brings them back out.
     pub trashed: Vec<String>,
+    /// In the library, each with the asset that holds it. Empty from a server older than the
+    /// feature word `found`.
+    pub found: std::collections::HashMap<String, String>,
 }
 
 /// The JSON answer as the server writes it. An absent list is empty.
@@ -57,9 +60,12 @@ struct RawHasAnswer {
     purged: Vec<String>,
     #[serde(default)]
     trashed: Vec<String>,
+    #[serde(default)]
+    found: std::collections::HashMap<String, String>,
 }
 
-/// Reads `{"missing": [...], "purged": [...], "trashed": [...]}`; an absent list is empty.
+/// Reads `{"missing": [...], "purged": [...], "trashed": [...], "found": {...}}`; an absent list is
+/// empty.
 #[uniffi::export]
 pub fn read_has_answer(json: String) -> Result<HasAnswer, crate::CoreError> {
     let raw: RawHasAnswer = serde_json::from_str(&json).map_err(|e| crate::CoreError::Invalid {
@@ -69,6 +75,7 @@ pub fn read_has_answer(json: String) -> Result<HasAnswer, crate::CoreError> {
         missing: raw.missing,
         purged: raw.purged,
         trashed: raw.trashed,
+        found: raw.found,
     })
 }
 
@@ -85,10 +92,21 @@ mod tests {
                 missing: vec!["aa".into(), "bb".into()],
                 purged: vec![],
                 trashed: vec!["cc".into()],
+                found: Default::default(),
             }
         );
         let empty = read_has_answer("{}".into()).unwrap();
         assert!(empty.missing.is_empty() && empty.purged.is_empty() && empty.trashed.is_empty());
+    }
+
+    #[test]
+    fn a_has_answer_names_the_asset_of_each_hash_found() {
+        let answer = read_has_answer(
+            r#"{"missing":[],"purged":[],"trashed":[],"found":{"aa":"01A","bb":"01B"}}"#.into(),
+        )
+        .unwrap();
+        assert_eq!(answer.found.get("aa").map(String::as_str), Some("01A"));
+        assert_eq!(answer.found.len(), 2);
     }
 
     #[test]
