@@ -82,6 +82,16 @@ rename and delete. It is also not
 measured whether the system keeps a job's `Authorization` header readable (the job loop reads it
 to tell jobs made with an older token).
 
+The phone's own photos (Photos with no server, and the "Set up sync" sheet) were seen in the iOS
+27.2 simulator with 14 and with 3,006 photos (read in 95 ms and laid out in 154 ms for 3,006, off
+the main thread, Debug build): the grid, the viewer, the sheet logging in and moving on to "Sync
+this phone", sync sending all 14 to a local server, the server stopped (Photos unchanged, the
+avatar marked), the server's library chosen instead, Albums and Search before setup, and access
+denied. Not yet: scrolling and the month scrubber with that many photos, a real phone's library
+(iCloud-only originals, tens of thousands of photos), the in-app request for access, access
+limited to some photos, Share from the phone's viewer, the title menu and logging out tapped by
+hand.
+
 Known gap: with access limited to selected photos and "everything", the older photos are listed
 once, from those selected then. Photos selected later, or full access granted later, do not add
 older photos to the list.

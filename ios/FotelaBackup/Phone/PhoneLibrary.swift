@@ -1,5 +1,6 @@
 import AVFoundation
 import Observation
+import os
 import Photos
 import UIKit
 
@@ -52,6 +53,7 @@ final class PhoneLibrary {
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var observer: ChangeObserver?
     nonisolated static let undatedKey = "undated"
+    private static let logger = Logger(subsystem: "app.fotela.ios", category: "phone")
 
     /// Reads the library and follows its changes. Only once access is given: a read before that
     /// would make iOS ask on its own, at a moment the person did not choose.
@@ -77,10 +79,14 @@ final class PhoneLibrary {
         let mine = generation
         let width = width
         Task {
-            let (items, months) = await Task.detached(priority: .userInitiated) {
+            let (items, months, read, laid) = await Task.detached(priority: .userInitiated) {
+                let start = ContinuousClock.now
                 let items = Self.read()
-                return (items, width > 0 ? Self.layout(items, width: width) : [])
+                let read = ContinuousClock.now
+                let months = width > 0 ? Self.layout(items, width: width) : []
+                return (items, months, read - start, ContinuousClock.now - read)
             }.value
+            Self.logger.notice("phone library: \(items.count, privacy: .public) items, read in \(read, privacy: .public), laid out in \(laid, privacy: .public)")
             guard mine == generation else { return }
             self.items = items
             self.months = width == self.width ? months : []
@@ -95,7 +101,9 @@ final class PhoneLibrary {
         let mine = generation
         let (items, width) = (items, width)
         Task {
+            let start = ContinuousClock.now
             let months = await Task.detached(priority: .userInitiated) { Self.layout(items, width: width) }.value
+            Self.logger.notice("phone library: \(items.count, privacy: .public) items laid out in \(ContinuousClock.now - start, privacy: .public)")
             guard mine == generation else { return }
             self.months = months
             revision += 1
