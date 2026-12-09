@@ -16,6 +16,13 @@ struct PhotosTab: View {
     /// The phone's photos rather than a library on the server.
     private var showsPhone: Bool { !model.loggedIn || state.onPhone }
 
+    /// The library sync sends to, where the phone's photos have their copies, whatever library is
+    /// viewed. Nil while sync is not set up or the libraries are not read.
+    private var syncedLibrary: LibraryState? {
+        guard model.loggedIn, let slug = model.settings?.slug, state.libraries.contains(where: { $0.slug == slug }) else { return nil }
+        return state.viewing(slug)
+    }
+
     var body: some View {
         NavigationStack {
             content
@@ -143,7 +150,8 @@ struct PhotosTab: View {
                 }
                 .refreshable { phone.reload() }
             } else {
-                PhoneTimelineView(library: phone, marks: SyncMarks(settings: model.settings, onServer: model.onServer)) { sourceLine }
+                PhoneTimelineView(library: phone, marks: SyncMarks(settings: model.settings, onServer: model.onServer),
+                                  synced: syncedLibrary, links: model.serverAssets) { sourceLine }
             }
         }
     }

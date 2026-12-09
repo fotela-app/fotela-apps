@@ -157,6 +157,8 @@ pub struct Ledger {
     done: HashSet<String>,
     /// Files the server has: sent and not refused, or found there by `has`.
     on_server: HashSet<String>,
+    /// The server's asset id of each file the server has, when its answer named one.
+    server_assets: HashMap<String, String>,
     failed_times: HashMap<String, u32>,
     last_reached: Option<SystemTime>,
     failures: HashMap<String, Event>,
@@ -206,6 +208,12 @@ impl Ledger {
     /// found there already. A file sent from another phone, or before this log began, is not in it.
     pub fn files_on_server(&self) -> Vec<String> {
         self.on_server.iter().cloned().collect()
+    }
+
+    /// The server's asset id of each file it has, by the file's key, where an answer named it: an
+    /// upload's `Fotela-Asset`, or the id `has` gave. A file found some other way is not in it.
+    pub fn server_assets(&self) -> HashMap<String, String> {
+        self.server_assets.clone()
     }
 
     /// When the last file reached the server, by the server's clock when it said so.
@@ -328,6 +336,9 @@ impl Ledger {
                     l.failures.remove(&key);
                     if word == Outcome::Missing || outcome_is_on_server(word) {
                         l.on_server.insert(key.clone());
+                        if let Some(id) = &e.asset_id {
+                            l.server_assets.insert(key.clone(), id.clone());
+                        }
                         let at = e.server_date.as_deref().and_then(http_date).unwrap_or(e.t);
                         l.last_reached = Some(l.last_reached.map_or(at, |was| was.max(at)));
                     }
@@ -335,6 +346,9 @@ impl Ledger {
                 // The server has the file, but nothing arrived: `last_reached` stays.
                 EventKind::Present => {
                     l.on_server.insert(key.clone());
+                    if let Some(id) = &e.asset_id {
+                        l.server_assets.insert(key.clone(), id.clone());
+                    }
                     l.done.insert(key.clone());
                     l.failures.remove(&key);
                 }
@@ -648,6 +662,25 @@ mod tests {
             job(EventKind::Present, 9, "A", None, None),
         ]);
         assert_eq!(l.last_reached(), Some(at(5)));
+    }
+
+    #[test]
+    fn a_files_server_asset_is_the_one_its_last_answer_named_and_a_refused_file_has_none() {
+        let named = |kind, secs, asset: &str, outcome, id: &str| Event {
+            asset_id: Some(id.into()),
+            ..job(kind, secs, asset, outcome, Some(true))
+        };
+        let l = Ledger::fold(&[
+            named(EventKind::Sent, 1, "A", Some("imported"), "01A"),
+            named(EventKind::Present, 2, "B", None, "01B"),
+            named(EventKind::Present, 3, "B", None, "01C"),
+            named(EventKind::Failed, 4, "C", Some("skipped"), "01D"),
+            job(EventKind::Sent, 5, "D", None, Some(true)),
+        ]);
+        let assets = l.server_assets();
+        assert_eq!(assets.len(), 2);
+        assert_eq!(assets.get(&key("A")).map(String::as_str), Some("01A"));
+        assert_eq!(assets.get(&key("B")).map(String::as_str), Some("01C"));
     }
 
     #[test]

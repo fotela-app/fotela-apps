@@ -17,6 +17,12 @@ struct PhoneItem: Identifiable, Hashable, @unchecked Sendable {
     let live: Bool
 
     var id: String { asset.localIdentifier }
+    /// The event log's key of the file sync sends first, as `Upload.resources` picks it: the photo,
+    /// or the video.
+    var syncKey: String {
+        let type: PHAssetResourceType = asset.mediaType == .video ? .video : .photo
+        return resourceKey(asset: id, resource: String(type.rawValue))
+    }
     var month: String { day.map { String($0.prefix(7)) } ?? PhoneLibrary.undatedKey }
 
     static func == (a: PhoneItem, b: PhoneItem) -> Bool { a.id == b.id }
@@ -40,9 +46,7 @@ struct SyncMarks: Equatable {
 
     func unsynced(_ item: PhoneItem) -> Bool {
         if let cutoff, (item.asset.creationDate ?? .distantPast) <= cutoff { return false }
-        // The file sync sends first, as `Upload.resources` picks it: the photo, or the video.
-        let type: PHAssetResourceType = item.asset.mediaType == .video ? .video : .photo
-        return !onServer.contains(resourceKey(asset: item.id, resource: String(type.rawValue)))
+        return !onServer.contains(item.syncKey)
     }
 }
 
