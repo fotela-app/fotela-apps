@@ -22,16 +22,17 @@ struct FotelaBackupApp: App {
     @State private var model = AppModel()
     @State private var state = LibraryState()
     @Environment(\.scenePhase) private var phase
+    @State private var tab = "photos"
 
     var body: some Scene {
         WindowGroup {
             // The phone's photos show from the first launch; a server is set up only for sync,
             // from the avatar or a tab's "Set up sync".
-            TabView {
-                Tab("Photos", systemImage: "photo.on.rectangle") {
+            TabView(selection: $tab) {
+                Tab("Photos", systemImage: "photo.on.rectangle", value: "photos") {
                     PhotosTab(model: model, state: state)
                 }
-                Tab("Albums", systemImage: "rectangle.stack") {
+                Tab("Albums", systemImage: "rectangle.stack", value: "albums") {
                     if model.loggedIn {
                         AlbumsTab(state: state)
                     } else {
@@ -41,7 +42,7 @@ struct FotelaBackupApp: App {
                         }
                     }
                 }
-                Tab(role: .search) {
+                Tab(value: "search", role: .search) {
                     if model.loggedIn {
                         SearchView(state: state)
                     } else {
@@ -56,6 +57,7 @@ struct FotelaBackupApp: App {
             .tint(Palette.accent)
             #if DEBUG
             .task { await model.debugLogIn() }
+            .onAppear { if let open = ProcessInfo.processInfo.environment["FOTELA_DEBUG_TAB"] { tab = open } }
             #endif
             .task(id: model.settings) { await state.load(settings: model.settings) }
         }

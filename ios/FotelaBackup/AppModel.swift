@@ -497,8 +497,9 @@ final class AppModel {
         st.lastReached = ledger.lastReached()
         st.failures = ledger.failures()
         st.lastWake = events.last { $0.kind == .wake }?.t
-        guard photoAccess == .authorized else { read.status = st; return read }
+        // From the log alone: with only some photos allowed, a server that does not answer still shows.
         st.unreachable = ledger.unreachable()
+        guard photoAccess == .authorized else { read.status = st; return read }
         var ids: [String]
         if #available(iOS 26.5, *) {
             ids = []
