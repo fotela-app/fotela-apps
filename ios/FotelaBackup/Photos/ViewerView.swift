@@ -30,6 +30,8 @@ struct ViewerView: View {
     let facesAllowed: Bool
     /// The server's asset id of the phone's files, by their key in the event log.
     let links: [String: String]
+    /// Which of the phone's photos sync has not sent yet: those are not looked up on the server.
+    let marks: SyncMarks?
 
     @Environment(\.dismiss) private var dismiss
     @State private var list: [ViewerEntry]
@@ -66,7 +68,8 @@ struct ViewerView: View {
     }
 
     private init(entries items: [ViewerEntry], start: Int, client: LibraryClient?, thumbnails: Thumbnails?,
-                 state: LibraryState?, album: Album?, facesAllowed: Bool, links: [String: String] = [:]) {
+                 state: LibraryState?, album: Album?, facesAllowed: Bool, links: [String: String] = [:],
+                 marks: SyncMarks? = nil) {
         self.start = start
         self.client = client
         self.thumbnails = thumbnails
@@ -74,6 +77,7 @@ struct ViewerView: View {
         self.album = album
         self.facesAllowed = facesAllowed
         self.links = links
+        self.marks = marks
         _list = State(initialValue: items)
         _selection = State(initialValue: items.indices.contains(start) ? start : 0)
     }
@@ -360,12 +364,16 @@ struct ViewerView: View {
         }
     }
 
-    /// Reads the server's copy of the phone's photo shown, when the event log names it. A copy that
-    /// is gone, in the trash, or on another server leaves the bar with Share only.
+    /// Reads the server's copy of the phone's photo shown: the asset the event log names, or, for a
+    /// file the log names no asset for (found already there, or older than sync), the one `has`
+    /// names now. A copy that is gone, in the trash,
+    /// or on another server leaves the bar with Share only.
     private func link() async {
         guard list.indices.contains(selection), case .phone(let photo) = list[selection], linked[photo.id] == nil,
-              let id = links[photo.syncKey], let client,
-              let detail = try? await client.asset(id), detail.trashedAt == nil else { return }
+              let client else { return }
+        var id = links[photo.syncKey]
+        if id == nil, !(marks?.unsynced(photo) ?? false) { id = await PhoneLink.lookUp(photo) }
+        guard let id, !Task.isCancelled, let detail = try? await client.asset(id), detail.trashedAt == nil else { return }
         linked[photo.id] = detail.item
     }
 
@@ -548,10 +556,11 @@ extension ViewerView {
 
     /// The viewer over the phone's photos, starting at `start`. `state`: the library sync sends to,
     /// nil while sync is not set up; `links`: the server's asset id of the phone's files, by their
-    /// key in the event log.
+    /// key in the event log; `marks`: which photos sync has not sent yet.
     @MainActor
-    init(phone items: [PhoneItem], start: Int, state: LibraryState?, links: [String: String]) {
+    init(phone items: [PhoneItem], start: Int, state: LibraryState?, links: [String: String], marks: SyncMarks?) {
         self.init(entries: items.map(ViewerEntry.phone), start: start, client: state?.client,
-                  thumbnails: state?.thumbnails, state: state, album: nil, facesAllowed: true, links: links)
+                  thumbnails: state?.thumbnails, state: state, album: nil, facesAllowed: true, links: links,
+                  marks: marks)
     }
 }

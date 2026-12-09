@@ -193,6 +193,7 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
                     try? FileManager.default.removeItem(at: item.file)
                     EventLog.append(Event(t: Date(), who: "fg", kind: .present, asset: resource.assetLocalIdentifier,
                                           resource: String(resource.type.rawValue), name: resource.fileName,
+                                          assetId: answer.found[item.hash],
                                           detail: "the server has it (checked with has)"))
                     await shared.finished(resource.assetLocalIdentifier)
                 } else {
