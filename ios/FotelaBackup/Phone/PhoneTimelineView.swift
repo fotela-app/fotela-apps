@@ -5,6 +5,8 @@ import SwiftUI
 /// justified rows, the day at the top named in a heading that stays, the month label on the right.
 struct PhoneTimelineView<Header: View>: View {
     let library: PhoneLibrary
+    /// Nil while sync is not set up: nothing is marked.
+    let marks: SyncMarks?
     let header: Header
 
     @State private var opened: Opened?
@@ -17,8 +19,9 @@ struct PhoneTimelineView<Header: View>: View {
 
     private struct Opened: Identifiable { let id = UUID(); let start: Int }
 
-    init(library: PhoneLibrary, @ViewBuilder header: () -> Header) {
+    init(library: PhoneLibrary, marks: SyncMarks?, @ViewBuilder header: () -> Header) {
         self.library = library
+        self.marks = marks
         self.header = header()
     }
 
@@ -30,7 +33,7 @@ struct PhoneTimelineView<Header: View>: View {
                     ForEach(month.days) { day in
                         Section {
                             ForEach(day.rows.indices, id: \.self) { index in
-                                PhoneRow(row: day.rows[index], items: day.items, width: width) { open($0) }
+                                PhoneRow(row: day.rows[index], items: day.items, width: width, marks: marks) { open($0) }
                                     .padding(.bottom, PictureRows.gap)
                                     .id(TimelineSpot(section: day.id, row: index))
                             }
@@ -111,13 +114,14 @@ private struct PhoneRow: View {
     let row: Row
     let items: [PhoneItem]
     let width: CGFloat
+    let marks: SyncMarks?
     let open: (PhoneItem) -> Void
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             ForEach(row.cells, id: \.index) { cell in
                 let item = items[Int(cell.index)]
-                PhoneTile(item: item)
+                PhoneTile(item: item, unsynced: marks?.unsynced(item) ?? false)
                     .frame(width: cell.width, height: row.height)
                     .contentShape(Rectangle())
                     .onTapGesture { open(item) }
@@ -128,9 +132,11 @@ private struct PhoneRow: View {
     }
 }
 
-/// One of the phone's pictures: its thumbnail, a video's length, a favourite's heart.
+/// One of the phone's pictures: its thumbnail, a video's length, a favourite's heart, and a crossed
+/// cloud while the server does not have it yet.
 private struct PhoneTile: View {
     let item: PhoneItem
+    let unsynced: Bool
     @State private var image: UIImage?
 
     var body: some View {
@@ -154,13 +160,15 @@ private struct PhoneTile: View {
                 }
             }
             .overlay(alignment: .topTrailing) {
-                if item.live {
-                    Image(systemName: "livephoto").font(.caption).foregroundStyle(.white)
-                        .shadow(color: .black.opacity(0.6), radius: 2).padding(6)
+                HStack(spacing: 6) {
+                    if item.live { Image(systemName: "livephoto") }
+                    if unsynced { Image(systemName: "icloud.slash") }
                 }
+                .font(.caption).foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.6), radius: 2).padding(6)
             }
             .accessibilityElement()
-            .accessibilityLabel(item.durationMs == nil ? "Photo" : "Video")
+            .accessibilityLabel((item.durationMs == nil ? "Photo" : "Video") + (unsynced ? ", not synced yet" : ""))
             .accessibilityAddTraits(.isButton)
             .task(id: item.id) {
                 let loaded = await PhoneImages.shared.thumbnail(item.asset)

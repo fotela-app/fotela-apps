@@ -23,6 +23,29 @@ struct PhoneItem: Identifiable, Hashable, @unchecked Sendable {
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }
 
+/// Which of the phone's photos are marked as not on the server yet: those sync is meant to send
+/// (all of them with "everything", those taken after the cutoff with "from now on") whose file the
+/// event log does not know to be there.
+struct SyncMarks: Equatable {
+    let onServer: Set<String>
+    /// Nil with "everything".
+    let cutoff: Date?
+
+    /// Nil while sync is not set up, or its scope not chosen: then nothing is marked.
+    init?(settings: Settings?, onServer: Set<String>) {
+        guard let settings, let chosen = settings.cutoff else { return nil }
+        self.onServer = onServer
+        cutoff = settings.scope == .everything ? nil : chosen
+    }
+
+    func unsynced(_ item: PhoneItem) -> Bool {
+        if let cutoff, (item.asset.creationDate ?? .distantPast) <= cutoff { return false }
+        // The file sync sends first, as `Upload.resources` picks it: the photo, or the video.
+        let type: PHAssetResourceType = item.asset.mediaType == .video ? .video : .photo
+        return !onServer.contains(resourceKey(asset: item.id, resource: String(type.rawValue)))
+    }
+}
+
 /// One day as the list draws it: its heading and its justified rows.
 struct PhoneDay: Identifiable {
     let id: String
