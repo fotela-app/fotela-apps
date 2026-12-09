@@ -36,6 +36,8 @@ struct PhotosTab: View {
         .onChange(of: state.slug) { selection.end() }
         .onChange(of: showsPhone) { selection.end() }
         .task(id: model.photoAccess) { phone.start() }
+        // A mark goes as soon as its photo reaches the server, not at the next half-minute read.
+        .onChange(of: ForegroundUpload.shared.photosDone) { model.refreshIfIdle() }
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -141,7 +143,7 @@ struct PhotosTab: View {
                 }
                 .refreshable { phone.reload() }
             } else {
-                PhoneTimelineView(library: phone) { sourceLine }
+                PhoneTimelineView(library: phone, marks: SyncMarks(settings: model.settings, onServer: model.onServer)) { sourceLine }
             }
         }
     }

@@ -28,6 +28,8 @@ struct StatusSnapshot: Sendable {
     var backlogLeft: Int?
     /// The photos on the list of waiting ones, each looked at: for the log line only.
     var pending = 0
+    /// The event log's key of every file the server has (`Ledger.filesOnServer`).
+    var onServer: Set<String> = []
 }
 
 @MainActor
@@ -50,6 +52,8 @@ final class AppModel {
     /// with the server first; otherwise the job loop hands them to the system. Nil before they
     /// are listed, and with scope "from now".
     var backlogLeft: Int?
+    /// The event log's key of every file the server has, for the marks on the phone's photos.
+    private(set) var onServer: Set<String> = []
     /// Whether the app is in the foreground now.
     private var active = false
     private var heartbeat: Task<Void, Never>?
@@ -473,6 +477,7 @@ final class AppModel {
         events = read.events
         needsLogin = read.needsLogin
         status = read.status
+        if onServer != read.onServer { onServer = read.onServer }
         if let left = read.backlogLeft { backlogLeft = left }
         let left = photosLeft
         if runTotal == 0 && left > 0 { runStartDone = ForegroundUpload.shared.photosDone }
@@ -493,6 +498,7 @@ final class AppModel {
         let ledger = Ledger(events: events)
         var read = StatusSnapshot(photoAccess: photoAccess, backgroundOn: PHPhotoLibrary.shared().uploadJobExtensionEnabled,
                                   events: events, needsLogin: ledger.needsLogin() != nil)
+        read.onServer = Set(ledger.filesOnServer())
         var st = BackupStatus()
         st.lastReached = ledger.lastReached()
         st.failures = ledger.failures()

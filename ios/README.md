@@ -18,7 +18,9 @@ the server's answer headers are read only from 26.4). Two targets:
   login). Nothing of the server's is kept on the phone beyond the HTTP cache.
   - **Photos**: the phone's photos and videos from PhotoKit, newest first, days in justified rows
     as on the web page with a month scrubber, read again when the phone's library changes; a tap
-    opens a viewer that swipes, zooms, plays videos and shares the file. Once sync is set up, the
+    opens a viewer that swipes, zooms, plays videos and shares the file. Once sync is set up, a
+    crossed cloud marks each photo sync is meant to send whose file the event log does not know
+    to be on the server; it goes when the file arrives. Once sync is set up, the
     menu under the title switches to a library on the server: months loaded as they come into
     view, and Select (or "Select day") to share originals, add to an album, favourite, tag or
     move to the trash. A tap there opens the server's viewer: it swipes, zooms, plays videos and
@@ -87,7 +89,8 @@ The phone's own photos (Photos with no server, and the "Set up sync" sheet) were
 the main thread, Debug build): the grid, the viewer, the sheet logging in and moving on to "Sync
 this phone", sync sending all 14 to a local server, the server stopped (Photos unchanged, the
 avatar marked), the server's library chosen instead, Albums and Search before setup, and access
-denied. Not yet: scrolling and the month scrubber with that many photos, a real phone's library
+denied; with 1,006 photos, new photos marked while the server was down and the marks gone, with
+the app open, once it answered again. Not yet: scrolling and the month scrubber with that many photos, a real phone's library
 (iCloud-only originals, tens of thousands of photos), the in-app request for access, access
 limited to some photos, Share from the phone's viewer, the title menu and logging out tapped by
 hand.
