@@ -10,14 +10,19 @@ Swift 6 and SwiftUI, iOS 26.1 and newer. The extension speaks both of Apple's pr
 where one is missing the app falls back (the event log stands in for the job list before 26.5,
 the server's answer headers are read only from 26.4). Two targets:
 
-- `FotelaBackup` (`app.fotela.ios`): log in as a device, then (once) choose what to back up;
-  then two tabs and a search button, all reading the library viewed (chosen in the account
-  sheet; backup always goes to the library chosen at login). Nothing is kept on the phone beyond
-  the HTTP cache.
-  - **Photos**: days in justified rows as on the web page, months loaded as they come into view,
-    a month scrubber, and Select (or "Select day") to share originals, add to an album,
-    favourite, tag or move to the trash. A tap opens the viewer: it swipes, zooms, plays videos
-    and Live Photos from `/o/`, and its Details sheet changes the title and the time taken.
+- `FotelaBackup` (`app.fotela.ios`): opens on the phone's own photos, with no server needed. The
+  avatar at the top of Photos sets up sync: log in as a device, then (once) choose what to back
+  up. The server's connection matters only for sync and for what the server keeps; with no
+  server set up, Albums and Search say "Set up sync". Once set up, the server's tabs read the
+  library viewed (chosen in the account sheet; backup always goes to the library chosen at
+  login). Nothing of the server's is kept on the phone beyond the HTTP cache.
+  - **Photos**: the phone's photos and videos from PhotoKit, newest first, days in justified rows
+    as on the web page with a month scrubber, read again when the phone's library changes; a tap
+    opens a viewer that swipes, zooms, plays videos and shares the file. Once sync is set up, the
+    menu under the title switches to a library on the server: months loaded as they come into
+    view, and Select (or "Select day") to share originals, add to an album, favourite, tag or
+    move to the trash. A tap there opens the server's viewer: it swipes, zooms, plays videos and
+    Live Photos from `/o/`, and its Details sheet changes the title and the time taken.
   - **Albums**: Favourites and the albums, one album with Rename, Delete, Remove from album and
     its sharing sheet (shown to everyone or to chosen people); then Shown to you, Tags, No date
     and Trash (restore only: nothing is deleted for good from the phone).

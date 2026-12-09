@@ -40,6 +40,8 @@ final class AppModel {
     var events: [Event] = []
     var problem: String?
     var busy = false
+    /// Whether the sheet that sets up sync (log in, then which photos) is open.
+    var setupOpen = false
     /// The server no longer accepts this phone's token (an upload or the app's check was answered
     /// `log_in`), and the person has not logged in again since. From the event log.
     var needsLogin = false
@@ -599,8 +601,6 @@ extension AppModel {
         guard !loggedIn, let text = ProcessInfo.processInfo.environment["FOTELA_DEBUG_LOGIN"] else { return }
         let parts = text.split(separator: " ").map(String.init)
         guard parts.count == 3 else { return }
-        // The setup screen would stay up over the tabs.
-        UserDefaults.standard.set(true, forKey: "setup.notNow")
         await logIn(server: parts[0], login: parts[1], password: parts[2])
         chooseScope(.everything)
     }

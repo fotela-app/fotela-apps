@@ -27,6 +27,11 @@ final class LibraryState {
 
     @ObservationIgnored @AppStorage("photos.slug") private var chosen = ""
     private var chosenNow = ""
+    @ObservationIgnored @AppStorage("photos.onPhone") private var onPhoneKept = true
+    /// Whether the Photos tab shows the phone's own photos rather than a library on the server.
+    /// The phone's, until the Photos tab's menu picks a library; always the phone's while no server
+    /// is set up.
+    private(set) var onPhone = true
 
     /// The library viewed: the one chosen, else the backup library, else the first.
     var slug: String? {
@@ -44,6 +49,7 @@ final class LibraryState {
 
     init() {
         chosenNow = chosen
+        onPhone = onPhoneKept
         outbox.onDrained = { [weak self] in self?.changed() }
     }
 
@@ -88,6 +94,12 @@ final class LibraryState {
         chosen = slug
         chosenNow = slug
         generation += 1
+    }
+
+    /// Whether the Photos tab shows the phone's own photos (true) or the library viewed.
+    func showOnPhone(_ on: Bool) {
+        onPhone = on
+        onPhoneKept = on
     }
 
     /// Something changed on the server: screens read again.

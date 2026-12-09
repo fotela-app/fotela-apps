@@ -118,7 +118,7 @@ struct ShareOriginalsSheet: View {
 }
 
 /// Presents the system share sheet over the sheet that holds it.
-private struct ActivitySheet: UIViewControllerRepresentable {
+struct ActivitySheet: UIViewControllerRepresentable {
     let files: [URL]
     @Binding var isPresented: Bool
     let finished: () -> Void
