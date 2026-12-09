@@ -1,20 +1,43 @@
 import SwiftUI
 
+/// What the viewer pages through: an item of the server's library, or one of the phone's photos.
+enum ViewerEntry: Identifiable {
+    case server(TimelineItem)
+    case phone(PhoneItem)
+
+    var id: String {
+        switch self {
+        case .server(let item): item.id
+        case .phone(let photo): photo.id
+        }
+    }
+}
+
 /// Full-screen viewer: swipe between items, zoom, play videos and Live Photos; a glass bar to share,
-/// favourite, see the details, add to an album or move to the trash.
+/// favourite, see the details, add to an album or move to the trash. A photo of the phone shows
+/// from the phone and gets the same bar once its copy on the server is known, without the trash:
+/// that would take it off the server only.
 struct ViewerView: View {
     let start: Int
-    let client: LibraryClient
-    let thumbnails: Thumbnails
+    /// Nil for the phone's photos while sync is not set up.
+    let client: LibraryClient?
+    let thumbnails: Thumbnails?
     /// Nil only if the viewer is built without a library; the bar then offers Share only.
     let state: LibraryState?
     let album: Album?
     /// Whether this viewer may show and ask about faces: not for a photo reached through an album
     /// shown to this account, which says nothing about who is in it.
     let facesAllowed: Bool
+    /// The server's asset id of the phone's files, by their key in the event log.
+    let links: [String: String]
 
     @Environment(\.dismiss) private var dismiss
-    @State private var list: [TimelineItem]
+    @State private var list: [ViewerEntry]
+    /// The server's copy of each phone photo looked at, once read.
+    @State private var linked: [String: TimelineItem] = [:]
+    @State private var phoneFiles: [URL] = []
+    @State private var phoneSharing = false
+    @State private var preparing = false
     @State private var selection: Int
     @State private var barShown = true
     @State private var sheet: ViewerSheet?
@@ -42,19 +65,29 @@ struct ViewerView: View {
         var id: String { rawValue }
     }
 
-    private init(items: [TimelineItem], start: Int, client: LibraryClient, thumbnails: Thumbnails,
-                 state: LibraryState?, album: Album?, facesAllowed: Bool) {
+    private init(entries items: [ViewerEntry], start: Int, client: LibraryClient?, thumbnails: Thumbnails?,
+                 state: LibraryState?, album: Album?, facesAllowed: Bool, links: [String: String] = [:]) {
         self.start = start
         self.client = client
         self.thumbnails = thumbnails
         self.state = state
         self.album = album
         self.facesAllowed = facesAllowed
+        self.links = links
         _list = State(initialValue: items)
         _selection = State(initialValue: items.indices.contains(start) ? start : 0)
     }
 
     private var canWrite: Bool { state?.canWrite ?? false }
+
+    /// The server's item shown now: the item itself, or the copy of the phone's photo once known.
+    private var current: TimelineItem? {
+        guard list.indices.contains(selection) else { return nil }
+        switch list[selection] {
+        case .server(let item): return item
+        case .phone(let photo): return linked[photo.id]
+        }
+    }
 
     var body: some View {
         ZStack {
@@ -64,14 +97,7 @@ struct ViewerView: View {
                     Group {
                         // Only pages next to the selection are built; the rest stay empty.
                         if abs(index - selection) <= 1 {
-                            ViewerPage(
-                                item: list[index], client: client, thumbnails: thumbnails,
-                                isCurrent: index == selection,
-                                faces: index == selection && boxesShown ? facesHere : [],
-                                writer: canWrite,
-                                onAsk: { asking = $0 },
-                                onTap: { withAnimation { barShown.toggle() } },
-                                onDismiss: { dismiss() })
+                            page(index)
                         } else {
                             Color.black
                         }
@@ -92,26 +118,29 @@ struct ViewerView: View {
                 }
                 .transition(.opacity)
             }
+            ActivitySheet(files: phoneFiles, isPresented: $phoneSharing) { phoneFiles = [] }
+                .frame(width: 0, height: 0)
         }
         .preferredColorScheme(.dark)
         .statusBarHidden(!barShown)
         .sheet(item: $sheet) { which in
-            if list.indices.contains(selection) {
-                sheetContent(which, item: list[selection])
+            if let current {
+                sheetContent(which, item: current)
             }
         }
         .sheet(item: $asking) { face in
-            if list.indices.contains(selection) {
-                FaceQuestionSheet(asset: list[selection].id, face: face, people: people,
+            if let current, let thumbnails {
+                FaceQuestionSheet(asset: current.id, face: face, people: people,
                                   thumbnails: thumbnails) { given in
                     answer(face, given)
                 }
             }
         }
+        .task(id: list.indices.contains(selection) ? list[selection].id : "") { await link() }
         .task(id: facesKey) { await loadFaces() }
         .confirmationDialog("Move this item to the trash?", isPresented: $confirmTrash, titleVisibility: .visible) {
             Button("Move to trash", role: .destructive) {
-                if list.indices.contains(selection) { trash(list[selection]) }
+                if list.indices.contains(selection), case .server(let item) = list[selection] { trash(item) }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -128,7 +157,7 @@ struct ViewerView: View {
     private func sheetContent(_ which: ViewerSheet, item: TimelineItem) -> some View {
         switch which {
         case .share:
-            ShareOriginalsSheet(client: client, items: [item]) { sheet = nil }
+            if let client { ShareOriginalsSheet(client: client, items: [item]) { sheet = nil } }
         case .details:
             if let state {
                 DetailsSheet(state: state, item: item, onClose: { sheet = nil }, faces: facesHere)
@@ -143,7 +172,7 @@ struct ViewerView: View {
 
     // MARK: Chrome
 
-    private func topBar(_ item: TimelineItem) -> some View {
+    private func topBar(_ entry: ViewerEntry) -> some View {
         HStack(spacing: 10) {
             Button { dismiss() } label: {
                 Image(systemName: "chevron.left").font(.system(size: 18, weight: .semibold))
@@ -153,7 +182,13 @@ struct ViewerView: View {
             .accessibilityLabel("Back to photos")
 
             VStack(spacing: 1) {
-                if let captured = item.captured, let date = Dates.wallClock(captured) {
+                if case .phone(let photo) = entry, let date = photo.asset.creationDate {
+                    Text(date.formatted(Date.FormatStyle().weekday(.wide).day().month(.wide)))
+                        .font(.system(size: 15, weight: .semibold))
+                    Text(date.formatted(Date.FormatStyle().year()) + " · " + date.formatted(date: .omitted, time: .shortened))
+                        .font(.system(size: 13).monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.65))
+                } else if case .server(let item) = entry, let captured = item.captured, let date = Dates.wallClock(captured) {
                     Text(Dates.format(date, Date.FormatStyle().weekday(.wide).day().month(.wide)))
                         .font(.system(size: 15, weight: .semibold))
                     Text("\(captured.prefix(4)) · \(captured.dropFirst(11).prefix(5))")
@@ -180,7 +215,7 @@ struct ViewerView: View {
                 .accessibilityAddTraits(boxesShown ? [.isSelected] : [])
             }
 
-            if album != nil && canWrite {
+            if album != nil && canWrite, case .server(let item) = entry {
                 Menu {
                     Button("Remove from album", role: .destructive) { removeFromAlbum(item) }
                 } label: {
@@ -199,18 +234,25 @@ struct ViewerView: View {
         .padding(.top, 4)
     }
 
-    private func bottomBar(_ item: TimelineItem) -> some View {
-        let fav = favourites[item.id] ?? item.favorite
-        return HStack {
-            barButton("square.and.arrow.up", "Share") { sheet = .share }
-            if state != nil {
+    private func bottomBar(_ entry: ViewerEntry) -> some View {
+        HStack {
+            if case .phone(let photo) = entry {
+                barButton(preparing ? "hourglass" : "square.and.arrow.up", "Share") { sharePhone(photo) }
+                    .disabled(preparing)
+            } else {
+                barButton("square.and.arrow.up", "Share") { sheet = .share }
+            }
+            if state != nil, let item = current {
+                let fav = favourites[item.id] ?? item.favorite
                 if canWrite {
                     barButton(fav ? "heart.fill" : "heart", "Favourite", pressed: fav) { setFavourite(item, !fav) }
                 }
                 barButton("info.circle", "Details") { sheet = .details }
                 if canWrite {
                     barButton("rectangle.stack.badge.plus", "Add to album") { sheet = .album }
-                    barButton("trash", "Move to trash") { confirmTrash = true }
+                    if case .server = entry {
+                        barButton("trash", "Move to trash") { confirmTrash = true }
+                    }
                 }
             }
         }
@@ -238,22 +280,21 @@ struct ViewerView: View {
     /// The faces of the photo shown, once they have been read for it: after a swipe the last
     /// photo's are not drawn over this one.
     private var facesHere: [AssetFace] {
-        guard list.indices.contains(selection), facesOf == list[selection].id else { return [] }
+        guard let current, facesOf == current.id else { return [] }
         return faces
     }
 
     /// The item shown and the library's state: read the faces again for either, and again once an
     /// answer has reached the server.
     private var facesKey: String {
-        "\(list.indices.contains(selection) ? list[selection].id : "")/\(state?.generation ?? 0)"
+        "\(current?.id ?? "")/\(state?.generation ?? 0)"
     }
 
     private func loadFaces() async {
-        guard facesAllowed, let state, let slug = state.slug, list.indices.contains(selection) else {
+        guard facesAllowed, let state, let slug = state.slug, let client, let item = current else {
             faces = []
             return
         }
-        let item = list[selection]
         // Another photo: its faces are not this one's, so nothing is drawn or asked until they come.
         if facesOf != item.id {
             faces = []
@@ -275,13 +316,13 @@ struct ViewerView: View {
             }
             let detail = try await client.asset(item.id)
             // An answer given while this was on its way has already changed what is on screen.
-            guard mark == answers, list.indices.contains(selection), list[selection].id == item.id else { return }
+            guard mark == answers, current?.id == item.id else { return }
             // Nothing is asked about a photo in the trash: only the faces already named show.
             faces = shownFaces(faces: detail.faces ?? [], writer: canWrite && detail.trashedAt == nil)
         } catch {
             // A read cancelled by a swipe says nothing about the photo shown now.
             if error is CancellationError || (error as? URLError)?.code == .cancelled { return }
-            guard list.indices.contains(selection), list[selection].id == item.id else { return }
+            guard current?.id == item.id else { return }
             // Faces are an extra here: a photo that cannot say who is in it simply shows none.
             if let server = error as? ServerError, server.status == 404 {
                 facesChecked = true
@@ -298,6 +339,48 @@ struct ViewerView: View {
         answers += 1
         faces = facesAfter(given, face: face, in: faces)
         state.outbox.send(answerChanges(answer: given), slug: slug, client: client)
+    }
+
+    // MARK: Pages
+
+    @ViewBuilder private func page(_ index: Int) -> some View {
+        let isCurrent = index == selection
+        let shownFaces = isCurrent && boxesShown ? facesHere : []
+        switch list[index] {
+        case .server(let item):
+            if let client, let thumbnails {
+                ViewerPage(item: item, client: client, thumbnails: thumbnails, isCurrent: isCurrent,
+                           faces: shownFaces, writer: canWrite, onAsk: { asking = $0 },
+                           onTap: { withAnimation { barShown.toggle() } }, onDismiss: { dismiss() })
+            }
+        case .phone(let photo):
+            PhonePage(item: photo, isCurrent: isCurrent, faces: shownFaces, writer: canWrite,
+                      onAsk: { asking = $0 }, onTap: { withAnimation { barShown.toggle() } },
+                      onDismiss: { dismiss() })
+        }
+    }
+
+    /// Reads the server's copy of the phone's photo shown, when the event log names it. A copy that
+    /// is gone, in the trash, or on another server leaves the bar with Share only.
+    private func link() async {
+        guard list.indices.contains(selection), case .phone(let photo) = list[selection], linked[photo.id] == nil,
+              let id = links[photo.syncKey], let client,
+              let detail = try? await client.asset(id), detail.trashedAt == nil else { return }
+        linked[photo.id] = detail.item
+    }
+
+    /// The phone's file as the phone shows it, to the system share sheet.
+    private func sharePhone(_ photo: PhoneItem) {
+        preparing = true
+        Task {
+            defer { preparing = false }
+            do {
+                phoneFiles = [try await PhoneImages.exportFile(photo.asset)]
+                phoneSharing = true
+            } catch {
+                problem = "The file could not be read: \(error.localizedDescription)"
+            }
+        }
     }
 
     // MARK: Changes
@@ -459,7 +542,16 @@ extension ViewerView {
     init?(items: [TimelineItem], start: Int, state: LibraryState, album: Album? = nil,
           facesAllowed: Bool = true) {
         guard let client = state.client, let thumbnails = state.thumbnails else { return nil }
-        self.init(items: items, start: start, client: client, thumbnails: thumbnails, state: state,
-                  album: album, facesAllowed: facesAllowed)
+        self.init(entries: items.map(ViewerEntry.server), start: start, client: client, thumbnails: thumbnails,
+                  state: state, album: album, facesAllowed: facesAllowed)
+    }
+
+    /// The viewer over the phone's photos, starting at `start`. `state`: the library sync sends to,
+    /// nil while sync is not set up; `links`: the server's asset id of the phone's files, by their
+    /// key in the event log.
+    @MainActor
+    init(phone items: [PhoneItem], start: Int, state: LibraryState?, links: [String: String]) {
+        self.init(entries: items.map(ViewerEntry.phone), start: start, client: state?.client,
+                  thumbnails: state?.thumbnails, state: state, album: nil, facesAllowed: true, links: links)
     }
 }

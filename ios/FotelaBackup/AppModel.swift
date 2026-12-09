@@ -30,6 +30,8 @@ struct StatusSnapshot: Sendable {
     var pending = 0
     /// The event log's key of every file the server has (`Ledger.filesOnServer`).
     var onServer: Set<String> = []
+    /// The server's asset id of those files where an answer named it (`Ledger.serverAssets`).
+    var serverAssets: [String: String] = [:]
 }
 
 @MainActor
@@ -54,6 +56,9 @@ final class AppModel {
     var backlogLeft: Int?
     /// The event log's key of every file the server has, for the marks on the phone's photos.
     private(set) var onServer: Set<String> = []
+    /// The server's asset id of each of the phone's files whose upload or check named one, by the
+    /// file's key: how a phone photo opened in the viewer finds its copy on the server.
+    private(set) var serverAssets: [String: String] = [:]
     /// Whether the app is in the foreground now.
     private var active = false
     private var heartbeat: Task<Void, Never>?
@@ -478,6 +483,7 @@ final class AppModel {
         needsLogin = read.needsLogin
         status = read.status
         if onServer != read.onServer { onServer = read.onServer }
+        if serverAssets != read.serverAssets { serverAssets = read.serverAssets }
         if let left = read.backlogLeft { backlogLeft = left }
         let left = photosLeft
         if runTotal == 0 && left > 0 { runStartDone = ForegroundUpload.shared.photosDone }
@@ -499,6 +505,7 @@ final class AppModel {
         var read = StatusSnapshot(photoAccess: photoAccess, backgroundOn: PHPhotoLibrary.shared().uploadJobExtensionEnabled,
                                   events: events, needsLogin: ledger.needsLogin() != nil)
         read.onServer = Set(ledger.filesOnServer())
+        read.serverAssets = ledger.serverAssets()
         var st = BackupStatus()
         st.lastReached = ledger.lastReached()
         st.failures = ledger.failures()

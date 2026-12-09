@@ -7,6 +7,10 @@ struct PhoneTimelineView<Header: View>: View {
     let library: PhoneLibrary
     /// Nil while sync is not set up: nothing is marked.
     let marks: SyncMarks?
+    /// What the viewer needs to find a photo's copy on the server: the library sync sends to (nil
+    /// while sync is not set up), and the server's asset id of the phone's files.
+    let synced: LibraryState?
+    let links: [String: String]
     let header: Header
 
     @State private var opened: Opened?
@@ -19,9 +23,12 @@ struct PhoneTimelineView<Header: View>: View {
 
     private struct Opened: Identifiable { let id = UUID(); let start: Int }
 
-    init(library: PhoneLibrary, marks: SyncMarks?, @ViewBuilder header: () -> Header) {
+    init(library: PhoneLibrary, marks: SyncMarks?, synced: LibraryState?, links: [String: String],
+         @ViewBuilder header: () -> Header) {
         self.library = library
         self.marks = marks
+        self.synced = synced
+        self.links = links
         self.header = header()
     }
 
@@ -87,7 +94,7 @@ struct PhoneTimelineView<Header: View>: View {
         }
         #endif
         .fullScreenCover(item: $opened) { o in
-            PhoneViewer(items: library.items, start: o.start)
+            ViewerView(phone: library.items, start: o.start, state: synced, links: links)
         }
     }
 
