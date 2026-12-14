@@ -28,6 +28,23 @@ struct LibraryClient: Sendable {
         return data
     }
 
+    /// `POST` with a JSON body; the answer's body for a status in 200–299 (empty for 204), a
+    /// `ServerError` from its status and code otherwise.
+    func post(_ path: String, body: String) async throws -> Data {
+        var request = request(path)
+        request.httpMethod = "POST"
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = Data(body.utf8)
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else {
+            let f = try? JSONDecoder().decode(Failure.self, from: data)
+            throw ServerError(status: status, code: f?.code, message: f?.error ?? "no error text")
+        }
+        return status == 204 ? Data() : data
+    }
+
     private func text(_ path: String) async throws -> String {
         String(decoding: try await get(path), as: UTF8.self)
     }
