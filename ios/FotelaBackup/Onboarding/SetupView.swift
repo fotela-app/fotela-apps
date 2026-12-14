@@ -46,11 +46,13 @@ struct SetupView: View {
             .background(Palette.surface, in: RoundedRectangle(cornerRadius: 22))
             .padding(.horizontal, 16)
 
-            Text("iOS asks next whether fotela may see your photos. Sync needs all of them; with only some, photos go up only while the app is open.")
-                .font(.system(size: 13))
-                .foregroundStyle(Palette.muted)
-                .padding(.horizontal, 32)
-                .padding(.top, 14)
+            if let accessNote {
+                Text(accessNote)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Palette.muted)
+                    .padding(.horizontal, 32)
+                    .padding(.top, 14)
+            }
 
             Spacer()
             if let problem = model.problem {
@@ -90,6 +92,15 @@ struct SetupView: View {
             if model.photoAccess == .authorized || model.photoAccess == .limited {
                 photoCount = PHAsset.fetchAssets(with: nil).count
             }
+        }
+    }
+
+    /// Nothing with access to all photos: the heading already says what happens.
+    private var accessNote: String? {
+        switch model.photoAccess {
+        case .authorized: nil
+        case .limited: "fotela sees only the photos you chose. With only some, photos go up only while the app is open; allow all photos in Settings for sync in the background."
+        default: "iOS asks next whether fotela may see your photos. Sync needs all of them; with only some, photos go up only while the app is open."
         }
     }
 

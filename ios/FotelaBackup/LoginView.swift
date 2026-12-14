@@ -17,14 +17,16 @@ struct LoginView: View {
                             .frame(width: 64, height: 64)
                             .background(Palette.accent, in: RoundedRectangle(cornerRadius: 15))
                             .accessibilityHidden(true)
-                        Text("fotela")
+                        Text("Set up sync")
                             .font(.system(size: 34, weight: .bold))
                             .foregroundStyle(Palette.ink)
-                        Text("Your photos, on your own server.")
+                        Text("Copy this phone's photos to your own fotela server.")
                             .font(.body)
                             .foregroundStyle(Palette.muted)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 24)
                     }
-                    .padding(.top, 64)
+                    .padding(.top, 24)
                     .padding(.bottom, 16)
 
                     VStack(spacing: 0) {
@@ -81,7 +83,6 @@ struct LoginView: View {
             }
         }
         .background(Palette.bg.ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
     }
 }
 

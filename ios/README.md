@@ -10,14 +10,21 @@ Swift 6 and SwiftUI, iOS 26.1 and newer. The extension speaks both of Apple's pr
 where one is missing the app falls back (the event log stands in for the job list before 26.5,
 the server's answer headers are read only from 26.4). Two targets:
 
-- `FotelaBackup` (`app.fotela.ios`): log in as a device, then (once) choose what to back up;
-  then two tabs and a search button, all reading the library viewed (chosen in the account
-  sheet; backup always goes to the library chosen at login). Nothing is kept on the phone beyond
-  the HTTP cache.
-  - **Photos**: days in justified rows as on the web page, months loaded as they come into view,
-    a month scrubber, and Select (or "Select day") to share originals, add to an album,
-    favourite, tag or move to the trash. A tap opens the viewer: it swipes, zooms, plays videos
-    and Live Photos from `/o/`, and its Details sheet changes the title and the time taken.
+- `FotelaBackup` (`app.fotela.ios`): opens on the phone's own photos, with no server needed. The
+  avatar at the top of Photos sets up sync: log in as a device, then (once) choose what to back
+  up. The server's connection matters only for sync and for what the server keeps; with no
+  server set up, Albums and Search say "Set up sync". Once set up, the server's tabs read the
+  library viewed (chosen in the account sheet; backup always goes to the library chosen at
+  login). Nothing of the server's is kept on the phone beyond the HTTP cache.
+  - **Photos**: the phone's photos and videos from PhotoKit, newest first, days in justified rows
+    as on the web page with a month scrubber, read again when the phone's library changes; a tap
+    opens a viewer that swipes, zooms, plays videos and shares the file. Once sync is set up, a
+    crossed cloud marks each photo sync is meant to send whose file the event log does not know
+    to be on the server; it goes when the file arrives. Once sync is set up, the
+    menu under the title switches to a library on the server: months loaded as they come into
+    view, and Select (or "Select day") to share originals, add to an album, favourite, tag or
+    move to the trash. A tap there opens the server's viewer: it swipes, zooms, plays videos and
+    Live Photos from `/o/`, and its Details sheet changes the title and the time taken.
   - **Albums**: Favourites and the albums, one album with Rename, Delete, Remove from album and
     its sharing sheet (shown to everyone or to chosen people); then Shown to you, Tags, No date
     and Trash (restore only: nothing is deleted for good from the phone).
@@ -76,6 +83,17 @@ older photos, the app's own uploads, the other selection actions, the sharing sh
 rename and delete. It is also not
 measured whether the system keeps a job's `Authorization` header readable (the job loop reads it
 to tell jobs made with an older token).
+
+The phone's own photos (Photos with no server, and the "Set up sync" sheet) were seen in the iOS
+27.2 simulator with 14 and with 3,006 photos (read in 95 ms and laid out in 154 ms for 3,006, off
+the main thread, Debug build): the grid, the viewer, the sheet logging in and moving on to "Sync
+this phone", sync sending all 14 to a local server, the server stopped (Photos unchanged, the
+avatar marked), the server's library chosen instead, Albums and Search before setup, and access
+denied; with 1,006 photos, new photos marked while the server was down and the marks gone, with
+the app open, once it answered again. Not yet: scrolling and the month scrubber with that many photos, a real phone's library
+(iCloud-only originals, tens of thousands of photos), the in-app request for access, access
+limited to some photos, Share from the phone's viewer, the title menu and logging out tapped by
+hand.
 
 Known gap: with access limited to selected photos and "everything", the older photos are listed
 once, from those selected then. Photos selected later, or full access granted later, do not add

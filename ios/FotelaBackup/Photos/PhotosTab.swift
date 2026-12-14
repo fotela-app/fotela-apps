@@ -1,15 +1,27 @@
+import Photos
 import SwiftUI
 
-/// The library on the server, newest first, read online: days in justified rows, with the
-/// library's name under the title, the account at the top right, and selecting.
+/// The phone's own photos, newest first, whether or not a server is set up; once one is, the menu
+/// under the title also offers its libraries, read online, with selecting. The avatar at the top
+/// right sets up sync, or opens the account and sync once it is set up.
 struct PhotosTab: View {
     let model: AppModel
     let state: LibraryState
+    @State private var phone = PhoneLibrary()
     @State private var accountOpen = false
     @State private var selection = Selection()
     @State private var topDay: [String] = []
 
     private var total: UInt64 { (state.current?.dated ?? 0) + (state.current?.undated ?? 0) }
+    /// The phone's photos rather than a library on the server.
+    private var showsPhone: Bool { !model.loggedIn || state.onPhone }
+
+    /// The library sync sends to, where the phone's photos have their copies, whatever library is
+    /// viewed. Nil while sync is not set up or the libraries are not read.
+    private var syncedLibrary: LibraryState? {
+        guard model.loggedIn, let slug = model.settings?.slug, state.libraries.contains(where: { $0.slug == slug }) else { return nil }
+        return state.viewing(slug)
+    }
 
     var body: some View {
         NavigationStack {
@@ -22,9 +34,17 @@ struct PhotosTab: View {
         .toolbar(selection.on ? .hidden : .automatic, for: .tabBar)
         .sheet(isPresented: $accountOpen) { AccountSheet(model: model, state: state) }
         #if DEBUG
-        .onAppear { if ProcessInfo.processInfo.environment["FOTELA_DEBUG_ACCOUNT"] != nil { accountOpen = true } }
+        .onAppear {
+            let environment = ProcessInfo.processInfo.environment
+            if environment["FOTELA_DEBUG_ACCOUNT"] != nil { accountOpen = true }
+            if environment["FOTELA_DEBUG_SETUP"] != nil { model.setupOpen = true }
+        }
         #endif
         .onChange(of: state.slug) { selection.end() }
+        .onChange(of: showsPhone) { selection.end() }
+        .task(id: model.photoAccess) { phone.start() }
+        // A mark goes as soon as its photo reaches the server, not at the next half-minute read.
+        .onChange(of: ForegroundUpload.shared.photosDone) { model.refreshIfIdle() }
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -39,32 +59,112 @@ struct PhotosTab: View {
             }
         } else {
             // Select, then the avatar at the top right, each in a glass shape of its own.
-            if total > 0 {
+            if !showsPhone && total > 0 {
                 ToolbarItem(placement: .topBarTrailing) { Button("Select") { selection.start() } }
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button { accountOpen = true } label: { avatar }
-                    .accessibilityLabel(model.needsLogin
-                        ? "Account and sync: sync has stopped" : "Account and sync: up to date")
+                Button { if model.loggedIn { accountOpen = true } else { model.setupOpen = true } } label: { avatar }
+                    .accessibilityLabel(avatarLabel)
             }
         }
     }
 
-    private var avatar: some View {
-        Avatar(name: state.accountName ?? model.settings?.login ?? "?", size: 28)
-            .padding(2)
-            .overlay(Circle().strokeBorder(model.needsLogin ? Palette.danger : Palette.accent, lineWidth: 2))
-            .overlay(alignment: .topTrailing) {
-                if model.needsLogin {
-                    Circle().fill(Palette.danger).frame(width: 14, height: 14)
-                        .overlay(Circle().strokeBorder(Palette.bg, lineWidth: 2))
-                        .offset(x: 4, y: -4)
+    /// Something about sync needs the person: the server refuses this phone, or does not answer.
+    private var syncTrouble: Color? {
+        if model.needsLogin { return Palette.danger }
+        if model.status.unreachable != nil { return .orange }
+        return nil
+    }
+
+    private var avatarLabel: String {
+        if !model.loggedIn { return "Set up sync" }
+        if model.needsLogin { return "Account and sync: sync has stopped" }
+        if model.status.unreachable != nil { return "Account and sync: the server is not answering" }
+        return "Account and sync"
+    }
+
+    @ViewBuilder private var avatar: some View {
+        if model.loggedIn {
+            Avatar(name: state.accountName ?? model.settings?.login ?? "?", size: 28)
+                .padding(2)
+                .overlay(Circle().strokeBorder(syncTrouble ?? Palette.accent, lineWidth: 2))
+                .overlay(alignment: .topTrailing) {
+                    if let trouble = syncTrouble {
+                        Circle().fill(trouble).frame(width: 14, height: 14)
+                            .overlay(Circle().strokeBorder(Palette.bg, lineWidth: 2))
+                            .offset(x: 4, y: -4)
+                    }
                 }
-            }
+        } else {
+            Image(systemName: "person.crop.circle")
+                .font(.system(size: 28))
+                .foregroundStyle(Palette.accent)
+                .frame(width: 32, height: 32)
+        }
     }
 
     @ViewBuilder private var content: some View {
+        if showsPhone { phoneContent } else { libraryContent }
+    }
+
+    // MARK: The phone's photos
+
+    @ViewBuilder private var phoneContent: some View {
+        switch model.photoAccess {
+        case .notDetermined:
+            notice {
+                symbol("photo.on.rectangle")
+                Text("Your photos, here").font(.system(size: 20, weight: .bold)).foregroundStyle(Palette.ink)
+                Text("fotela shows the photos and videos on this phone. They are copied only to a fotela server you set up, and only once you do.")
+                    .font(.system(size: 15)).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+                Button("Show my photos") { Task { await model.askForPhotos() } }
+                    .buttonStyle(.wideFill).padding(.horizontal, 24).padding(.top, 8)
+            }
+        case .denied, .restricted:
+            notice {
+                symbol("photo.badge.exclamationmark")
+                Text("fotela cannot see your photos").font(.system(size: 20, weight: .bold)).foregroundStyle(Palette.ink)
+                Text("Allow fotela to see your photos in Settings, then come back.")
+                    .font(.system(size: 15)).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                }
+                .buttonStyle(.wideSoft).padding(.horizontal, 24).padding(.top, 8)
+            }
+        default:
+            if !phone.loaded {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if phone.items.isEmpty {
+                ScrollView {
+                    sourceLine
+                    notice {
+                        symbol("photo")
+                        Text("No photos on this phone").font(.system(size: 20, weight: .bold)).foregroundStyle(Palette.ink)
+                        Text(model.photoAccess == .limited
+                             ? "fotela sees only the photos you chose for it. Allow more in Settings."
+                             : "Photos you take appear here.")
+                            .font(.system(size: 15)).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+                    }
+                    .padding(.top, 60)
+                }
+                .refreshable { phone.reload() }
+            } else {
+                PhoneTimelineView(library: phone, marks: SyncMarks(settings: model.settings, onServer: model.onServer),
+                                  synced: syncedLibrary, links: model.serverAssets) { sourceLine }
+            }
+        }
+    }
+
+    private func symbol(_ name: String) -> some View {
+        Image(systemName: name).font(.system(size: 26)).foregroundStyle(Palette.tintInk)
+            .frame(width: 64, height: 64).background(Palette.tint, in: Circle())
+            .accessibilityHidden(true)
+    }
+
+    // MARK: A library on the server
+
+    @ViewBuilder private var libraryContent: some View {
         if let problem = state.problem {
             notice {
                 Text(problem).font(.system(size: 15)).foregroundStyle(Palette.danger).multilineTextAlignment(.center)
@@ -75,14 +175,14 @@ struct PhotosTab: View {
         } else if let slug = state.slug, let client = state.client, let thumbnails = state.thumbnails {
             if total == 0 {
                 ScrollView {
-                    libraryLine
+                    sourceLine
                     empty
                 }
                 .refreshable { await state.refresh() }
             } else {
                 // A new device id (after logging in again) means a new token: the timeline starts again with it.
                 TimelineView(slug: slug, client: client, thumbnails: thumbnails, state: state,
-                             selection: selection, topDay: $topDay) { libraryLine }
+                             selection: selection, topDay: $topDay) { sourceLine }
                     .id([slug, model.settings?.deviceID ?? ""])
             }
         } else {
@@ -94,33 +194,42 @@ struct PhotosTab: View {
         VStack(spacing: 12, content: body).padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    /// "<library> · <N items>", a menu of the libraries when there are two or more.
-    @ViewBuilder private var libraryLine: some View {
-        if let current = state.current {
-            let text = "\(current.name) · \(DayHeading.items(Int(total)))"
-            Group {
-                if state.libraries.count >= 2 {
-                    Menu {
+    /// "On this phone · <N items>" or "<library> · <N items>"; once a server is set up, a menu of
+    /// this phone and the server's libraries.
+    @ViewBuilder private var sourceLine: some View {
+        let text = showsPhone
+            ? "On this phone · \(DayHeading.items(phone.items.count))"
+            : "\(state.current?.name ?? "") · \(DayHeading.items(Int(total)))"
+        Group {
+            if model.loggedIn && !state.libraries.isEmpty {
+                Menu {
+                    Button { state.showOnPhone(true) } label: {
+                        if showsPhone { Label("This phone", systemImage: "checkmark") } else { Text("This phone") }
+                    }
+                    Section("On \(model.settings?.server.host() ?? "the server")") {
                         ForEach(state.libraries, id: \.slug) { l in
-                            Button { state.choose(l.slug) } label: {
-                                if l.slug == current.slug { Label(l.name, systemImage: "checkmark") } else { Text(l.name) }
+                            Button {
+                                state.choose(l.slug)
+                                state.showOnPhone(false)
+                            } label: {
+                                if !showsPhone && l.slug == state.slug { Label(l.name, systemImage: "checkmark") } else { Text(l.name) }
                             }
                         }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text(text)
-                            Image(systemName: "chevron.down").font(.system(size: 12, weight: .semibold))
-                        }
                     }
-                } else {
-                    Text(text)
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(text)
+                        Image(systemName: "chevron.down").font(.system(size: 12, weight: .semibold))
+                    }
                 }
+            } else {
+                Text(text)
             }
-            .font(.system(size: 15))
-            .foregroundStyle(Palette.muted)
-            .padding(.horizontal, 16)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .font(.system(size: 15))
+        .foregroundStyle(Palette.muted)
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var empty: some View {

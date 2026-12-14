@@ -23,13 +23,23 @@ final class LibraryState {
     private(set) var generation = 0
     /// The answers about faces on their way to the server, one queue for every screen that asks
     /// about them (the review and the viewer). What it records, the screens read again.
-    let outbox = FaceOutbox()
+    let outbox: FaceOutbox
+    /// For a state made by `viewing(_:)`: the library it always views, and the state it was made
+    /// from, which hears of every change made through it.
+    private var pinned: String?
+    private weak var parent: LibraryState?
 
     @ObservationIgnored @AppStorage("photos.slug") private var chosen = ""
     private var chosenNow = ""
+    @ObservationIgnored @AppStorage("photos.onPhone") private var onPhoneKept = true
+    /// Whether the Photos tab shows the phone's own photos rather than a library on the server.
+    /// The phone's, until the Photos tab's menu picks a library; always the phone's while no server
+    /// is set up.
+    private(set) var onPhone = true
 
     /// The library viewed: the one chosen, else the backup library, else the first.
     var slug: String? {
+        if let pinned { return libraries.contains(where: { $0.slug == pinned }) ? pinned : nil }
         if libraries.contains(where: { $0.slug == chosenNow }) { return chosenNow }
         if let backup = backupSlug, libraries.contains(where: { $0.slug == backup }) { return backup }
         return libraries.first?.slug
@@ -43,8 +53,29 @@ final class LibraryState {
     private var backupSlug: String?
 
     init() {
+        outbox = FaceOutbox()
         chosenNow = chosen
+        onPhone = onPhoneKept
         outbox.onDrained = { [weak self] in self?.changed() }
+    }
+
+    private init(pinned slug: String, parent: LibraryState) {
+        outbox = parent.outbox
+        pinned = slug
+        self.parent = parent
+        libraries = parent.libraries
+        client = parent.client
+        thumbnails = parent.thumbnails
+        accountName = parent.accountName
+        administrator = parent.administrator
+        loadedOnce = parent.loadedOnce
+        generation = parent.generation
+    }
+
+    /// The same account, viewing `slug` whatever library is viewed here: for the phone's photos,
+    /// whose copies are in the library sync sends to. Changes made through it reach every screen.
+    func viewing(_ slug: String) -> LibraryState {
+        slug == self.slug && pinned == nil ? self : LibraryState(pinned: slug, parent: self)
     }
 
     /// Reads the libraries and the account again for these settings (nil after logging out).
@@ -90,8 +121,17 @@ final class LibraryState {
         generation += 1
     }
 
+    /// Whether the Photos tab shows the phone's own photos (true) or the library viewed.
+    func showOnPhone(_ on: Bool) {
+        onPhone = on
+        onPhoneKept = on
+    }
+
     /// Something changed on the server: screens read again.
-    func changed() { generation += 1 }
+    func changed() {
+        generation += 1
+        parent?.changed()
+    }
 
     /// Reads the libraries again (their counts change after a change) and bumps the counter.
     func refresh() async {
@@ -99,6 +139,7 @@ final class LibraryState {
             libraries = found.filter { ["reader", "writer", "owner"].contains($0.level) }
         }
         generation += 1
+        if let parent { await parent.refresh() }
     }
 
     static func message(_ error: Error) -> String {
