@@ -35,7 +35,7 @@ struct Avatar: View {
 
     var body: some View {
         Text(name.first.map { String($0).uppercased() } ?? "?")
-            .font(.system(size: size * 0.44, weight: .semibold))
+            .font(.system(size: size * 0.44, weight: .semibold)) // fixed: drawn inside a circle of a set size
             .foregroundStyle(Palette.onAccent)
             .frame(width: size, height: size)
             .background(Palette.accent, in: Circle())
@@ -50,7 +50,9 @@ struct WideButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 17, weight: .semibold))
+            .scaledFont(17, weight: .semibold)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: 50)
             .foregroundStyle(kind == .fill ? Palette.onAccent : kind == .soft ? Palette.tintInk : Palette.accent)
             .background {
@@ -79,9 +81,9 @@ struct DayHeading: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
+            Text(title).scaledFont(15, weight: .semibold).foregroundStyle(Palette.ink)
             Spacer()
-            Text(note ?? Self.items(count)).font(.system(size: 13)).foregroundStyle(Palette.muted).monospacedDigit()
+            Text(note ?? Self.items(count)).scaledFont(13).foregroundStyle(Palette.muted).monospacedDigit()
         }
         .padding(.horizontal, 16)
     }
