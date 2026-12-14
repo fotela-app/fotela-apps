@@ -114,7 +114,8 @@ struct IsThisYouView: View {
                     _ = try await client.changeMember(me, .picture(picture: MemberPicture(
                         libraryId: c.library.libraryId, assetId: cover.asset, faceBox: cover.faceBox)))
                 }
-                state.changed()
+                // The caller reads again once the sheet is closed; changing the state here would
+                // make this sheet read again and show the faces left while it closes.
                 onDone()
             } catch {
                 busy = false

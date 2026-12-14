@@ -87,12 +87,19 @@ extension FotelaBackupApp {
     /// are named faces and none is linked to the account.
     private func askWhoYouAre() async {
         guard model.asksWhoYouAre, let client = state.client, !state.libraries.isEmpty else { return }
-        model.asksWhoYouAre = false
-        guard let family = try? await client.family() else { return }
+        // The flag is cleared only once the reads have run to the end: a newer generation cancels
+        // this task, and the next one must still ask.
+        let family: Family
+        do { family = try await client.family() } catch {
+            if !Task.isCancelled { model.asksWhoYouAre = false }
+            return
+        }
         var people: [NamedPerson] = []
         for info in state.libraries where ["writer", "owner"].contains(info.level) {
             if let found = try? await client.namedPeople(slug: info.slug) { people += found }
         }
+        if Task.isCancelled { return }
+        model.asksWhoYouAre = false
         if asksWhoYouAre(me: family.me, people: people) { askingWho = true }
     }
 }
