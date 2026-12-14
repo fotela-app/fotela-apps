@@ -17,6 +17,14 @@ struct LibraryShareView: View {
 
     private var library: LibraryInfo? { state.libraries.first { $0.slug == slug } }
 
+    /// Whom the add sheet offers: everyone not already here. Worked out in `body` and handed to the
+    /// sheet, so that `body` depends on what was read; read only inside the sheet's closure, the
+    /// sheet opened with the empty lists of before the read.
+    private var candidates: (people: [Person], groups: [SharingGroup]) {
+        (people.filter { person in !(access?.accounts.contains { $0.accountId == person.accountId } ?? false) },
+         groups.filter { group in !(access?.groups.contains { $0.groupId == group.groupId } ?? false) })
+    }
+
     var body: some View {
         List {
             if let problem {
@@ -57,9 +65,8 @@ struct LibraryShareView: View {
                     .accessibilityLabel("Add a person or a group")
             }
         }
-        .sheet(isPresented: $adding) {
-            AddGrantee(people: people.filter { person in !(access?.accounts.contains { $0.accountId == person.accountId } ?? false) },
-                       groups: groups.filter { group in !(access?.groups.contains { $0.groupId == group.groupId } ?? false) }) { grantee, level in
+        .sheet(isPresented: $adding) { [candidates] in
+            AddGrantee(people: candidates.people, groups: candidates.groups) { grantee, level in
                 adding = false
                 send(grantee, level: level)
             }
