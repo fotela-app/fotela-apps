@@ -143,3 +143,87 @@ enum Dates {
     private static func parse(_ day: String) -> Date? { wallClock(String(day.prefix(10)) + "T00:00:00") }
     private static func year(_ day: String) -> Int { Int(day.prefix(4)) ?? 0 }
 }
+
+/// When a collect link, an invitation or an account ends. A choice ends as a day begins on the
+/// phone's calendar: the core works out which day (`endDay`), this turns its local midnight into
+/// the UTC time the server reads, and an end the server holds is shown as the phone's day of it.
+enum Ends {
+    /// A day, "YYYY-MM-DD", on the phone's calendar.
+    private static func dayFormat() -> DateFormatter {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.calendar = Calendar(identifier: .gregorian)
+        f.timeZone = .current
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }
+
+    /// The phone's day of a moment, "YYYY-MM-DD".
+    static func day(_ date: Date) -> String { dayFormat().string(from: date) }
+
+    /// The phone's midnight that starts a day "YYYY-MM-DD".
+    static func start(_ day: String) -> Date? {
+        guard let noon = dayFormat().date(from: day) else { return nil }
+        return Calendar.current.startOfDay(for: noon)
+    }
+
+    /// The UTC time the server reads for a choice, `nil` for never.
+    static func time(_ choice: EndChoice, now: Date = .now) throws -> String? {
+        guard let ending = try endDay(choice: choice, today: Self.day(now)) else { return nil }
+        guard let begins = Self.start(ending) else { throw CoreError.Invalid(message: "That date is out of range.") }
+        return begins.formatted(.iso8601)
+    }
+
+    /// The phone's day of an end the server holds, "YYYY-MM-DD".
+    static func day(_ ends: String) -> String? { Dates.utcText(ends).map(day) }
+
+    /// An end the server holds, written on the phone's calendar ("Jan 20", "Jan 20, 2027").
+    static func text(_ ends: String, _ style: Date.FormatStyle) -> String {
+        guard let date = Dates.utcText(ends) else { return ends }
+        var s = style
+        s.timeZone = .current
+        return date.formatted(s)
+    }
+}
+
+/// Text at the design's size, grown or shrunk with the text size chosen in Settings (Dynamic
+/// Type), in step with the system text style nearest that size. At the default size it is
+/// exactly the size given.
+struct ScaledFont: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    private let weight: Font.Weight
+    private let design: Font.Design
+
+    init(size: CGFloat, weight: Font.Weight, design: Font.Design) {
+        _size = ScaledMetric(wrappedValue: size, relativeTo: Self.style(for: size))
+        self.weight = weight
+        self.design = design
+    }
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: size, weight: weight, design: design))
+    }
+
+    /// The system text style whose default size is nearest at or below `size`.
+    static func style(for size: CGFloat) -> Font.TextStyle {
+        switch size {
+        case ..<12: .caption2
+        case ..<13: .caption
+        case ..<15: .footnote
+        case ..<16: .subheadline
+        case ..<17: .callout
+        case ..<20: .body
+        case ..<22: .title3
+        case ..<28: .title2
+        case ..<34: .title
+        default: .largeTitle
+        }
+    }
+}
+
+extension View {
+    /// The system font at `size`, following the text size chosen in Settings; see `ScaledFont`.
+    func scaledFont(_ size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> some View {
+        modifier(ScaledFont(size: size, weight: weight, design: design))
+    }
+}

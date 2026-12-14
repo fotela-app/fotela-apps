@@ -85,7 +85,9 @@ struct CollectSection: View {
                 .tint(Palette.accent).padding(.horizontal, 16).padding(.vertical, 12)
                 EndPicker(title: "Link ends", offered: Self.offered, choice: Binding(
                     get: { Self.choice(of: link) },
-                    set: { send(.ends(end: $0)) }))
+                    set: { choice in
+                        do { send(.ends(ends: try Ends.time(choice))) } catch { problem = LibraryState.message(error) }
+                    }))
                     .padding(.horizontal, 16).padding(.vertical, 8)
             }
             .background(Palette.field, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -131,12 +133,12 @@ struct CollectSection: View {
     /// The link's current end as a choice: its date, or never.
     private static func choice(of link: CollectLink) -> EndChoice {
         guard let ends = link.ends else { return .never }
-        return .date(date: String(ends.prefix(10)))
+        return .date(date: Ends.day(ends) ?? String(ends.prefix(10)))
     }
 
     private static func endText(_ link: CollectLink) -> String {
-        guard let ends = link.ends, let date = Dates.utcText(ends) else { return "Never" }
-        return Dates.format(date, Date.FormatStyle(date: .abbreviated, time: .omitted))
+        guard let ends = link.ends else { return "Never" }
+        return Ends.text(ends, Date.FormatStyle(date: .abbreviated, time: .omitted))
     }
 
     private func load() async {

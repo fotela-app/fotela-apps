@@ -110,8 +110,8 @@ struct InvitationCard: View {
                 }
                 .buttonStyle(.wideSoft)
             }
-            if let ends = invitation.ends.flatMap(Dates.utcText) {
-                Text("Works once, until \(Dates.format(ends, Date.FormatStyle().day().month(.wide).year())).")
+            if let ends = invitation.ends {
+                Text("Works once, until \(Ends.text(ends, Date.FormatStyle().day().month(.wide).year())).")
                     .font(.system(size: 13)).foregroundStyle(Palette.muted)
             }
             Button("Take the invitation back", role: .destructive) { confirming = true }

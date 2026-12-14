@@ -11,20 +11,11 @@ struct EndPicker: View {
     @State private var asking = false
     @State private var day = Date()
 
-    private static let utc = TimeZone(identifier: "UTC") ?? .current
+    /// A day as "YYYY-MM-DD" on the phone's calendar, the way the core takes it.
+    static func text(_ date: Date) -> String { Ends.day(date) }
 
-    private static func formatter() -> DateFormatter {
-        let format = DateFormatter()
-        format.locale = Locale(identifier: "en_US_POSIX")
-        format.timeZone = utc
-        format.dateFormat = "yyyy-MM-dd"
-        return format
-    }
-
-    /// A day as "YYYY-MM-DD" in UTC, the way the core takes it.
-    static func text(_ date: Date) -> String { formatter().string(from: date) }
-
-    static func date(_ text: String) -> Date? { formatter().date(from: text) }
+    /// The phone's midnight that starts a day "YYYY-MM-DD".
+    static func date(_ text: String) -> Date? { Ends.start(text) }
 
     /// Whether two choices are the same kind (every `.date` is one kind).
     private func same(_ a: EndChoice, _ b: EndChoice) -> Bool {
@@ -44,14 +35,14 @@ struct EndPicker: View {
         case .never: return "Never"
         case .date:
             if case .date(let current) = choice, !current.isEmpty, let date = Self.date(current) {
-                return Dates.format(date, Date.FormatStyle().day().month(.abbreviated).year())
+                return date.formatted(Date.FormatStyle().day().month(.abbreviated).year())
             }
             return "On a date…"
         }
     }
 
     private var earliest: Date {
-        Self.date(firstChoosableDate(now: nowSeconds())) ?? Date()
+        Self.date(firstChoosableDay(today: Ends.day(Date()))) ?? Date()
     }
 
     var body: some View {
@@ -78,7 +69,6 @@ struct EndPicker: View {
                     choice = .date(date: Self.text(picked))
                 }), in: earliest..., displayedComponents: .date)
                     .datePickerStyle(.graphical)
-                    .environment(\.timeZone, Self.utc)
                     .labelsHidden()
             }
         }

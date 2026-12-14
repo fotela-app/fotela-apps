@@ -380,7 +380,7 @@ struct FamilyPersonView: View {
 
     private func changeEnd(_ choice: EndChoice) async {
         do {
-            let time = try endTime(choice: choice, now: nowSeconds())
+            let time = try Ends.time(choice)
             await change(.ends(ends: time))
         } catch {
             problems[.account] = "The server did not accept this change."

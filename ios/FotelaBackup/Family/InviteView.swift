@@ -174,7 +174,7 @@ struct InviteView: View {
                 grants: grants,
                 groups: groups.map(\.groupId).filter { ticked.contains($0) },
                 ownLibrary: ownLibrary,
-                accountEnds: try endTime(choice: end, now: nowSeconds()),
+                accountEnds: try Ends.time(end),
                 relation: relation
             )
             made = try await client.invite(request)

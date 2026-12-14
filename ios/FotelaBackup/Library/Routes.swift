@@ -147,12 +147,12 @@ extension LibraryClient {
     }
 
     func makeCollectLink(_ albumId: String, end: EndChoice, review: Bool, guestsSee: Bool) async throws -> CollectAnswer {
-        let body = try makeCollectBody(end: end, review: review, guestsSee: guestsSee, now: nowSeconds())
+        let body = try makeCollectBody(ends: try Ends.time(end), review: review, guestsSee: guestsSee)
         return try readCollectAnswer(json: try await postText(collectPath(albumId: albumId), body))
     }
 
     func changeCollectLink(_ albumId: String, linkId: String, _ change: CollectChange) async throws -> CollectLink {
-        let body = try collectChangeBody(change: change, now: nowSeconds())
+        let body = try collectChangeBody(change: change)
         return try readCollectLinkAnswer(json: try await postText(collectLinkPath(albumId: albumId, linkId: linkId), body))
     }
 

@@ -2,7 +2,7 @@
 //! "Reading the library"): paths, readers, bodies and what the link counts as.
 
 use crate::CoreError;
-use crate::ends::{EndChoice, end_time, has_passed};
+use crate::ends::{checked_end, has_passed};
 use crate::library::{TimelineItem, encode, read};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -56,10 +56,19 @@ pub enum LinkState {
 /// One change of a link; each writes one key.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum CollectChange {
-    On { value: bool },
-    Ends { end: EndChoice },
-    Review { value: bool },
-    GuestsSee { value: bool },
+    On {
+        value: bool,
+    },
+    /// `None` for never, else the UTC time the link stops (see `ends`).
+    Ends {
+        ends: Option<String>,
+    },
+    Review {
+        value: bool,
+    },
+    GuestsSee {
+        value: bool,
+    },
 }
 
 #[derive(Deserialize)]
@@ -221,16 +230,16 @@ fn text(value: Value) -> Result<String, CoreError> {
     })
 }
 
-/// The body of making a link; `ends` is always written, `null` for never.
+/// The body of making a link; `ends` (a UTC time, or `None` for never) is always written,
+/// `null` for never.
 #[uniffi::export]
 pub fn make_collect_body(
-    end: EndChoice,
+    ends: Option<String>,
     review: bool,
     guests_see: bool,
-    now: i64,
 ) -> Result<String, CoreError> {
     text(json!({
-        "ends": end_time(end, now)?,
+        "ends": checked_end(ends)?,
         "review": review,
         "guests_see": guests_see,
     }))
@@ -238,11 +247,11 @@ pub fn make_collect_body(
 
 /// The body of one change of a link: one key.
 #[uniffi::export]
-pub fn collect_change_body(change: CollectChange, now: i64) -> Result<String, CoreError> {
+pub fn collect_change_body(change: CollectChange) -> Result<String, CoreError> {
     let mut body = Map::new();
     match change {
         CollectChange::On { value } => body.insert("on".into(), json!(value)),
-        CollectChange::Ends { end } => body.insert("ends".into(), json!(end_time(end, now)?)),
+        CollectChange::Ends { ends } => body.insert("ends".into(), json!(checked_end(ends)?)),
         CollectChange::Review { value } => body.insert("review".into(), json!(value)),
         CollectChange::GuestsSee { value } => body.insert("guests_see".into(), json!(value)),
     };
@@ -323,8 +332,6 @@ pub fn waiting_items(assets: Vec<WaitingAsset>) -> Vec<TimelineItem> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    const NOW: i64 = 1_800_000_000;
 
     fn a_link(ends: Option<&str>, on: bool) -> CollectLink {
         CollectLink {
@@ -450,11 +457,11 @@ mod tests {
 
     #[test]
     fn making_a_link_always_writes_ends() {
-        let never = make_collect_body(EndChoice::Never, true, false, NOW).unwrap();
+        let never = make_collect_body(None, true, false).unwrap();
         assert!(never.contains(r#""ends":null"#), "{never}");
-        let week = make_collect_body(EndChoice::Week, false, true, NOW).unwrap();
+        let week = make_collect_body(Some("2026-12-22T08:00:00Z".into()), false, true).unwrap();
         let v: Value = serde_json::from_str(&week).unwrap();
-        assert_eq!(v["ends"], end_time(EndChoice::Week, NOW).unwrap().unwrap());
+        assert_eq!(v["ends"], "2026-12-22T08:00:00Z");
         assert_eq!(v["review"], false);
         assert_eq!(v["guests_see"], true);
     }
@@ -462,7 +469,7 @@ mod tests {
     #[test]
     fn each_change_writes_exactly_one_key() {
         let one = |c: CollectChange| -> Map<String, Value> {
-            match serde_json::from_str(&collect_change_body(c, NOW).unwrap()).unwrap() {
+            match serde_json::from_str(&collect_change_body(c).unwrap()).unwrap() {
                 Value::Object(m) => m,
                 _ => panic!("not an object"),
             }
@@ -470,13 +477,11 @@ mod tests {
         let on = one(CollectChange::On { value: false });
         assert_eq!(on.len(), 1);
         assert_eq!(on["on"], false);
-        let ends = one(CollectChange::Ends {
-            end: EndChoice::Never,
-        });
+        let ends = one(CollectChange::Ends { ends: None });
         assert_eq!(ends.len(), 1);
         assert_eq!(ends["ends"], Value::Null);
         let dated = one(CollectChange::Ends {
-            end: EndChoice::Tomorrow,
+            ends: Some("2026-12-16T08:00:00Z".into()),
         });
         assert_eq!(dated.len(), 1);
         assert!(dated["ends"].is_string());
@@ -489,11 +494,17 @@ mod tests {
     }
 
     #[test]
-    fn a_change_to_a_past_date_is_refused() {
-        let end = EndChoice::Date {
-            date: "2001-01-01".into(),
-        };
-        assert!(collect_change_body(CollectChange::Ends { end }, NOW).is_err());
+    fn an_end_that_is_not_a_time_is_refused() {
+        for ends in ["2027-01-14", "soon"] {
+            let change = CollectChange::Ends {
+                ends: Some(ends.into()),
+            };
+            assert!(collect_change_body(change).is_err(), "{ends}");
+            assert!(
+                make_collect_body(Some(ends.into()), true, false).is_err(),
+                "{ends}"
+            );
+        }
     }
 
     #[test]

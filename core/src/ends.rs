@@ -1,8 +1,13 @@
-//! When something ends: the choices of a collect link and of an account's end date, turned into
-//! the UTC time the server reads (`YYYY-MM-DDTHH:MM:SSZ`).
+//! When something ends: the choices of a collect link and of an account's end date.
+//!
+//! A choice ends at the start of a day on the phone's own calendar: "In 30 days" picked on
+//! 14 December stops at the first moment of 14 January where the phone is, and the app shows it
+//! as 14 January. The core works out which day (`end_day`, from the phone's "today"); the app
+//! turns that day's local midnight into the UTC time the server reads, with the phone's calendar,
+//! which knows its daylight saving time. `checked_end` reads that time back before it is sent.
 
 use crate::CoreError;
-use jiff::{Span, Timestamp, civil::Date, tz::Offset};
+use jiff::{Span, Timestamp, civil::Date};
 
 /// What a person picks for when something ends.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
@@ -23,45 +28,50 @@ fn invalid(message: &str) -> CoreError {
     }
 }
 
-/// The day `now` falls on, in UTC.
-fn today(now: i64) -> Result<Date, CoreError> {
-    let at = Timestamp::from_second(now).map_err(|_| invalid("That time is out of range."))?;
-    Ok(Offset::UTC.to_datetime(at).date())
+fn day(text: &str) -> Result<Date, CoreError> {
+    let wrong = || invalid("Write the date as year-month-day, for example 2027-01-31.");
+    if text.len() != 10 {
+        return Err(wrong());
+    }
+    text.parse().map_err(|_| wrong())
 }
 
-fn midnight(day: Date) -> String {
-    format!("{day}T00:00:00Z")
+fn add(day: Date, days: i64) -> Result<Date, CoreError> {
+    day.checked_add(Span::new().days(days))
+        .map_err(|_| invalid("That date is out of range."))
 }
 
-/// The 00:00:00 UTC that starts the day after `now`, `days` days later.
-fn after_next_midnight(now: i64, days: i64) -> Result<String, CoreError> {
-    let day = today(now)?
-        .checked_add(Span::new().days(days + 1))
-        .map_err(|_| invalid("That date is out of range."))?;
-    Ok(midnight(day))
-}
-
-/// The time the server wants for a choice: `None` for never.
+/// The day, "YYYY-MM-DD" on the phone's calendar, at whose start a choice ends; `None` for never.
+/// `today` is the phone's own date. Tomorrow, a week and 30 days end once that many whole days
+/// have gone after today; a date ends as that day begins, and must come after today.
 #[uniffi::export]
-pub fn end_time(choice: EndChoice, now: i64) -> Result<Option<String>, CoreError> {
+pub fn end_day(choice: EndChoice, today: String) -> Result<Option<String>, CoreError> {
+    let today = day(&today)?;
+    let after = |days: i64| add(today, days + 1).map(|d| Some(d.to_string()));
     match choice {
-        EndChoice::Tomorrow => after_next_midnight(now, 1).map(Some),
-        EndChoice::Week => after_next_midnight(now, 7).map(Some),
-        EndChoice::Days30 => after_next_midnight(now, 30).map(Some),
+        EndChoice::Tomorrow => after(1),
+        EndChoice::Week => after(7),
+        EndChoice::Days30 => after(30),
         EndChoice::Never => Ok(None),
         EndChoice::Date { date } => {
-            let day: Date = date.parse().map_err(|_| {
-                invalid("Write the date as year-month-day, for example 2027-01-31.")
-            })?;
-            if date.len() != 10 {
-                return Err(invalid(
-                    "Write the date as year-month-day, for example 2027-01-31.",
-                ));
-            }
-            if day <= today(now)? {
+            let chosen = day(&date)?;
+            if chosen <= today {
                 return Err(invalid("Choose a day after today."));
             }
-            Ok(Some(midnight(day)))
+            Ok(Some(chosen.to_string()))
+        }
+    }
+}
+
+/// An end as the server reads it: `None` (never), or a UTC time `YYYY-MM-DDTHH:MM:SSZ`.
+pub(crate) fn checked_end(ends: Option<String>) -> Result<Option<String>, CoreError> {
+    match ends {
+        None => Ok(None),
+        Some(text) => {
+            let at: Timestamp = text
+                .parse()
+                .map_err(|_| invalid("That end is not a time the server reads."))?;
+            Ok(Some(at.strftime("%Y-%m-%dT%H:%M:%SZ").to_string()))
         }
     }
 }
@@ -73,16 +83,13 @@ pub fn has_passed(time: Option<String>, now: i64) -> bool {
         .is_some_and(|t| t.as_second() <= now)
 }
 
-/// Tomorrow's date in UTC, "YYYY-MM-DD": the earliest day a date picker offers.
+/// The day after `today` ("YYYY-MM-DD", the phone's calendar): the earliest a date picker offers.
 #[uniffi::export]
-pub fn first_choosable_date(now: i64) -> String {
-    match today(now).and_then(|d| {
-        d.checked_add(Span::new().days(1))
-            .map_err(|_| invalid("That date is out of range."))
-    }) {
-        Ok(day) => day.to_string(),
-        Err(_) => String::new(),
-    }
+pub fn first_choosable_day(today: String) -> String {
+    day(&today)
+        .and_then(|d| add(d, 1))
+        .map(|d| d.to_string())
+        .unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -93,59 +100,89 @@ mod tests {
         text.parse::<Timestamp>().unwrap().as_second()
     }
 
+    fn end(choice: EndChoice, today: &str) -> Option<String> {
+        end_day(choice, today.to_string()).unwrap()
+    }
+
     #[test]
-    fn each_choice_ends_at_a_midnight_after_the_next_one() {
-        let now = at("2026-12-14T15:00:00Z");
+    fn each_choice_ends_as_the_day_after_its_last_whole_day_begins() {
         assert_eq!(
-            end_time(EndChoice::Tomorrow, now).unwrap().as_deref(),
-            Some("2026-12-16T00:00:00Z")
+            end(EndChoice::Tomorrow, "2026-12-14").as_deref(),
+            Some("2026-12-16")
         );
         assert_eq!(
-            end_time(EndChoice::Week, now).unwrap().as_deref(),
-            Some("2026-12-22T00:00:00Z")
+            end(EndChoice::Week, "2026-12-14").as_deref(),
+            Some("2026-12-22")
         );
         assert_eq!(
-            end_time(EndChoice::Days30, now).unwrap().as_deref(),
-            Some("2027-01-14T00:00:00Z")
+            end(EndChoice::Days30, "2026-12-14").as_deref(),
+            Some("2027-01-14")
         );
     }
 
     #[test]
     fn a_choice_can_cross_a_month_and_a_year() {
         assert_eq!(
-            end_time(EndChoice::Days30, at("2027-01-28T23:59:59Z"))
-                .unwrap()
-                .as_deref(),
-            Some("2027-02-28T00:00:00Z")
+            end(EndChoice::Days30, "2027-01-28").as_deref(),
+            Some("2027-02-28")
         );
         assert_eq!(
-            end_time(EndChoice::Week, at("2026-12-28T10:00:00Z"))
-                .unwrap()
-                .as_deref(),
-            Some("2027-01-05T00:00:00Z")
+            end(EndChoice::Week, "2026-12-28").as_deref(),
+            Some("2027-01-05")
+        );
+        assert_eq!(
+            end(EndChoice::Tomorrow, "2028-02-28").as_deref(),
+            Some("2028-03-01")
         );
     }
 
     #[test]
     fn never_has_no_end() {
-        assert_eq!(end_time(EndChoice::Never, 0).unwrap(), None);
+        assert_eq!(end(EndChoice::Never, "2026-12-14"), None);
     }
 
     #[test]
     fn a_date_must_be_a_real_day_after_today() {
-        let now = at("2026-12-14T15:00:00Z");
+        let today = "2026-12-14".to_string();
         let date = |d: &str| EndChoice::Date {
             date: d.to_string(),
         };
         assert_eq!(
-            end_time(date("2026-12-15"), now).unwrap().as_deref(),
-            Some("2026-12-15T00:00:00Z")
+            end_day(date("2026-12-15"), today.clone())
+                .unwrap()
+                .as_deref(),
+            Some("2026-12-15")
         );
-        assert!(end_time(date("2026-12-14"), now).is_err());
-        assert!(end_time(date("2026-12-13"), now).is_err());
-        assert!(end_time(date("2027-02-30"), now).is_err());
-        assert!(end_time(date("tomorrow"), now).is_err());
-        assert!(end_time(date("2027-1-5"), now).is_err());
+        assert!(end_day(date("2026-12-14"), today.clone()).is_err());
+        assert!(end_day(date("2026-12-13"), today.clone()).is_err());
+        assert!(end_day(date("2027-02-30"), today.clone()).is_err());
+        assert!(end_day(date("tomorrow"), today.clone()).is_err());
+        assert!(end_day(date("2027-1-5"), today).is_err());
+    }
+
+    #[test]
+    fn today_must_be_a_date() {
+        assert!(end_day(EndChoice::Week, "14 December".to_string()).is_err());
+        assert!(end_day(EndChoice::Never, "".to_string()).is_err());
+    }
+
+    #[test]
+    fn an_end_is_sent_as_a_utc_time_and_anything_else_is_refused() {
+        assert_eq!(checked_end(None).unwrap(), None);
+        assert_eq!(
+            checked_end(Some("2027-01-14T08:00:00Z".into()))
+                .unwrap()
+                .as_deref(),
+            Some("2027-01-14T08:00:00Z")
+        );
+        assert_eq!(
+            checked_end(Some("2027-01-14T00:00:00-08:00".into()))
+                .unwrap()
+                .as_deref(),
+            Some("2027-01-14T08:00:00Z")
+        );
+        assert!(checked_end(Some("2027-01-14".into())).is_err());
+        assert!(checked_end(Some("soon".into())).is_err());
     }
 
     #[test]
@@ -164,14 +201,9 @@ mod tests {
     }
 
     #[test]
-    fn the_first_choosable_date_is_tomorrow_in_utc() {
-        assert_eq!(
-            first_choosable_date(at("2026-12-31T23:59:59Z")),
-            "2027-01-01"
-        );
-        assert_eq!(
-            first_choosable_date(at("2026-12-14T00:00:00Z")),
-            "2026-12-15"
-        );
+    fn the_first_choosable_day_is_the_day_after_today() {
+        assert_eq!(first_choosable_day("2026-12-31".into()), "2027-01-01");
+        assert_eq!(first_choosable_day("2026-12-14".into()), "2026-12-15");
+        assert_eq!(first_choosable_day("never".into()), "");
     }
 }

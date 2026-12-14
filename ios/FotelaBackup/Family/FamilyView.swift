@@ -4,8 +4,7 @@ import SwiftUI
 @MainActor enum FamilyWords {
     /// "19 Dec" for a time the server wrote, in the phone's language.
     static func shortDate(_ text: String) -> String {
-        guard let date = Dates.utcText(text) else { return text }
-        return Dates.format(date, Date.FormatStyle().day().month(.abbreviated))
+        Ends.text(text, Date.FormatStyle().day().month(.abbreviated))
     }
 
     static func status(_ error: Error) -> Int? { (error as? ServerError)?.status }
