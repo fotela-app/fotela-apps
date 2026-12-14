@@ -13,7 +13,7 @@ publish = false
 # The server's formats, from the server's repository. Pinned to a commit on its
 # main branch until it has release tags; move the pin on purpose, never by
 # following a branch.
-fotela-protocol = { git = "https://github.com/fotela-app/fotela", rev = "2ab28160ca2fadd82de2366835364b01dbd3e7d2" }
+fotela-protocol = { git = "https://github.com/fotela-app/fotela", rev = "b0d6b408fa73376ef02c67d8d857f2c83b5b096c" }
 uniffi = "0.33"
 # The same crates the server hashes and reads times with.
 blake3 = "1.8"
