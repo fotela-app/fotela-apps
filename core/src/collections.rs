@@ -10,7 +10,14 @@ pub struct Person {
     pub name: String,
 }
 
-/// One album. Albums shown to this account carry no sharing, people or change.
+/// A group an album is shown to.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct AlbumGroup {
+    pub group_id: String,
+    pub name: String,
+}
+
+/// One album. Albums shown to this account carry no sharing, people, groups or change.
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct Album {
     pub album_id: String,
@@ -19,6 +26,7 @@ pub struct Album {
     pub cover: Option<TimelineItem>,
     pub shared: bool,
     pub people: Vec<Person>,
+    pub groups: Vec<AlbumGroup>,
     pub changed_by: Option<String>,
     /// UTC text "YYYY-MM-DDTHH:MM:SSZ".
     pub changed_at: Option<String>,
@@ -79,6 +87,12 @@ struct RawChanged {
 }
 
 #[derive(serde::Deserialize)]
+struct RawAlbumGroup {
+    group_id: String,
+    name: String,
+}
+
+#[derive(serde::Deserialize)]
 struct RawAlbum {
     album_id: String,
     title: String,
@@ -88,6 +102,8 @@ struct RawAlbum {
     shared: bool,
     #[serde(default)]
     people: Vec<RawPerson>,
+    #[serde(default)]
+    groups: Vec<RawAlbumGroup>,
     changed: Option<RawChanged>,
 }
 
@@ -157,6 +173,14 @@ fn album(raw: RawAlbum) -> Album {
         cover: raw.cover.map(item),
         shared: raw.shared,
         people: raw.people.into_iter().map(person).collect(),
+        groups: raw
+            .groups
+            .into_iter()
+            .map(|g| AlbumGroup {
+                group_id: g.group_id,
+                name: g.name,
+            })
+            .collect(),
         changed_by,
         changed_at,
     }
@@ -325,13 +349,21 @@ mod tests {
     #[test]
     fn an_album_list_reads_covers_people_and_absent_sharing_as_not_shared() {
         let albums = read_albums(
-            r#"{"albums":[{"album_id":"A1","title":"Trip","count":3,"cover":{"id":"01J","mime":"image/jpeg","version":"v1","thumb":true},"shared":true,"people":[{"account_id":"u1","name":"Ana"}],"changed":{"by":"Ana","at":"2026-12-02T10:00:00Z"},"extra":1},{"album_id":"A2","title":"Empty","count":0}]}"#.into(),
+            r#"{"albums":[{"album_id":"A1","title":"Trip","count":3,"cover":{"id":"01J","mime":"image/jpeg","version":"v1","thumb":true},"shared":true,"people":[{"account_id":"u1","name":"Ana"}],"groups":[{"group_id":"g1","name":"Household"}],"changed":{"by":"Ana","at":"2026-12-02T10:00:00Z"},"extra":1},{"album_id":"A2","title":"Empty","count":0}]}"#.into(),
         )
         .unwrap();
         assert_eq!(albums.len(), 2);
         assert_eq!(albums[0].cover.as_ref().unwrap().id, "01J");
         assert!(albums[0].shared);
         assert_eq!(albums[0].people[0].name, "Ana");
+        assert_eq!(
+            albums[0].groups,
+            vec![AlbumGroup {
+                group_id: "g1".into(),
+                name: "Household".into()
+            }]
+        );
+        assert!(albums[1].groups.is_empty());
         assert_eq!(albums[0].changed_by.as_deref(), Some("Ana"));
         assert_eq!(
             albums[0].changed_at.as_deref(),

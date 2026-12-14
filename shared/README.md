@@ -9,3 +9,5 @@ Data both apps read; no code. Planned:
   resources and an iOS string catalogue.
 - **Contract fixtures**: recorded server answers that both apps' tests read, checked against a
   real `fotela serve` in CI.
+- **Relationship words**: `relations.json` holds the word for each relationship key the server
+  answers, for a woman, a man and no gender known; the core reads it.

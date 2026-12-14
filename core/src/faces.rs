@@ -81,6 +81,17 @@ pub struct FacesState {
     pub counts: FaceCounts,
 }
 
+/// The family member a person is linked to. `relation` is what the member is to the asker's own
+/// member, absent with none; `gender` is "female" or "male", absent when not said.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct PersonMember {
+    pub member_id: String,
+    pub name: String,
+    pub has_account: bool,
+    pub relation: Option<String>,
+    pub gender: Option<String>,
+}
+
 /// A named person of a library. `cover` is their largest face, absent when they have none left.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct NamedPerson {
@@ -89,6 +100,8 @@ pub struct NamedPerson {
     /// Faces assigned to them on photos not in the trash.
     pub faces: u64,
     pub cover: Option<Face>,
+    /// The family member this person is linked to, absent when none.
+    pub member: Option<PersonMember>,
 }
 
 /// `GET …/people`: every named person, the most faces first.
@@ -226,11 +239,22 @@ struct RawState {
 }
 
 #[derive(serde::Deserialize)]
+struct RawMember {
+    member_id: String,
+    name: String,
+    #[serde(default)]
+    has_account: bool,
+    relation: Option<String>,
+    gender: Option<String>,
+}
+
+#[derive(serde::Deserialize)]
 struct RawPerson {
     person_id: String,
     name: String,
     faces: u64,
     cover: Option<RawFace>,
+    member: Option<RawMember>,
 }
 
 #[derive(serde::Deserialize)]
@@ -323,6 +347,16 @@ fn face(raw: RawFace) -> Face {
     Face {
         asset: raw.asset,
         face_box: face_box(raw.face_box),
+    }
+}
+
+fn person_member(raw: RawMember) -> PersonMember {
+    PersonMember {
+        member_id: raw.member_id,
+        name: raw.name,
+        has_account: raw.has_account,
+        relation: raw.relation,
+        gender: raw.gender,
     }
 }
 
@@ -443,10 +477,34 @@ pub fn read_named_people(json: String) -> Result<NamedPeople, CoreError> {
                 name: p.name,
                 faces: p.faces,
                 cover: p.cover.map(face),
+                member: p.member.map(person_member),
             })
             .collect(),
         more: raw.more,
     })
+}
+
+/// Whether to ask which face is the account's own: `people` are the named people of every library
+/// the account can write to. True when there are people and none of them is linked to `me`, the
+/// account's family member. With no `me`, no person can be theirs.
+#[uniffi::export]
+pub fn asks_who_you_are(me: Option<String>, people: Vec<NamedPerson>) -> bool {
+    !people.is_empty()
+        && !people.iter().any(|p| {
+            p.member
+                .as_ref()
+                .is_some_and(|m| Some(&m.member_id) == me.as_ref())
+        })
+}
+
+/// The people to offer as the account's own: those linked to no member, the most faces first (ties
+/// by name), at most `limit`.
+#[uniffi::export]
+pub fn who_you_might_be(people: Vec<NamedPerson>, limit: u32) -> Vec<NamedPerson> {
+    let mut open: Vec<NamedPerson> = people.into_iter().filter(|p| p.member.is_none()).collect();
+    open.sort_by(|a, b| b.faces.cmp(&a.faces).then_with(|| a.name.cmp(&b.name)));
+    open.truncate(limit as usize);
+    open
 }
 
 /// Reads `GET …/faces/queue`.
@@ -567,6 +625,84 @@ mod tests {
             })
         );
         assert_eq!(people.people[1].cover, None);
+    }
+
+    #[test]
+    fn a_person_linked_to_a_member_reads_the_member_with_or_without_its_relation_and_gender() {
+        let people = read_named_people(
+            format!(
+                r#"{{"people":[{{"person_id":"P1","name":"Mum","faces":3,"member":{{"member_id":"{PERSON}","name":"Ines","has_account":true,"relation":"parent","gender":"female"}}}},
+                   {{"person_id":"P2","name":"Kid","faces":2,"member":{{"member_id":"{PERSON}","name":"Kit"}}}},
+                   {{"person_id":"P3","name":"Dad","faces":1}}],"more":false}}"#
+            ),
+        )
+        .unwrap();
+        assert_eq!(
+            people.people[0].member,
+            Some(PersonMember {
+                member_id: PERSON.into(),
+                name: "Ines".into(),
+                has_account: true,
+                relation: Some("parent".into()),
+                gender: Some("female".into()),
+            })
+        );
+        assert_eq!(
+            people.people[1].member,
+            Some(PersonMember {
+                member_id: PERSON.into(),
+                name: "Kit".into(),
+                has_account: false,
+                relation: None,
+                gender: None,
+            })
+        );
+        assert_eq!(people.people[2].member, None);
+    }
+
+    fn named(person_id: &str, faces: u64, member: Option<&str>) -> NamedPerson {
+        NamedPerson {
+            person_id: person_id.into(),
+            name: person_id.into(),
+            faces,
+            cover: None,
+            member: member.map(|id| PersonMember {
+                member_id: id.into(),
+                name: "M".into(),
+                has_account: false,
+                relation: None,
+                gender: None,
+            }),
+        }
+    }
+
+    #[test]
+    fn the_account_is_asked_who_it_is_when_people_exist_and_none_of_them_is_its_member() {
+        assert!(!asks_who_you_are(Some(PERSON.into()), vec![]));
+        assert!(!asks_who_you_are(None, vec![]));
+        let linked = vec![named("A", 1, Some(PERSON)), named("B", 1, None)];
+        assert!(!asks_who_you_are(Some(PERSON.into()), linked.clone()));
+        assert!(asks_who_you_are(Some(ID.into()), linked));
+        assert!(asks_who_you_are(None, vec![named("B", 1, None)]));
+        assert!(asks_who_you_are(None, vec![named("A", 1, Some(PERSON))]));
+    }
+
+    #[test]
+    fn who_you_might_be_leaves_out_the_linked_people_orders_by_faces_and_keeps_to_the_limit() {
+        let people = vec![
+            named("few", 1, None),
+            named("linked", 99, Some(PERSON)),
+            named("many", 7, None),
+            named("tie-b", 3, None),
+            named("tie-a", 3, None),
+        ];
+        let offered: Vec<String> = who_you_might_be(people.clone(), 3)
+            .into_iter()
+            .map(|p| p.person_id)
+            .collect();
+        assert_eq!(offered, vec!["many", "tie-a", "tie-b"]);
+        assert_eq!(who_you_might_be(people.clone(), 0).len(), 0);
+        assert_eq!(who_you_might_be(people, 50).len(), 4);
     }
 
     /// The example of the contract's queue, every "…" filled in.

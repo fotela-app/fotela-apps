@@ -1,0 +1,16 @@
+{
+  "parent": ["Mother", "Father", "Parent"],
+  "child": ["Daughter", "Son", "Child"],
+  "partner": ["Wife", "Husband", "Partner"],
+  "sibling": ["Sister", "Brother", "Sibling"],
+  "grandparent": ["Grandmother", "Grandfather", "Grandparent"],
+  "grandchild": ["Granddaughter", "Grandson", "Grandchild"],
+  "parent_in_law": ["Mother-in-law", "Father-in-law", "Parent-in-law"],
+  "child_in_law": ["Daughter-in-law", "Son-in-law", "Child-in-law"],
+  "sibling_in_law": ["Sister-in-law", "Brother-in-law", "Sibling-in-law"],
+  "aunt_uncle": ["Aunt", "Uncle", "Aunt or uncle"],
+  "niece_nephew": ["Niece", "Nephew", "Niece or nephew"],
+  "cousin": ["Cousin", "Cousin", "Cousin"],
+  "relative": ["Relative", "Relative", "Relative"],
+  "friend": ["Friend", "Friend", "Friend"]
+}

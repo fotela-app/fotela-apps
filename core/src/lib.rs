@@ -7,8 +7,11 @@
 
 uniffi::setup_scaffolding!();
 
+pub mod collect;
 pub mod collections;
+pub mod ends;
 pub mod faces;
+pub mod family;
 pub mod has;
 pub mod hash;
 pub mod layout;
@@ -18,6 +21,7 @@ pub mod ops;
 pub mod review;
 pub mod search;
 pub mod server;
+pub mod sharing;
 pub mod upload;
 
 /// What can go wrong in the core.

@@ -60,6 +60,16 @@ pub enum Change {
         album_id: String,
         account_id: String,
     },
+    /// Shows this album to this group of the library, as a reader.
+    AlbumGrantGroup {
+        album_id: String,
+        group_id: String,
+    },
+    /// Stops showing this album to this group.
+    AlbumRevokeGroup {
+        album_id: String,
+        group_id: String,
+    },
     SetTitle {
         asset: String,
         title: String,
@@ -95,6 +105,15 @@ pub enum Change {
     },
     /// Forgets a person and every decision about them. The photos stay.
     PersonDelete {
+        person_id: String,
+    },
+    /// Links a named person to a family member (the member's id is a ULID).
+    PersonLink {
+        person_id: String,
+        member_id: String,
+    },
+    /// Takes the link between a named person and their family member away.
+    PersonUnlink {
         person_id: String,
     },
     /// These faces are this person. A face is one person's at most, so this takes it from anyone
@@ -379,6 +398,15 @@ fn to_op_unchecked(change: Change) -> Result<Op, CoreError> {
             album_id: check_album_id(&album_id)?,
             account_id,
         },
+        Change::AlbumGrantGroup { album_id, group_id } => Op::AlbumGrantGroup {
+            album_id: check_album_id(&album_id)?,
+            group_id,
+            level: "reader".to_string(),
+        },
+        Change::AlbumRevokeGroup { album_id, group_id } => Op::AlbumRevokeGroup {
+            album_id: check_album_id(&album_id)?,
+            group_id,
+        },
         Change::SetTitle { asset, title } => Op::FieldSet {
             asset,
             name: "title".to_string(),
@@ -429,6 +457,14 @@ fn to_op_unchecked(change: Change) -> Result<Op, CoreError> {
             Op::PersonMerge { person_id, into }
         }
         Change::PersonDelete { person_id } => Op::PersonDelete { person_id },
+        Change::PersonLink {
+            person_id,
+            member_id,
+        } => Op::PersonLink {
+            person_id,
+            member_id,
+        },
+        Change::PersonUnlink { person_id } => Op::PersonUnlink { person_id },
         Change::FaceAssign { person_id, faces } => Op::FaceAssign {
             person_id,
             faces: check_faces(&faces)?,
@@ -551,6 +587,14 @@ mod tests {
                 album_id: "al_1".into(),
                 account_id: "acc".into(),
             },
+            Change::AlbumGrantGroup {
+                album_id: "al_1".into(),
+                group_id: ID.into(),
+            },
+            Change::AlbumRevokeGroup {
+                album_id: "al_1".into(),
+                group_id: ID.into(),
+            },
             Change::SetTitle {
                 asset: "a0".into(),
                 title: "T".into(),
@@ -583,6 +627,13 @@ mod tests {
                 into: "P2".into(),
             },
             Change::PersonDelete {
+                person_id: "P1".into(),
+            },
+            Change::PersonLink {
+                person_id: "P1".into(),
+                member_id: ID.into(),
+            },
+            Change::PersonUnlink {
                 person_id: "P1".into(),
             },
             Change::FaceAssign {
@@ -719,6 +770,78 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn a_person_link_and_unlink_and_a_group_grant_and_revoke_send_their_operation_and_arguments() {
+        let link = Change::PersonLink {
+            person_id: "P1".into(),
+            member_id: ID.into(),
+        };
+        let v: Value =
+            serde_json::from_str(&change_body(ID.into(), link.clone()).unwrap()).unwrap();
+        assert_eq!(v["op"], "person.link");
+        assert_eq!(v["args"], json!({"person_id": "P1", "member_id": ID}));
+        assert_eq!(
+            change_path("main".into(), link).unwrap(),
+            "api/v1/libraries/main/ops"
+        );
+
+        let unlink = Change::PersonUnlink {
+            person_id: "P1".into(),
+        };
+        let v: Value =
+            serde_json::from_str(&change_body(ID.into(), unlink.clone()).unwrap()).unwrap();
+        assert_eq!(v["op"], "person.unlink");
+        assert_eq!(v["args"], json!({"person_id": "P1"}));
+        assert_eq!(
+            change_path("main".into(), unlink).unwrap(),
+            "api/v1/libraries/main/ops"
+        );
+
+        let grant = Change::AlbumGrantGroup {
+            album_id: "al_1".into(),
+            group_id: "G1".into(),
+        };
+        let v: Value =
+            serde_json::from_str(&change_body(ID.into(), grant.clone()).unwrap()).unwrap();
+        assert_eq!(v["op"], "album.grant_group");
+        assert_eq!(v["args"]["album_id"], "al_1");
+        assert_eq!(v["args"]["group_id"], "G1");
+        assert_eq!(v["args"]["level"], "reader");
+        assert_eq!(
+            change_path("main".into(), grant).unwrap(),
+            "api/v1/libraries/main/ops"
+        );
+
+        let revoke = Change::AlbumRevokeGroup {
+            album_id: "al_1".into(),
+            group_id: "G1".into(),
+        };
+        let v: Value =
+            serde_json::from_str(&change_body(ID.into(), revoke.clone()).unwrap()).unwrap();
+        assert_eq!(v["op"], "album.revoke_group");
+        assert_eq!(v["args"], json!({"album_id": "al_1", "group_id": "G1"}));
+        assert_eq!(
+            change_path("main".into(), revoke).unwrap(),
+            "api/v1/libraries/main/ops"
+        );
+    }
+
+    #[test]
+    fn a_bad_album_id_in_a_group_grant_or_revoke_is_refused() {
+        for bad in ["", "a b", "a/b"] {
+            let grant = Change::AlbumGrantGroup {
+                album_id: bad.into(),
+                group_id: "G1".into(),
+            };
+            assert!(change_body(ID.into(), grant).is_err(), "{bad:?}");
+            let revoke = Change::AlbumRevokeGroup {
+                album_id: bad.into(),
+                group_id: "G1".into(),
+            };
+            assert!(change_body(ID.into(), revoke).is_err(), "{bad:?}");
+        }
     }
 
     #[test]
