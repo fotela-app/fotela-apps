@@ -63,10 +63,11 @@ struct WaitingView: View {
                 .buttonStyle(.glass).padding(.bottom, 8)
             }
         }
-        .confirmationDialog("Leave out \(selection.count) photos?", isPresented: $leaving, titleVisibility: .visible) {
+        .confirmationDialog(selection.count == 1 ? "Leave out this photo?" : "Leave out \(selection.count) photos?",
+                            isPresented: $leaving, titleVisibility: .visible) {
             Button("Leave out", role: .destructive) { run(ids: Array(selection.ids), letIn: false) }
         } message: {
-            Text("They go to the trash.")
+            Text(selection.count == 1 ? "It goes to the trash." : "They go to the trash.")
         }
         .task(id: state.generation) {
             if !selection.on { selection.start() }
@@ -116,7 +117,8 @@ struct WaitingView: View {
                     else { _ = try await client.leaveOut(albumId, ids: part) }
                 }
                 selection.start()
-                state.changed()
+                // A photo let in joins the library's counts: read them again, as a change does.
+                await state.refresh()
                 await load()
             } catch {
                 refuse(error)
