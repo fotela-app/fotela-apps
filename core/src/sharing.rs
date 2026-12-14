@@ -147,7 +147,9 @@ struct RawAccess {
     groups: Vec<RawAccessGroup>,
 }
 
-/// Reads `{"albums": [...], "libraries": [...]}` of what is shared with this account.
+/// Reads `{"albums": [...], "libraries": [...]}` of what is shared with this account. The server
+/// lists the libraries the account owns there too, at level `owner`: they are its own, not shared
+/// with it, and cannot be left, so they are left out (and their `new` with them).
 #[uniffi::export]
 pub fn read_shared_lists(json: String) -> Result<SharedLists, crate::CoreError> {
     let raw: RawShared = read(&json)?;
@@ -166,6 +168,7 @@ pub fn read_shared_lists(json: String) -> Result<SharedLists, crate::CoreError> 
         libraries: raw
             .libraries
             .into_iter()
+            .filter(|l| l.level != "owner")
             .map(|l| SharedLibrary {
                 slug: l.slug,
                 name: l.name,
@@ -327,6 +330,17 @@ mod tests {
             r#"{"albums":[{"album_id":"A1","title":"Trip","count":3,"new":false}],"libraries":[{"slug":"family","name":"Family","level":"owner","new":false}]}"#.into(),
         )
         .unwrap();
+        assert!(!any_new(lists));
+    }
+
+    #[test]
+    fn a_library_the_account_owns_is_not_listed_as_shared_and_its_new_does_not_count() {
+        let lists = read_shared_lists(
+            r#"{"albums":[],"libraries":[{"slug":"family","name":"Family","level":"reader","new":false},{"slug":"mine","name":"Mine","level":"owner","new":true}]}"#.into(),
+        )
+        .unwrap();
+        assert_eq!(lists.libraries.len(), 1);
+        assert_eq!(lists.libraries[0].slug, "family");
         assert!(!any_new(lists));
     }
 

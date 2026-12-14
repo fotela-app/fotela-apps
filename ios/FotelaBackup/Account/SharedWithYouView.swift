@@ -92,6 +92,8 @@ struct SharedWithYouView: View {
         } label: {
             Label("Leave", systemImage: "rectangle.portrait.and.arrow.right")
         }
+        // The app's tint would otherwise colour the swipe action green.
+        .tint(Palette.danger)
     }
 
     private func leave(_ what: Leaving) {
