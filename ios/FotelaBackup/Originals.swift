@@ -41,6 +41,28 @@ enum Originals {
         return (writing.hasher.finish(), writing.bytes)
     }
 
+    /// The resource's content hash, read without keeping the bytes, and only if the phone holds the
+    /// file: nothing is downloaded from iCloud. Cancelling the task stops the read.
+    static func hash(_ resource: PHAssetResource) async throws -> String {
+        let hasher = ContentHasher()
+        let options = PHAssetResourceRequestOptions()
+        options.isNetworkAccessAllowed = false
+        let manager = PHAssetResourceManager.default()
+        let request = Mutex<PHAssetResourceDataRequestID?>(nil)
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (done: CheckedContinuation<String, Error>) in
+                let id = manager.requestData(for: resource, options: options) { data in
+                    hasher.update(bytes: data)
+                } completionHandler: { error in
+                    if let error { done.resume(throwing: error) } else { done.resume(returning: hasher.finish()) }
+                }
+                request.withLock { $0 = id }
+            }
+        } onCancel: {
+            if let id = request.withLock({ $0 }) { manager.cancelDataRequest(id) }
+        }
+    }
+
     /// The pieces Photos hands over, one after another: written, counted and hashed. After the
     /// first failure to write, the rest are dropped and the failure is the answer.
     private final class Writing: @unchecked Sendable {

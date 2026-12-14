@@ -28,6 +28,10 @@ struct StatusSnapshot: Sendable {
     var backlogLeft: Int?
     /// The photos on the list of waiting ones, each looked at: for the log line only.
     var pending = 0
+    /// The event log's key of every file the server has (`Ledger.filesOnServer`).
+    var onServer: Set<String> = []
+    /// The server's asset id of those files where an answer named it (`Ledger.serverAssets`).
+    var serverAssets: [String: String] = [:]
 }
 
 @MainActor
@@ -40,6 +44,8 @@ final class AppModel {
     var events: [Event] = []
     var problem: String?
     var busy = false
+    /// Whether the sheet that sets up sync (log in, then which photos) is open.
+    var setupOpen = false
     /// The server no longer accepts this phone's token (an upload or the app's check was answered
     /// `log_in`), and the person has not logged in again since. From the event log.
     var needsLogin = false
@@ -48,6 +54,11 @@ final class AppModel {
     /// with the server first; otherwise the job loop hands them to the system. Nil before they
     /// are listed, and with scope "from now".
     var backlogLeft: Int?
+    /// The event log's key of every file the server has, for the marks on the phone's photos.
+    private(set) var onServer: Set<String> = []
+    /// The server's asset id of each of the phone's files whose upload or check named one, by the
+    /// file's key: how a phone photo opened in the viewer finds its copy on the server.
+    private(set) var serverAssets: [String: String] = [:]
     /// Whether the app is in the foreground now.
     private var active = false
     private var heartbeat: Task<Void, Never>?
@@ -471,6 +482,8 @@ final class AppModel {
         events = read.events
         needsLogin = read.needsLogin
         status = read.status
+        if onServer != read.onServer { onServer = read.onServer }
+        if serverAssets != read.serverAssets { serverAssets = read.serverAssets }
         if let left = read.backlogLeft { backlogLeft = left }
         let left = photosLeft
         if runTotal == 0 && left > 0 { runStartDone = ForegroundUpload.shared.photosDone }
@@ -491,12 +504,15 @@ final class AppModel {
         let ledger = Ledger(events: events)
         var read = StatusSnapshot(photoAccess: photoAccess, backgroundOn: PHPhotoLibrary.shared().uploadJobExtensionEnabled,
                                   events: events, needsLogin: ledger.needsLogin() != nil)
+        read.onServer = Set(ledger.filesOnServer())
+        read.serverAssets = ledger.serverAssets()
         var st = BackupStatus()
         st.lastReached = ledger.lastReached()
         st.failures = ledger.failures()
         st.lastWake = events.last { $0.kind == .wake }?.t
-        guard photoAccess == .authorized else { read.status = st; return read }
+        // From the log alone: with only some photos allowed, a server that does not answer still shows.
         st.unreachable = ledger.unreachable()
+        guard photoAccess == .authorized else { read.status = st; return read }
         var ids: [String]
         if #available(iOS 26.5, *) {
             ids = []
@@ -599,8 +615,6 @@ extension AppModel {
         guard !loggedIn, let text = ProcessInfo.processInfo.environment["FOTELA_DEBUG_LOGIN"] else { return }
         let parts = text.split(separator: " ").map(String.init)
         guard parts.count == 3 else { return }
-        // The setup screen would stay up over the tabs.
-        UserDefaults.standard.set(true, forKey: "setup.notNow")
         await logIn(server: parts[0], login: parts[1], password: parts[2])
         chooseScope(.everything)
     }
