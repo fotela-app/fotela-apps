@@ -88,8 +88,11 @@ final class LibraryState {
             administrator = false
             loadedOnce = false
             problem = nil
-            // Logged out: the answers waiting are nobody's to send.
+            // Logged out: the answers waiting are nobody's to send, and the library chosen to
+            // view was that account's; the next one starts on its own backup library.
             outbox.clear()
+            chosen = ""
+            chosenNow = ""
             return
         }
         backupSlug = settings.slug
