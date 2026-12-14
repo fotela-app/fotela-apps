@@ -25,9 +25,20 @@ the server's answer headers are read only from 26.4). Two targets:
     view, and Select (or "Select day") to share originals, add to an album, favourite, tag or
     move to the trash. A tap there opens the server's viewer: it swipes, zooms, plays videos and
     Live Photos from `/o/`, and its Details sheet changes the title and the time taken.
-  - **Albums**: Favourites and the albums, one album with Rename, Delete, Remove from album and
-    its sharing sheet (shown to everyone or to chosen people); then Shown to you, Tags, No date
-    and Trash (restore only: nothing is deleted for good from the phone).
+  - **Albums**: the People strip when the library finds faces, Favourites and the albums, one
+    album with Rename, Delete, Remove from album and its sharing sheet (shown to everyone, to
+    chosen people or to groups, and a collect link: anyone with it adds photos without an
+    account, which wait until someone who may change the library lets them in or leaves them out
+    to the Trash); then Shared with you, Tags, No date and Trash (restore only: nothing is
+    deleted for good from the phone). A person in photos can be linked to a member of the family.
+  - **Family & friends** (from the account sheet, for every account): the people on the server
+    and the family's members without an account, with their relationship to you and a filter by
+    group. An administrator invites (a link and its QR code, shown again until it is taken back
+    or used), and for each account changes the role and the end date, turns it off and on, makes
+    a reset link and removes it, choosing who takes the libraries it owned. A library's row in
+    the account sheet shares it with people and groups; Shared with you lists what others share
+    with this account, marks what is new and leaves it. After the first login, "Is one of these
+    you?" offers the people the library found, once.
   - **Search**: the names of tags, albums and months, matched on the phone (the server has no
     search route).
   - The avatar opens the account sheet: the backup's state and switches, the library viewed, the
@@ -94,6 +105,22 @@ the app open, once it answered again. Not yet: scrolling and the month scrubber 
 (iCloud-only originals, tens of thousands of photos), the in-app request for access, access
 limited to some photos, Share from the phone's viewer, the title menu and logging out tapped by
 hand.
+
+Family and friends, sharing and collect links were walked through in the iOS 27.2 simulator
+(light, Debug build) against a local server with three accounts, faces on, and synthetic
+pictures: "Is one of these you?" after the first login; the family list with its group filter;
+an invitation made (QR code and link), shown again and taken back, and one joined; an account
+turned off and on, a reset link made, an end date shown; a library shared with a group, seen as
+another account in Shared with you with its dot, and left; a person in photos shown linked to a
+member and then unlinked; a collect link made, two photos added as a guest, one let in, one left
+out to the Trash, the link switched off and the guest refused. In dark mode the family list and
+one person read well. Not yet: anything on a phone; the pop-up menus (relationship, role, end
+date, a person's "Who is this?") and the half-height sheets (choosing who takes a removed
+account's libraries, picking a group to share with), which the simulator window used could not
+tap, so linking a person and removing an account were done through the server; refusing to leave
+the library the phone syncs to; joining in Safari. Text keeps fixed sizes throughout the app, as
+before; at the largest accessibility size the system-drawn parts of the new lists (pickers, list
+chevrons, plain buttons) grow while the rest does not.
 
 Known gap: with access limited to selected photos and "everything", the older photos are listed
 once, from those selected then. Photos selected later, or full access granted later, do not add
