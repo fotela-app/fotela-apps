@@ -73,7 +73,7 @@ struct AlbumsTab: View {
     private var lists: some View {
         VStack(spacing: 0) {
             if sharedCount > 0 {
-                NavigationLink { SharedAlbumsView(state: state) } label: { row("person.2", "Shown to you", sharedCount) }
+                NavigationLink { SharedWithYouView(state: state) } label: { row("person.2", "Shared with you", sharedCount) }
                 divider
             }
             NavigationLink { TagsView(state: state) } label: { row("tag", "Tags", tagCount) }
@@ -106,7 +106,8 @@ struct AlbumsTab: View {
         guard let client = state.client else { return }
         do {
             // Albums shown to this account are there even without a library of its own.
-            sharedCount = try await client.shared().count
+            let shared = try await client.sharedLists()
+            sharedCount = shared.libraries.count + shared.albums.count
             guard let slug = state.slug else {
                 albums = []
                 problem = nil

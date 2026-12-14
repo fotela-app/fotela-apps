@@ -23,6 +23,7 @@ struct FotelaBackupApp: App {
     @State private var state = LibraryState()
     @Environment(\.scenePhase) private var phase
     @State private var tab = "photos"
+    @State private var askingWho = false
 
     var body: some Scene {
         WindowGroup {
@@ -54,6 +55,14 @@ struct FotelaBackupApp: App {
                 }
             }
             .sheet(isPresented: $model.setupOpen) { SyncSetupSheet(model: model) }
+            .sheet(isPresented: $askingWho) {
+                IsThisYouView(state: state, onDone: {
+                    askingWho = false
+                    state.changed()
+                })
+                .presentationDetents([.large])
+            }
+            .task(id: state.generation) { await askWhoYouAre() }
             .tint(Palette.accent)
             #if DEBUG
             .task { await model.debugLogIn() }
@@ -70,5 +79,20 @@ struct FotelaBackupApp: App {
             default: break
             }
         }
+    }
+}
+
+extension FotelaBackupApp {
+    /// After the first login on this phone: asks once which face is the person's own, when there
+    /// are named faces and none is linked to the account.
+    private func askWhoYouAre() async {
+        guard model.asksWhoYouAre, let client = state.client, !state.libraries.isEmpty else { return }
+        model.asksWhoYouAre = false
+        guard let family = try? await client.family() else { return }
+        var people: [NamedPerson] = []
+        for info in state.libraries where ["writer", "owner"].contains(info.level) {
+            if let found = try? await client.namedPeople(slug: info.slug) { people += found }
+        }
+        if asksWhoYouAre(me: family.me, people: people) { askingWho = true }
     }
 }

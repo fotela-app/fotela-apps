@@ -1,4 +1,280 @@
 import SwiftUI
 
-/// Placeholder: brief 10 fills it.
-struct PersonLinkView: View { let state: LibraryState; let person: NamedPerson; var body: some View { Text("Who is this?") } }
+/// Who a person in photos is: the family member they are linked to, whether that member is
+/// remembered, and the same person in the other libraries. Whoever may change the library links
+/// and unlinks; a reader sees it as it is.
+struct PersonLinkView: View {
+    let state: LibraryState
+    let person: NamedPerson
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var family: Family?
+    /// The people of the other libraries, with the library each came from.
+    @State private var elsewhere: [(library: LibraryInfo, person: NamedPerson)] = []
+    @State private var elsewhereAll: [String: [NamedPerson]] = [:]
+    @State private var shown: NamedPerson?
+    @State private var problem: String?
+    @State private var busy = false
+
+    private var current: NamedPerson { shown ?? person }
+    private var libraryName: String { state.current?.name ?? "this library" }
+    private var member: FamilyMember? {
+        guard let id = current.member?.memberId else { return nil }
+        return family?.members.first { $0.memberId == id }
+    }
+    private var others: [LibraryInfo] { state.libraries.filter { $0.slug != state.slug } }
+    private var writableOthers: [LibraryInfo] { others.filter { ["writer", "owner"].contains($0.level) } }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                head
+                Section {
+                    accountRow
+                    if let line = relationLine {
+                        Text(line).font(.system(size: 15)).foregroundStyle(Palette.muted)
+                    }
+                }
+                if let member, !member.hasAccount {
+                    Section {
+                        Toggle("In memory", isOn: Binding(get: { member.memorial }, set: { remember($0) }))
+                            .disabled(!state.canWrite || busy)
+                    } footer: {
+                        Text("Left out of “On this day” unless you ask")
+                    }
+                    Section {
+                        Text("No account is fine: a child, a grandparent, someone who is gone. With one, the person shows the account’s name and picture in every library, and \(member.name) is asked before anyone else renames them.")
+                            .font(.system(size: 14)).foregroundStyle(Palette.muted)
+                    }
+                }
+                if current.member != nil, !elsewhere.isEmpty || (state.canWrite && !writableOthers.isEmpty) {
+                    Section("The same person elsewhere") {
+                        ForEach(elsewhere, id: \.person.personId) { row in
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(row.person.name).foregroundStyle(Palette.ink)
+                                    Text("\(row.library.name) · \(FaceWords.photos(row.person.faces))")
+                                        .font(.system(size: 13)).foregroundStyle(Palette.muted)
+                                }
+                                Spacer()
+                                if ["writer", "owner"].contains(row.library.level) {
+                                    Button("Unlink") { unlinkElsewhere(row.library, row.person) }
+                                        .disabled(busy)
+                                        .accessibilityLabel("Unlink \(row.person.name) in \(row.library.name)")
+                                }
+                            }
+                        }
+                        if state.canWrite, !writableOthers.isEmpty {
+                            NavigationLink("Link a person from another library") {
+                                libraryChoice
+                            }
+                        }
+                    }
+                }
+                if let problem {
+                    Section { Text(problem).font(.system(size: 14)).foregroundStyle(Palette.danger) }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(Palette.bg)
+            .navigationTitle("Who is this?")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } }
+            }
+            .task(id: "\(state.generation)/\(state.slug ?? "")/\(person.personId)") { await load() }
+        }
+    }
+
+    private var head: some View {
+        HStack(spacing: 14) {
+            FaceCrop(face: current.cover, thumbnails: state.thumbnails, size: 88)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(current.name).font(.system(size: 22, weight: .bold)).foregroundStyle(Palette.ink)
+                Text("\(FaceWords.photos(current.faces)) in \(libraryName)")
+                    .font(.system(size: 14)).foregroundStyle(Palette.muted)
+            }
+        }
+        .listRowBackground(Color.clear)
+    }
+
+    private var relationLine: String? {
+        guard let m = current.member, let word = relationWord(relation: m.relation, gender: m.gender) else { return nil }
+        return "To you, your \(word.lowercased())"
+    }
+
+    @ViewBuilder private var accountRow: some View {
+        if state.canWrite {
+            NavigationLink {
+                memberChoice
+            } label: { accountLabel }
+        } else {
+            accountLabel
+        }
+    }
+
+    private var accountLabel: some View {
+        HStack {
+            Text("Account").foregroundStyle(Palette.ink)
+            Spacer()
+            Text(current.member?.name ?? "No one").foregroundStyle(Palette.muted)
+        }
+    }
+
+    /// The family members: those with an account first, then the others, by name; and "No one".
+    private var memberChoice: some View {
+        let members = (family?.members ?? []).sorted {
+            $0.hasAccount != $1.hasAccount ? $0.hasAccount
+                : $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+        }
+        return List {
+            Button {
+                unlink()
+            } label: {
+                HStack {
+                    Text("No one").foregroundStyle(Palette.ink)
+                    Spacer()
+                    if current.member == nil { Image(systemName: "checkmark").foregroundStyle(Palette.accent) }
+                }
+            }
+            ForEach(members, id: \.memberId) { m in
+                Button {
+                    link(m.memberId)
+                } label: {
+                    HStack {
+                        MemberAvatar(client: state.client, name: m.name, memberId: m.memberId,
+                                     hasPicture: m.hasPicture, size: 32)
+                        Text(m.name).foregroundStyle(Palette.ink)
+                        Spacer()
+                        if current.member?.memberId == m.memberId {
+                            Image(systemName: "checkmark").foregroundStyle(Palette.accent)
+                        }
+                    }
+                }
+            }
+        }
+        .disabled(busy)
+        .navigationTitle("Account")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var libraryChoice: some View {
+        List(writableOthers, id: \.slug) { library in
+            NavigationLink(library.name) { personChoice(library) }
+        }
+        .navigationTitle("Library")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func personChoice(_ library: LibraryInfo) -> some View {
+        let free = (elsewhereAll[library.slug] ?? []).filter { $0.member == nil }
+        return List {
+            if free.isEmpty {
+                Text("No one there is left to link.").foregroundStyle(Palette.muted)
+            }
+            ForEach(free, id: \.personId) { theirs in
+                Button {
+                    linkElsewhere(library, theirs)
+                } label: {
+                    HStack {
+                        FaceCrop(face: theirs.cover, thumbnails: state.viewing(library.slug).thumbnails, size: 40)
+                        Text(theirs.name).foregroundStyle(Palette.ink)
+                    }
+                }
+            }
+        }
+        .disabled(busy)
+        .navigationTitle(library.name)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func load() async {
+        guard let client = state.client, let slug = state.slug else { return }
+        do {
+            family = try await client.family()
+            if let fresh = try await client.namedPeople(slug: slug).first(where: { $0.personId == person.personId }) {
+                shown = fresh
+            }
+            var all: [String: [NamedPerson]] = [:]
+            var rows: [(library: LibraryInfo, person: NamedPerson)] = []
+            for library in others {
+                // A library whose people cannot be read adds none.
+                guard let people = try? await client.namedPeople(slug: library.slug) else { continue }
+                all[library.slug] = people
+                if let id = shown?.member?.memberId ?? person.member?.memberId {
+                    rows += people.filter { $0.member?.memberId == id }.map { (library, $0) }
+                }
+            }
+            elsewhereAll = all
+            elsewhere = rows
+        } catch is CancellationError {
+            return
+        } catch {
+            fail(error)
+        }
+    }
+
+    private func link(_ memberId: String) {
+        send(.personLink(personId: person.personId, memberId: memberId), on: state)
+    }
+
+    private func unlink() {
+        send(.personUnlink(personId: person.personId), on: state)
+    }
+
+    private func linkElsewhere(_ library: LibraryInfo, _ theirs: NamedPerson) {
+        guard let id = current.member?.memberId else { return }
+        send(.personLink(personId: theirs.personId, memberId: id), on: state.viewing(library.slug))
+    }
+
+    private func unlinkElsewhere(_ library: LibraryInfo, _ theirs: NamedPerson) {
+        send(.personUnlink(personId: theirs.personId), on: state.viewing(library.slug))
+    }
+
+    private func send(_ change: Change, on target: LibraryState) {
+        busy = true
+        problem = nil
+        Task {
+            do {
+                try await Changes.apply(change, state: target)
+                state.changed()
+            } catch {
+                fail(error)
+                await load()
+            }
+            busy = false
+        }
+    }
+
+    private func remember(_ value: Bool) {
+        guard let id = current.member?.memberId, let client = state.client else { return }
+        busy = true
+        problem = nil
+        Task {
+            do {
+                _ = try await client.changeMember(id, .memorial(value: value))
+            } catch {
+                fail(error)
+            }
+            family = try? await client.family()
+            busy = false
+        }
+    }
+
+    /// A refusal in words. The caller reads again what the server holds; `state.changed()` is not
+    /// called here, since the reading it starts would clear the words.
+    private func fail(_ error: Error) {
+        if let e = error as? ServerError {
+            switch e.status {
+            case 400: problem = "The server did not accept this link."
+            case 403: problem = "You cannot change this library."
+            case 404:
+                problem = "This person is no longer there."
+                dismiss()
+            default: problem = LibraryState.message(error)
+            }
+        } else {
+            problem = LibraryState.message(error)
+        }
+    }
+}

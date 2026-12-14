@@ -18,6 +18,7 @@ struct AlbumView: View {
     @State private var renaming = false
     @State private var newTitle = ""
     @State private var deleting = false
+    @State private var waiting: WaitingSummary?
 
     private struct Opened: Identifiable { let id = UUID(); let start: Int }
 
@@ -30,6 +31,17 @@ struct AlbumView: View {
                     Text(album?.title ?? "").font(.system(size: 28, weight: .bold)).foregroundStyle(Palette.ink)
                     if album != nil {
                         Text(summary).font(.system(size: 14)).foregroundStyle(Palette.muted).monospacedDigit()
+                    }
+                    if let waiting, waiting.count > 0, editable {
+                        NavigationLink {
+                            WaitingView(state: state, albumId: albumId)
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text(Self.waitingLine(waiting)).font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.accent)
+                                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.accent)
+                            }
+                        }
+                        .padding(.top, 2)
                     }
                     if let problem { Text(problem).font(.system(size: 14)).foregroundStyle(Palette.danger) }
                 }
@@ -101,6 +113,11 @@ struct AlbumView: View {
         .refreshable { await state.refresh() }
     }
 
+    private static func waitingLine(_ w: WaitingSummary) -> String {
+        let who = w.guests.joined(separator: ", ")
+        return w.count == 1 ? "1 photo from \(who) is waiting" : "\(w.count) photos from \(who) are waiting"
+    }
+
     private var summary: String {
         var parts = [DayHeading.items(items.count)]
         if let span = Self.span(items) { parts.append(span) }
@@ -137,6 +154,11 @@ struct AlbumView: View {
                 belongs = false
             }
             problem = nil
+            if belongs && state.canWrite {
+                waiting = waitingSummary(assets: (try? await client.waiting(albumId)) ?? [])
+            } else {
+                waiting = nil
+            }
         } catch is CancellationError {
             return
         } catch {

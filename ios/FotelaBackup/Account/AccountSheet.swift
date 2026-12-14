@@ -14,8 +14,8 @@ struct AccountSheet: View {
     @State private var askingScope = false
     @State private var askingForegroundScope = false
     @State private var askingLogOut = false
-    @State private var shared: [Album] = []
-    @State private var sharedProblem: String?
+    @State private var sharedCount = 0
+    @State private var sharedNew = false
 
     private var host: String { model.settings.map { $0.server.host() ?? $0.server.absoluteString } ?? "" }
 
@@ -23,7 +23,7 @@ struct AccountSheet: View {
         NavigationStack {
             List {
                 head
-                shownToYou
+                links
                 backup
                 library
                 server
@@ -53,12 +53,14 @@ struct AccountSheet: View {
     }
 
     private func loadShared() async {
-        guard let client = state.client else { shared = []; return }
+        guard let client = state.client else { sharedCount = 0; sharedNew = false; return }
         do {
-            shared = try await client.shared()
-            sharedProblem = nil
+            let lists = try await client.sharedLists()
+            sharedCount = lists.libraries.count + lists.albums.count
+            sharedNew = anyNew(lists: lists)
         } catch {
-            sharedProblem = LibraryState.message(error)
+            sharedCount = 0
+            sharedNew = false
         }
     }
 
@@ -70,6 +72,14 @@ struct AccountSheet: View {
             Avatar(name: name, size: 64)
                 .padding(.bottom, 8)
             Text(name).font(.system(size: 22, weight: .bold)).foregroundStyle(Palette.ink)
+            if state.client != nil {
+                NavigationLink {
+                    OwnNameView(state: state)
+                } label: {
+                    Text("Change your name").font(.system(size: 15)).foregroundStyle(Palette.accent)
+                }
+                .buttonStyle(.borderless)
+            }
             if let current = state.current {
                 Text(DayHeading.items(Int(current.dated) + Int(current.undated)))
                     .font(.system(size: 15)).foregroundStyle(Palette.muted).monospacedDigit()
@@ -136,27 +146,31 @@ struct AccountSheet: View {
         }
     }
 
-    // MARK: Shown to you
+    // MARK: Family and sharing
 
-    @ViewBuilder private var shownToYou: some View {
-        if !shared.isEmpty || sharedProblem != nil {
+    @ViewBuilder private var links: some View {
+        if state.client != nil {
             Section {
-                if !shared.isEmpty {
-                    NavigationLink {
-                        ShownToYouView(state: state, albums: shared)
-                    } label: {
-                        Text("Shown to you").font(.system(size: 20, weight: .bold)).foregroundStyle(Palette.ink)
-                    }
-                    ForEach(shared.prefix(2), id: \.albumId) { album in
-                        NavigationLink {
-                            AlbumView(state: state, albumId: album.albumId)
-                        } label: {
-                            SharedAlbumRow(state: state, album: album)
+                NavigationLink {
+                    FamilyView(state: state)
+                } label: {
+                    Label("Family & friends", systemImage: "person.2").foregroundStyle(Palette.ink)
+                }
+                NavigationLink {
+                    SharedWithYouView(state: state)
+                } label: {
+                    HStack {
+                        Label("Shared with you", systemImage: "rectangle.stack.badge.person.crop")
+                            .foregroundStyle(Palette.ink)
+                        Spacer()
+                        if sharedCount > 0 {
+                            Text("\(sharedCount)").foregroundStyle(Palette.muted).monospacedDigit()
+                        }
+                        if sharedNew {
+                            Circle().fill(Palette.accent).frame(width: 8, height: 8)
+                                .accessibilityLabel("New")
                         }
                     }
-                }
-                if let why = sharedProblem {
-                    Text(why).foregroundStyle(Palette.danger)
                 }
             }
         }
@@ -243,6 +257,13 @@ struct AccountSheet: View {
                     }
                 }
                 .accessibilityAddTraits(info.slug == state.slug ? .isSelected : [])
+            }
+            if let info = state.current, mayShareLibrary(level: info.level, administrator: state.administrator) {
+                NavigationLink {
+                    LibraryShareView(state: state, slug: info.slug)
+                } label: {
+                    Label("Share \(info.name)…", systemImage: "person.badge.plus").foregroundStyle(Palette.ink)
+                }
             }
         } header: {
             Text("Library")

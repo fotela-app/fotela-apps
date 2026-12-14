@@ -104,6 +104,9 @@ final class AppModel {
     /// Whether Apple's upload extension can send: it needs access to all photos and the switch on.
     var extensionUsable: Bool { photoAccess == .authorized && backgroundOn }
 
+    /// Set after a login on this phone; the app asks once who the person is, then clears it. Not saved.
+    var asksWhoYouAre = false
+
     func logIn(server text: String, login: String, password: String) async {
         busy = true
         defer { busy = false }
@@ -129,6 +132,7 @@ final class AppModel {
             needsLogin = false
             log(.loggedIn, "logged in as \(login), library \(library.slug)")
             refresh()
+            asksWhoYouAre = true
         } catch {
             problem = error.localizedDescription
         }

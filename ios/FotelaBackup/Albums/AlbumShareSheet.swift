@@ -10,6 +10,7 @@ struct AlbumShareSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var album: Album?
     @State private var people: [Person] = []
+    @State private var groups: [SharingGroup] = []
     @State private var problem: String?
     @State private var copying = false
 
@@ -60,6 +61,32 @@ struct AlbumShareSheet: View {
                     }
                     .background(Palette.field, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
+                if !groups.isEmpty {
+                    Text("Groups").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.muted)
+                        .padding(.top, 18).padding(.bottom, 6).padding(.horizontal, 4)
+                    VStack(spacing: 0) {
+                        ForEach(groups, id: \.groupId) { group in
+                            let on = album?.groups.contains { $0.groupId == group.groupId } ?? false
+                            Button { toggle(group, on: on) } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "person.3").font(.system(size: 16)).foregroundStyle(Palette.accent)
+                                        .frame(width: 32, height: 32).accessibilityHidden(true)
+                                    Text(group.name).foregroundStyle(Palette.ink)
+                                    Spacer()
+                                    Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                                        .font(.system(size: 22)).foregroundStyle(on ? Palette.accent : Palette.muted)
+                                }
+                                .padding(.horizontal, 16).padding(.vertical, 10)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(group.name)
+                            .accessibilityAddTraits(on ? .isSelected : [])
+                        }
+                    }
+                    .background(Palette.field, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+                CollectSection(state: state, client: client, albumId: albumId).padding(.top, 18)
                 Button { copying = true } label: {
                     Label("Send copies to another app", systemImage: "square.and.arrow.up").font(.system(size: 16, weight: .semibold))
                 }
@@ -79,6 +106,7 @@ struct AlbumShareSheet: View {
         do {
             album = try await client.album(albumId)
             people = try await client.people()
+            groups = try await client.groups()
             problem = nil
         } catch {
             problem = LibraryState.message(error)
@@ -92,6 +120,11 @@ struct AlbumShareSheet: View {
     private func toggle(_ person: Person, on: Bool) {
         send(on ? .albumRevoke(albumId: albumId, accountId: person.accountId)
                 : .albumGrant(albumId: albumId, accountId: person.accountId))
+    }
+
+    private func toggle(_ group: SharingGroup, on: Bool) {
+        send(on ? .albumRevokeGroup(albumId: albumId, groupId: group.groupId)
+                : .albumGrantGroup(albumId: albumId, groupId: group.groupId))
     }
 
     private func send(_ change: Change) {

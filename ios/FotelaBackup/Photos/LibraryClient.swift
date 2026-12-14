@@ -105,10 +105,6 @@ struct LibraryClient: Sendable {
         try readTrashPage(json: try await text(try trashPath(slug: slug, after: after, limit: 200)))
     }
 
-    func shared() async throws -> [Album] {
-        try readShared(json: try await text(sharedPath()))
-    }
-
     func people() async throws -> [Person] {
         try readPeople(json: try await text(peoplePath()))
     }

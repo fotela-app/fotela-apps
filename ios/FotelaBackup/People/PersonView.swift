@@ -20,6 +20,7 @@ struct PersonView: View {
     @State private var renaming = false
     @State private var newName = ""
     @State private var removing = false
+    @State private var linking = false
     /// Removal asked for: the photos are not read again, and the screen is left when it is done.
     @State private var leaving = false
 
@@ -75,6 +76,9 @@ struct PersonView: View {
                 }
             }
         }
+        .sheet(isPresented: $linking, onDismiss: { state.changed() }) {
+            if let person { PersonLinkView(state: state, person: person).presentationDetents([.large]) }
+        }
         .fullScreenCover(item: $opened) { o in
             if let v = ViewerView(items: items, start: o.start, state: state) { v }
         }
@@ -83,6 +87,17 @@ struct PersonView: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        if !leaving, !selection.on, !writer {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button("Who is this?", systemImage: "person.crop.circle.badge.questionmark") { linking = true }
+                } label: {
+                    Image(systemName: "ellipsis")
+                }
+                .buttonStyle(.glass).buttonBorderShape(.circle)
+                .accessibilityLabel("More actions")
+            }
+        }
         if writer, !leaving {
             if selection.on {
                 ToolbarItem(placement: .topBarTrailing) { Button("Cancel") { selection.end() } }
@@ -91,6 +106,7 @@ struct PersonView: View {
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
+                        Button("Who is this?", systemImage: "person.crop.circle.badge.questionmark") { linking = true }
                         Button("Rename", systemImage: "pencil") { newName = person?.name ?? ""; renaming = true }
                         if people.count >= 2 {
                             Button("Merge into…", systemImage: "arrow.trianglehead.merge") { merging = true }
@@ -116,6 +132,9 @@ struct PersonView: View {
                     if let person {
                         Text(FaceWords.photos(person.faces))
                             .font(.system(size: 14)).foregroundStyle(Palette.muted).monospacedDigit()
+                        if let line = memberLine(person) {
+                            Text(line).font(.system(size: 14)).foregroundStyle(Palette.muted)
+                        }
                     }
                 }
             }
@@ -124,6 +143,15 @@ struct PersonView: View {
             }
         }
         .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 10)
+    }
+
+    /// Who the person is: the member's name, what they are to the viewer, and that they have no account.
+    private func memberLine(_ person: NamedPerson) -> String? {
+        guard let member = person.member else { return nil }
+        var parts = [member.name]
+        if let word = relationWord(relation: member.relation, gender: member.gender) { parts.append("Your \(word.lowercased())") }
+        if !member.hasAccount { parts.append("No account") }
+        return parts.joined(separator: " · ")
     }
 
     private func load() async {
@@ -150,6 +178,9 @@ struct PersonView: View {
             do {
                 try await Changes.apply(.personRename(personId: id, name: name), state: state)
                 problem = nil
+            } catch let error as ServerError where error.status == 403 {
+                problem = person?.member.map { "Only \($0.name) can rename this person." }
+                    ?? LibraryState.message(error)
             } catch {
                 problem = LibraryState.message(error)
             }
