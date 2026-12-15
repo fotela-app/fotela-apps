@@ -18,8 +18,8 @@ struct CollectionView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: PictureRows.gap) {
                 VStack(alignment: .leading, spacing: 4) {
-                    if loaded { Text(DayHeading.items(items.count)).font(.system(size: 14)).foregroundStyle(Palette.muted).monospacedDigit() }
-                    if let problem { Text(problem).font(.system(size: 14)).foregroundStyle(Palette.danger) }
+                    if loaded { Text(DayHeading.items(items.count)).monospacedDigit().scaledFont(14).foregroundStyle(Palette.muted) }
+                    if let problem { Text(problem).scaledFont(14).foregroundStyle(Palette.danger) }
                 }
                 .padding(.horizontal, 16).padding(.bottom, 10)
                 if let thumbnails = state.thumbnails, width > 0 {

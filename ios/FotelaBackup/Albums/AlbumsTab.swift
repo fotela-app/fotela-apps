@@ -92,7 +92,7 @@ struct AlbumsTab: View {
 
     private func row(_ icon: String, _ title: String, _ count: Int) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: icon).font(.system(size: 18)).foregroundStyle(Palette.accent).frame(width: 28)
+            Image(systemName: icon).scaledFont(18).foregroundStyle(Palette.accent).frame(minWidth: 28)
             Text(title).foregroundStyle(Palette.ink)
             Spacer()
             Text("\(count.formatted())").foregroundStyle(Palette.muted).monospacedDigit()

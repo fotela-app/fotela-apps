@@ -28,22 +28,22 @@ struct AlbumView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: PictureRows.gap) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(album?.title ?? "").font(.system(size: 28, weight: .bold)).foregroundStyle(Palette.ink)
+                    Text(album?.title ?? "").scaledFont(28, weight: .bold).foregroundStyle(Palette.ink)
                     if album != nil {
-                        Text(summary).font(.system(size: 14)).foregroundStyle(Palette.muted).monospacedDigit()
+                        Text(summary).monospacedDigit().scaledFont(14).foregroundStyle(Palette.muted)
                     }
                     if let waiting, waiting.count > 0, editable {
                         NavigationLink {
                             WaitingView(state: state, albumId: albumId)
                         } label: {
                             HStack(spacing: 4) {
-                                Text(Self.waitingLine(waiting)).font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.accent)
-                                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.accent)
+                                Text(Self.waitingLine(waiting)).scaledFont(14, weight: .semibold).foregroundStyle(Palette.accent)
+                                Image(systemName: "chevron.right").scaledFont(12, weight: .semibold).foregroundStyle(Palette.accent)
                             }
                         }
                         .padding(.top, 2)
                     }
-                    if let problem { Text(problem).font(.system(size: 14)).foregroundStyle(Palette.danger) }
+                    if let problem { Text(problem).scaledFont(14).foregroundStyle(Palette.danger) }
                 }
                 .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 10)
                 if let thumbnails = state.thumbnails, width > 0 {
@@ -83,7 +83,7 @@ struct AlbumView: View {
         .safeAreaInset(edge: .bottom) {
             if selection.on {
                 Button { removeSelected() } label: {
-                    Label("Remove from album", systemImage: "minus.circle").font(.system(size: 17, weight: .semibold))
+                    Label("Remove from album", systemImage: "minus.circle").scaledFont(17, weight: .semibold)
                         .padding(.horizontal, 20).frame(minHeight: 50)
                 }
                 .buttonStyle(.glass).disabled(selection.count == 0)

@@ -52,12 +52,12 @@ struct AlbumCard: View {
             AlbumCover(item: cover, thumbnails: thumbnails)
                 .overlay(alignment: .bottomLeading) {
                     if favourites {
-                        Image(systemName: "heart.fill").font(.system(size: 16)).foregroundStyle(.white)
+                        Image(systemName: "heart.fill").font(.system(size: 16)).foregroundStyle(.white) // fixed: drawn over a cover photo
                             .shadow(color: .black.opacity(0.6), radius: 2, y: 1).padding(10)
                     }
                 }
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.ink).lineLimit(1)
+                Text(title).scaledFont(16, weight: .semibold).foregroundStyle(Palette.ink).lineLimit(1)
                 HStack(spacing: 4) {
                     Text(people.isEmpty ? "\(count.formatted())" : "\(count.formatted()) ·")
                     if !people.isEmpty {
@@ -65,7 +65,7 @@ struct AlbumCard: View {
                         Text(PeopleNames.short(people)).lineLimit(1)
                     }
                 }
-                .font(.system(size: 13)).foregroundStyle(Palette.muted).monospacedDigit()
+                .monospacedDigit().scaledFont(13).foregroundStyle(Palette.muted)
             }
         }
         .accessibilityElement(children: .combine)

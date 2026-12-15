@@ -28,7 +28,7 @@ struct WaitingView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: PictureRows.gap) {
-                if let problem { Text(problem).font(.system(size: 14)).foregroundStyle(Palette.danger).padding(.horizontal, 16).padding(.bottom, 6) }
+                if let problem { Text(problem).scaledFont(14).foregroundStyle(Palette.danger).padding(.horizontal, 16).padding(.bottom, 6) }
                 if loaded && assets.isEmpty {
                     Text("Nothing is waiting.").foregroundStyle(Palette.muted).padding(16)
                 }
@@ -36,7 +36,7 @@ struct WaitingView: View {
                     let all = groups
                     ForEach(all) { group in
                         if all.count > 1 {
-                            Text("From \(group.guest)").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
+                            Text("From \(group.guest)").scaledFont(15, weight: .semibold).foregroundStyle(Palette.ink)
                                 .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 4)
                         }
                         PictureRows(items: group.items, width: width, thumbnails: thumbnails, selection: selection) { item in
@@ -53,12 +53,9 @@ struct WaitingView: View {
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
             if !assets.isEmpty {
-                HStack(spacing: 10) {
-                    Button { run(ids: assets.map(\.id), letIn: true) } label: { glassLabel("Add all") }
-                    Button { run(ids: Array(selection.ids), letIn: true) } label: { glassLabel("Let in") }
-                        .disabled(selection.count == 0)
-                    Button { leaving = true } label: { glassLabel("Leave out") }
-                        .disabled(selection.count == 0)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { actions }
+                    VStack(spacing: 10) { actions }
                 }
                 .buttonStyle(.glass).padding(.bottom, 8)
             }
@@ -67,7 +64,7 @@ struct WaitingView: View {
                             isPresented: $leaving, titleVisibility: .visible) {
             Button("Leave out", role: .destructive) { run(ids: Array(selection.ids), letIn: false) }
         } message: {
-            Text(selection.count == 1 ? "It goes to the trash." : "They go to the trash.")
+            Text(selection.count == 1 ? "It is in the Trash for 30 days." : "They are in the Trash for 30 days.")
         }
         .task(id: state.generation) {
             if !selection.on { selection.start() }
@@ -75,8 +72,16 @@ struct WaitingView: View {
         }
     }
 
+    @ViewBuilder private var actions: some View {
+        Button { run(ids: assets.map(\.id), letIn: true) } label: { glassLabel("Add all") }
+        Button { run(ids: Array(selection.ids), letIn: true) } label: { glassLabel("Let in") }
+            .disabled(selection.count == 0)
+        Button { leaving = true } label: { glassLabel("Leave out") }
+            .disabled(selection.count == 0)
+    }
+
     private func glassLabel(_ text: String) -> some View {
-        Text(text).font(.system(size: 16, weight: .semibold)).padding(.horizontal, 8).frame(minHeight: 50)
+        Text(text).scaledFont(16, weight: .semibold).padding(.horizontal, 8).frame(minHeight: 50)
     }
 
     private func load() async {
