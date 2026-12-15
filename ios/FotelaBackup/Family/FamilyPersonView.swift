@@ -50,7 +50,10 @@ struct FamilyPersonView: View {
             } else if let account, let controls {
                 head(account)
                 Section {
-                    if let member {
+                    // Nobody is related to themselves: on their own page only "In photos" shows.
+                    if accountId == ownId {
+                        EmptyView()
+                    } else if let member {
                         Button { relating = true } label: { FamilyWords.relationRow(member) }
                             .foregroundStyle(Palette.ink)
                     } else {
