@@ -37,18 +37,19 @@ struct IsThisYouView: View {
                         .scaledFont(16).foregroundStyle(Palette.muted)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 14)], spacing: 14) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 10)], spacing: 10) {
                     ForEach(candidates) { c in tile(c) }
                 }
                 Text("You can change this later, under Family & friends.")
                     .scaledFont(14).foregroundStyle(Palette.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 if let problem {
                     Text(problem).scaledFont(14).foregroundStyle(Palette.danger)
                 }
                 Spacer()
                 Button(busy ? "Saving…" : "That’s me") { confirm() }
                     .buttonStyle(.wideFill).disabled(chosen == nil || busy)
-                Button("None of these") { onDone() }.buttonStyle(.widePlain).disabled(busy)
+                Button("None of these") { onDone() }.buttonStyle(.wideSoft).disabled(busy)
             }
         }
         .padding(20)
@@ -64,14 +65,20 @@ struct IsThisYouView: View {
         return Button {
             chosen = c.id
         } label: {
-            VStack(spacing: 6) {
-                FaceCrop(face: c.person.cover, thumbnails: state.viewing(c.library.slug).thumbnails, size: 96)
-                    .padding(3)
-                    .overlay { Circle().strokeBorder(on ? Palette.accent : Color.clear, lineWidth: 3) }
+            // A card each; the chosen one tinted and outlined.
+            VStack(spacing: 4) {
+                FaceCrop(face: c.person.cover, thumbnails: state.viewing(c.library.slug).thumbnails, size: 72)
+                    .padding(.bottom, 4)
                 Text(name).scaledFont(15, weight: .semibold).foregroundStyle(Palette.ink).lineLimit(2).multilineTextAlignment(.center)
                 Text(FaceWords.photos(c.person.faces)).scaledFont(13).foregroundStyle(Palette.muted)
             }
-            .frame(minWidth: 44, minHeight: 44)
+            .padding(.vertical, 14).padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(on ? Palette.tint : Palette.field, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(on ? Palette.accent : Color.clear, lineWidth: 2)
+            }
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)

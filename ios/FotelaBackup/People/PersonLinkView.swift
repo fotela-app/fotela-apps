@@ -15,6 +15,7 @@ struct PersonLinkView: View {
     @State private var shown: NamedPerson?
     @State private var problem: String?
     @State private var busy = false
+    @State private var relating = false
 
     private var current: NamedPerson { shown ?? person }
     private var libraryName: String { state.current?.name ?? "this library" }
@@ -31,24 +32,14 @@ struct PersonLinkView: View {
                 head
                 Section {
                     accountRow
-                    if let line = relationLine {
-                        Text(line).scaledFont(15).foregroundStyle(Palette.muted)
-                    }
-                }
-                if let member, !member.hasAccount {
-                    Section {
-                        Toggle("In memory", isOn: Binding(get: { member.memorial }, set: { remember($0) }))
-                            .disabled(!state.canWrite || busy)
-                    } footer: {
-                        Text("Left out of “On this day” unless you ask")
-                    }
-                    Section {
-                        Text("No account is fine: a child, a grandparent, someone who is gone. With one, the person shows the account’s name and picture in every library, and \(member.name) is asked before anyone else renames them.")
-                            .scaledFont(14).foregroundStyle(Palette.muted)
-                    }
+                    // What they are to you, unless they are you.
+                    if let member, member.memberId != family?.me { relationRow(member) }
+                    if let member, !member.hasAccount { memoryRow(member) }
+                } footer: {
+                    Text("No account is fine: a child, a grandparent, someone who is gone. With one, the person shows the account’s name and picture in every library, and \(member?.name ?? current.name) is asked before anyone else renames them.")
                 }
                 if current.member != nil, !elsewhere.isEmpty || (state.canWrite && !writableOthers.isEmpty) {
-                    Section("The same person elsewhere") {
+                    Section {
                         ForEach(elsewhere, id: \.person.personId) { row in
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
@@ -65,10 +56,14 @@ struct PersonLinkView: View {
                             }
                         }
                         if state.canWrite, !writableOthers.isEmpty {
-                            NavigationLink("Link a person from another library") {
-                                libraryChoice
+                            NavigationLink { libraryChoice } label: {
+                                Text("Link a person from another library").foregroundStyle(Palette.accent)
                             }
+                            .navigationLinkIndicatorVisibility(.hidden)
                         }
+                    } header: {
+                        Text("The same person elsewhere")
+                            .scaledFont(20, weight: .semibold).foregroundStyle(Palette.muted).textCase(nil)
                     }
                 }
                 if let problem {
@@ -76,7 +71,15 @@ struct PersonLinkView: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            .contentMargins(.top, 0, for: .scrollContent)
+            .listSectionSpacing(22)
             .background(Palette.bg)
+            .sheet(isPresented: $relating) {
+                if let member {
+                    RelationSheet(state: state, memberId: member.memberId, name: member.name, family: $family)
+                        .presentationDetents([.medium, .large])
+                }
+            }
             .navigationTitle("Who is this?")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -87,20 +90,49 @@ struct PersonLinkView: View {
     }
 
     private var head: some View {
-        HStack(spacing: 14) {
-            FaceCrop(face: current.cover, thumbnails: state.thumbnails, size: 88)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(current.name).scaledFont(22, weight: .bold).foregroundStyle(Palette.ink)
-                Text("\(FaceWords.photos(current.faces)) in \(libraryName)")
-                    .scaledFont(14).foregroundStyle(Palette.muted)
-            }
+        VStack(spacing: 4) {
+            FaceCrop(face: current.cover, thumbnails: state.thumbnails, size: 96)
+                .padding(.bottom, 8)
+            Text(current.name).scaledFont(24, weight: .bold).foregroundStyle(Palette.ink)
+            Text("\(FaceWords.photos(current.faces)) in \(libraryName)")
+                .scaledFont(15).foregroundStyle(Palette.muted)
         }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
         .listRowBackground(Color.clear)
     }
 
-    private var relationLine: String? {
-        guard let m = current.member, let word = relationWord(relation: m.relation, gender: m.gender) else { return nil }
-        return "To you, your \(word.lowercased())"
+    /// "To you, your" and the word; it opens the choice of words.
+    private func relationRow(_ member: FamilyMember) -> some View {
+        Button { relating = true } label: {
+            HStack {
+                Text("To you, your").foregroundStyle(Palette.ink)
+                Spacer()
+                Text(relationWord(relation: member.relation, gender: member.gender) ?? "Not set").foregroundStyle(Palette.muted)
+                Image(systemName: "chevron.right").scaledFont(13, weight: .semibold)
+                    .foregroundStyle(Palette.muted).accessibilityHidden(true)
+            }
+        }
+        .disabled(busy)
+    }
+
+    /// "In memory", ticked in a square.
+    private func memoryRow(_ member: FamilyMember) -> some View {
+        Button { remember(!member.memorial) } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("In memory").foregroundStyle(Palette.ink)
+                    Text("Left out of “On this day” unless you ask").scaledFont(13).foregroundStyle(Palette.muted)
+                }
+                Spacer()
+                Image(systemName: member.memorial ? "checkmark.square.fill" : "square")
+                    .scaledFont(24).foregroundStyle(member.memorial ? Palette.accent : Palette.muted)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .disabled(!state.canWrite || busy)
+        .accessibilityValue(member.memorial ? "On" : "Off")
     }
 
     @ViewBuilder private var accountRow: some View {

@@ -20,7 +20,8 @@ struct AccountSheet: View {
     @State private var editingName = false
     #if DEBUG
     /// For runs on the simulator without touching the screen: `FOTELA_DEBUG_OPEN` names a page to
-    /// open over the sheet (family, shared, devices, share:<library slug>, person:<account id>, invite).
+    /// open over the sheet (family, shared, devices, share:<library slug>, person:<account id>, invite,
+    /// review, isthisyou, link: the first named person's "Who is this?").
     @State private var debugOpen = ProcessInfo.processInfo.environment["FOTELA_DEBUG_OPEN"]
     #endif
 
@@ -77,6 +78,9 @@ struct AccountSheet: View {
         else if name == "devices" { DevicesView(model: model) }
         else if name.hasPrefix("share:") { LibraryShareView(state: state, slug: String(name.dropFirst(6))) }
         else if name.hasPrefix("person:") { FamilyPersonView(state: state, accountId: String(name.dropFirst(7))) }
+        else if name == "review" { ReviewView(state: state) }
+        else if name == "isthisyou" { IsThisYouView(state: state, onDone: { debugOpen = nil }) }
+        else if name == "link" { DebugPersonLink(state: state) }
     }
     #endif
 
@@ -429,3 +433,20 @@ private struct SyncProgress: View {
         return "Waiting for iOS to send them"
     }
 }
+
+#if DEBUG
+/// The first named person of the library viewed, on their "Who is this?" page: for runs on the
+/// simulator.
+private struct DebugPersonLink: View {
+    let state: LibraryState
+    @State private var person: NamedPerson?
+
+    var body: some View {
+        Group { if let person { PersonLinkView(state: state, person: person) } else { ProgressView() } }
+            .task(id: state.slug) {
+                guard let client = state.client, let slug = state.slug else { return }
+                person = try? await client.namedPeople(slug: slug).first
+            }
+    }
+}
+#endif
