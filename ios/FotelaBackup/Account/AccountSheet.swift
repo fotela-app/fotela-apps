@@ -50,7 +50,12 @@ struct AccountSheet: View {
                         .accessibilityLabel("Close")
                 }
             }
-            .refreshable { await model.check() }
+            // The account (its name, what is shared) and the sync status, read together.
+            .refreshable {
+                async let account: Void = state.refresh()
+                await model.check()
+                await account
+            }
             .onAppear { model.refresh() }
             .onReceive(tick) { _ in model.refreshIfIdle() }
             .task(id: state.generation) { await loadShared() }

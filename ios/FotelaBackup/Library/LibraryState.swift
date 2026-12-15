@@ -136,10 +136,15 @@ final class LibraryState {
         parent?.changed()
     }
 
-    /// Reads the libraries again (their counts change after a change) and bumps the counter.
+    /// Reads the libraries (their counts change after a change) and the account (its name) again,
+    /// and bumps the counter.
     func refresh() async {
         if let client, let found = try? await client.libraries(), self.client?.token == client.token {
             libraries = found.filter { ["reader", "writer", "owner"].contains($0.level) }
+        }
+        if let client, let account = try? await client.account(), self.client?.token == client.token {
+            accountName = account.name
+            administrator = account.administrator
         }
         generation += 1
         if let parent { await parent.refresh() }

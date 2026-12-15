@@ -145,7 +145,8 @@ account sheet's head, "Is one of these you?" and "Who is this?". The changed scr
 again at the largest size. Debug builds open pages without taps: `FOTELA_DEBUG_TAB` (photos,
 albums, search), `FOTELA_DEBUG_ACCOUNT`, `FOTELA_DEBUG_SETUP`, and with the account sheet
 `FOTELA_DEBUG_OPEN` (family, shared, devices, `share:<slug>`, `person:<account id>`, invite, review,
-isthisyou, link, trash, people, album). Not compared: login, the review screens with questions, the
+isthisyou, link, trash, people, album); `FOTELA_DEBUG_SLOW_READ=<seconds>` makes each status read
+that slow, as on a phone with a big library. Not compared: login, the review screens with questions, the
 relationship menu's items, shared albums' covers in the account sheet, and Search with the
 on-screen keyboard up.
 
