@@ -115,18 +115,25 @@ another account in Shared with you with its dot, and left; a person in photos sh
 member and then unlinked; a collect link made, two photos added as a guest, one let in, one left
 out to the Trash, the link switched off and the guest refused. In dark mode the family list and
 one person read well. Not yet: anything on a phone; the pop-up menus (relationship, role, end
-date, a person's "Who is this?") and the half-height sheets (choosing who takes a removed
-account's libraries, picking a group to share with), which the simulator window used could not
-tap, so linking a person and removing an account were done through the server; refusing to leave
+date, a person's "Who is this?"), which the simulator window used could not tap, so linking a
+person was done through the server (the half-height sheets, choosing who takes a removed account's
+libraries and picking whom to share a library with, take a tap once dragged to full height, and
+were walked that way up to the last question); refusing to leave
 the library the phone syncs to; joining in Safari.
 
 Text follows the text size chosen in Settings throughout the app (`scaledFont` in
 `Design/Theme.swift`: the designed size at the default, scaled with the nearest system text style
 otherwise); only glyphs inside shapes of a set size (avatars, badges on thumbnails, the month
 scrubber) keep a fixed size, each marked `// fixed:`. An end date (a collect link, an invitation,
-an account) is the start of a day on the phone's calendar, and is shown as the phone's day. The
-Photos screen was seen at the largest accessibility size; the other screens, the album's new share
-sheet and the new end dates have not been looked at in the simulator yet.
+an account) is the start of a day on the phone's calendar, and is shown as the phone's day. Seen in
+the simulator at the default size in light and at the largest accessibility size in dark: Photos,
+the viewer, Albums, the album's share sheet with its link on and off and photos waiting (Look, and
+the Leave out question), the account sheet, the family list and a person's page. At the
+accessibility sizes a family row puts its avatar above and its pill below, an end's title goes
+above its menu, and the viewer's and the selection's icon bars stop growing at the largest standard
+size. Not seen at the largest size: Review, Trash, Search, setup and login, the invitation form and
+its sheet. No end was chosen in the simulator (its menu cannot be tapped there); the core's tests
+cover the day it picks.
 
 Known gap: with access limited to selected photos and "everything", the older photos are listed
 once, from those selected then. Photos selected later, or full access granted later, do not add
