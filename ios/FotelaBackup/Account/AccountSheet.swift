@@ -50,11 +50,12 @@ struct AccountSheet: View {
                         .accessibilityLabel("Close")
                 }
             }
-            // The account (its name, what is shared) and the sync status, read together.
+            // The spinner waits for the account (its name, what is shared), which the server
+            // answers at once; the sync status, slow to read on a phone with many photos, follows
+            // when its read ends.
             .refreshable {
-                async let account: Void = state.refresh()
-                await model.check()
-                await account
+                Task { await model.check() }
+                await state.refresh()
             }
             .onAppear { model.refresh() }
             .onReceive(tick) { _ in model.refreshIfIdle() }

@@ -97,7 +97,6 @@ final class AppModel {
     private var readsStarted = 0
     private var readsApplied = 0
     private var newestRead: Task<Void, Never>?
-    private var reading = false
     private static let logger = Logger(subsystem: "app.fotela.ios", category: "status")
 
     var loggedIn: Bool { settings != nil && Token.load() != nil }
@@ -445,34 +444,28 @@ final class AppModel {
     }
 
     /// Reads the status again, off the main thread, and applies it here. Call it right after
-    /// changing anything a read looks at. One read runs at a time: a call while one runs asks for
-    /// another after it, which sees the change. Every read is applied when it ends, so reads that
-    /// take long (a big library, a long event log) still show, however often they are asked for.
-    /// The task returned ends once a read started after this call is applied.
+    /// changing anything a read looks at: a read already going is then not applied, since it may
+    /// have missed the change. The task returned ends once a read started by this call, or a
+    /// later one, is applied.
     @discardableResult
     func refresh() -> Task<Void, Never> {
         readsStarted += 1
         let number = readsStarted
-        if !reading {
-            reading = true
-            newestRead = Task {
-                // Each turn answers every call made before it starts; a call made during it gets
-                // one more turn.
-                repeat {
-                    let covers = readsStarted
-                    let settings = settings
-                    let (read, took) = await Task.detached(priority: .userInitiated) {
-                        let start = ContinuousClock.now
-                        let read = Self.readStatus(settings: settings)
-                        return (read, ContinuousClock.now - start)
-                    }.value
-                    let start = ContinuousClock.now
-                    apply(read)
-                    readsApplied = covers
-                    Self.logger.notice("status read: \(took.milliseconds, format: .fixed(precision: 1), privacy: .public) ms off main, \(read.events.count, privacy: .public) events, \(read.pending, privacy: .public) pending; applied in \((ContinuousClock.now - start).milliseconds, format: .fixed(precision: 2), privacy: .public) ms")
-                } while readsApplied < readsStarted
-                reading = false
+        let settings = settings
+        newestRead = Task {
+            let (read, took) = await Task.detached(priority: .userInitiated) {
+                let start = ContinuousClock.now
+                let read = Self.readStatus(settings: settings)
+                return (read, ContinuousClock.now - start)
+            }.value
+            guard number == readsStarted else {
+                Self.logger.notice("status read: \(took.milliseconds, format: .fixed(precision: 1), privacy: .public) ms off main, \(read.events.count, privacy: .public) events, \(read.pending, privacy: .public) pending; not applied, a newer read started")
+                return
             }
+            let start = ContinuousClock.now
+            apply(read)
+            readsApplied = number
+            Self.logger.notice("status read: \(took.milliseconds, format: .fixed(precision: 1), privacy: .public) ms off main, \(read.events.count, privacy: .public) events, \(read.pending, privacy: .public) pending; applied in \((ContinuousClock.now - start).milliseconds, format: .fixed(precision: 2), privacy: .public) ms")
         }
         return Task {
             while readsApplied < number, let read = newestRead { await read.value }
