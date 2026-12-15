@@ -137,6 +137,18 @@ the review screens, setup and login, the invitation's sheet, Shared with you and
 was not tried. No end was chosen in the simulator (its menu cannot be tapped there); the core's tests
 cover the day it picks.
 
+The screens were then compared with their design side by side in the simulator (default size,
+light) and brought to it: the title on the row of Photos' and Albums' buttons, Search's field at the
+bottom with a close button (the app's own: the tab bar's search field does not show on every iOS),
+Trash's restore button and an album without the tab bar, the family pages, the invite form, the
+account sheet's head, "Is one of these you?" and "Who is this?". The changed screens were seen
+again at the largest size. Debug builds open pages without taps: `FOTELA_DEBUG_TAB` (photos,
+albums, search), `FOTELA_DEBUG_ACCOUNT`, `FOTELA_DEBUG_SETUP`, and with the account sheet
+`FOTELA_DEBUG_OPEN` (family, shared, devices, `share:<slug>`, `person:<account id>`, invite, review,
+isthisyou, link, trash, people, album). Not compared: login, the review screens with questions, the
+relationship menu's items, shared albums' covers in the account sheet, and Search with the
+on-screen keyboard up.
+
 Known gap: with access limited to selected photos and "everything", the older photos are listed
 once, from those selected then. Photos selected later, or full access granted later, do not add
 older photos to the list.

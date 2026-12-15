@@ -163,7 +163,7 @@ struct InviteView: View {
                 }
             }
         } label: {
-            HStack {
+            HStack(spacing: 8) {
                 rowLayout {
                     Text(ofMember.map { "To \($0.name), their" } ?? "To you, your").foregroundStyle(Palette.ink)
                     if !dynamicTypeSize.isAccessibilitySize { Spacer() }
