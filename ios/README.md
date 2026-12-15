@@ -128,11 +128,13 @@ scrubber) keep a fixed size, each marked `// fixed:`. An end date (a collect lin
 an account) is the start of a day on the phone's calendar, and is shown as the phone's day. Seen in
 the simulator at the default size in light and at the largest accessibility size in dark: Photos,
 the viewer, Albums, the album's share sheet with its link on and off and photos waiting (Look, and
-the Leave out question), the account sheet, the family list and a person's page. At the
-accessibility sizes a family row puts its avatar above and its pill below, an end's title goes
-above its menu, and the viewer's and the selection's icon bars stop growing at the largest standard
-size. Not seen at the largest size: Review, Trash, Search, setup and login, the invitation form and
-its sheet. No end was chosen in the simulator (its menu cannot be tapped there); the core's tests
+the Leave out question), the account sheet, the family list and a family member's page, the
+invitation form, People and a person, the Trash and Search. At the accessibility sizes a family row
+and a person's heading put the picture above the name, People is two across, an end's title goes
+above its menu, the Trash's restore button no longer covers the last photos, and the viewer's and
+the selection's icon bars stop growing at the largest standard size. Not seen at the largest size:
+the review screens, setup and login, the invitation's sheet, Shared with you and Devices; VoiceOver
+was not tried. No end was chosen in the simulator (its menu cannot be tapped there); the core's tests
 cover the day it picks.
 
 Known gap: with access limited to selected photos and "everything", the older photos are listed
