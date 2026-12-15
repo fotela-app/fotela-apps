@@ -499,14 +499,19 @@ private struct ResetSheet: View {
                     .scaledFont(17).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
                 QRCodeImage(text: address)
                     .accessibilityLabel("QR code of the reset link")
-                if let url = URL(string: address) {
-                    ShareLink(item: url) { Text("Send the link…") }.buttonStyle(.wideFill)
+                HStack(spacing: 28) {
+                    if let url = URL(string: address) {
+                        ShareLink(item: url) { IconCircle(symbol: "square.and.arrow.up") }
+                            .accessibilityLabel("Send the link")
+                    }
+                    Button {
+                        UIPasteboard.general.string = address
+                        copied = true
+                    } label: {
+                        IconCircle(symbol: copied ? "checkmark" : "doc.on.doc", filled: false)
+                    }
+                    .accessibilityLabel(copied ? "Copied" : "Copy the link")
                 }
-                Button(copied ? "Copied" : "Copy the link") {
-                    UIPasteboard.general.string = address
-                    copied = true
-                }
-                .buttonStyle(.wideSoft)
                 Text("Works once, until \(until).").scaledFont(13).foregroundStyle(Palette.muted)
                 Spacer()
             }

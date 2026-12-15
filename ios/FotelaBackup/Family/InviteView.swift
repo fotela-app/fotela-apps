@@ -125,7 +125,7 @@ struct InviteView: View {
 
             Section {
                 if let problem { Text(problem).scaledFont(14).foregroundStyle(Palette.danger) }
-                Button { Task { await make() } } label: { Text("Make the invitation").frame(maxWidth: .infinity) }
+                Button { Task { await make() } } label: { Text("Create invitation").frame(maxWidth: .infinity) }
                     .buttonStyle(.wideFill)
                     .disabled(!acceptable || making)
                     .listRowBackground(Color.clear)

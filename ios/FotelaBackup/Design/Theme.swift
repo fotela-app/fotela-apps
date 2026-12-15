@@ -68,6 +68,23 @@ struct WideButtonStyle: ButtonStyle {
     }
 }
 
+/// A round button's face: one symbol in a circle, filled with the accent or tonal on the tint.
+/// The button that holds it carries the words as its accessibility label.
+struct IconCircle: View {
+    let symbol: String
+    var filled = true
+    var size: CGFloat = 60
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.37, weight: .semibold)) // fixed: a glyph in a circle of a set size
+            .foregroundStyle(filled ? Palette.onAccent : Palette.tintInk)
+            .frame(width: size, height: size)
+            .background(filled ? Palette.accent : Palette.tint, in: Circle())
+            .contentShape(Circle())
+    }
+}
+
 extension ButtonStyle where Self == WideButtonStyle {
     static var wideFill: WideButtonStyle { WideButtonStyle(kind: .fill) }
     static var wideSoft: WideButtonStyle { WideButtonStyle(kind: .soft) }

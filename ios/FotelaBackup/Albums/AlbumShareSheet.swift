@@ -44,10 +44,9 @@ struct AlbumShareSheet: View {
                     }
                     .buttonStyle(.plain)
                     CollectSection(state: state, client: client, albumId: albumId).padding(.top, 18)
-                    Button { copying = true } label: {
-                        Label("Send copies to another app", systemImage: "square.and.arrow.up").scaledFont(16, weight: .semibold)
-                    }
-                    .buttonStyle(.wideSoft).padding(.top, 18)
+                    Button { copying = true } label: { IconCircle(symbol: "square.and.arrow.up", filled: false) }
+                        .accessibilityLabel("Send copies to another app")
+                        .frame(maxWidth: .infinity).padding(.top, 18)
                 }
                 .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 24)
             }

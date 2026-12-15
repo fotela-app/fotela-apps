@@ -111,7 +111,7 @@ struct InvitationCard: View {
     /// Two round buttons, an icon each: send (filled) and copy (soft); the words are their labels.
     @ViewBuilder private var shareButtons: some View {
         if let url = URL(string: link) {
-            ShareLink(item: url) { circle("square.and.arrow.up", fill: Palette.accent, ink: Palette.onAccent) }
+            ShareLink(item: url) { IconCircle(symbol: "square.and.arrow.up") }
                 .accessibilityLabel("Send the link")
         }
         Button {
@@ -122,17 +122,8 @@ struct InvitationCard: View {
                 copied = false
             }
         } label: {
-            circle(copied ? "checkmark" : "doc.on.doc", fill: Palette.tint, ink: Palette.tintInk)
+            IconCircle(symbol: copied ? "checkmark" : "doc.on.doc", filled: false)
         }
         .accessibilityLabel(copied ? "Copied" : "Copy the link")
-    }
-
-    private func circle(_ symbol: String, fill: Color, ink: Color) -> some View {
-        Image(systemName: symbol)
-            .font(.system(size: 22, weight: .semibold)) // fixed: a glyph in a circle of a set size
-            .foregroundStyle(ink)
-            .frame(width: 60, height: 60)
-            .background(fill, in: Circle())
-            .contentShape(Circle())
     }
 }

@@ -140,17 +140,17 @@ struct CollectSection: View {
         Rectangle().fill(Palette.line).frame(height: 1 / 3).padding(.leading, 16)
     }
 
+    /// Send and show large: two round icon buttons, centred in the room beside the code.
     private func linkButtons(_ address: String) -> some View {
-        VStack(spacing: 10) {
-            ShareLink(item: address) {
-                Label("Send the link…", systemImage: "square.and.arrow.up").scaledFont(15, weight: .semibold)
-            }
-            .buttonStyle(.wideFill)
+        HStack(spacing: 20) {
+            ShareLink(item: address) { IconCircle(symbol: "square.and.arrow.up", size: 56) }
+                .accessibilityLabel("Send the link")
             Button { showing = true } label: {
-                Label("Show it large", systemImage: "qrcode").scaledFont(15, weight: .semibold)
+                IconCircle(symbol: "arrow.up.left.and.arrow.down.right", filled: false, size: 56)
             }
-            .buttonStyle(.wideSoft)
+            .accessibilityLabel("Show it large")
         }
+        .frame(maxWidth: .infinity)
     }
 
     private var waitingCard: some View {
