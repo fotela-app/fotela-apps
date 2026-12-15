@@ -26,8 +26,8 @@ the server's answer headers are read only from 26.4). Two targets:
     move to the trash. A tap there opens the server's viewer: it swipes, zooms, plays videos and
     Live Photos from `/o/`, and its Details sheet changes the title and the time taken.
   - **Albums**: the People strip when the library finds faces, Favourites and the albums, one
-    album with Rename, Delete, Remove from album and its sharing sheet ("Shown to": everyone,
-    chosen people or groups; and a collect link: anyone with it adds photos without an account,
+    album with Rename, Delete, Remove from album and its sharing sheet ("Shown to": chosen
+    people and groups, while its switch is on; and a collect link: anyone with it adds photos without an account,
     which wait, in a card on the sheet and a screen of their own, until someone who may change
     the library lets them in or leaves them out to the Trash for 30 days); then Shared with you, Tags, No date and Trash (restore only: nothing is
     deleted for good from the phone). A person in photos can be linked to a member of the family.
