@@ -4,6 +4,7 @@ import SwiftUI
 /// and for who may change the library Select, Rename, Merge into… and Remove person.
 struct PersonView: View {
     let state: LibraryState
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let personId: String
 
     @Environment(\.dismiss) private var dismiss
@@ -124,11 +125,14 @@ struct PersonView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 14) {
+            // At the accessibility text sizes the face goes above, so the name has the row's width.
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 14))
+            layout {
                 FaceCrop(face: person?.cover, thumbnails: state.thumbnails, size: 72)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(person?.name ?? "").scaledFont(28, weight: .bold).foregroundStyle(Palette.ink)
-                        .lineLimit(2)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 4 : 2)
                     if let person {
                         Text(FaceWords.photos(person.faces))
                             .monospacedDigit().scaledFont(14).foregroundStyle(Palette.muted)
