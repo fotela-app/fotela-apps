@@ -9,7 +9,6 @@ struct DetailsSheet: View {
     /// The faces of the photo as the viewer has them; only those assigned to a person are listed.
     var faces: [AssetFace] = []
 
-    @Environment(\.openURL) private var openURL
     @State private var detail: AssetDetail?
     @State private var albumTitles: [String: String] = [:]
     @State private var title = ""
@@ -24,7 +23,7 @@ struct DetailsSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 12) {
-                    header
+                    DetailsHeader(onClose: onClose)
                     if let detail {
                         content(detail)
                     } else if loaded {
@@ -61,22 +60,6 @@ struct DetailsSheet: View {
         } message: {
             Text(problem ?? "")
         }
-    }
-
-    private var header: some View {
-        HStack {
-            Text("Details").scaledFont(20, weight: .bold).foregroundStyle(Palette.ink)
-            Spacer()
-            Button(action: onClose) {
-                Image(systemName: "xmark").font(.system(size: 14, weight: .semibold))  // fixed: an icon inside a fixed 36-pt circle
-                    .frame(width: 36, height: 36)
-                    .background(Palette.field, in: Circle())
-            }
-            .foregroundStyle(Palette.ink)
-            .accessibilityLabel("Close details")
-        }
-        .padding(.top, 16)
-        .padding(.leading, 4)
     }
 
     @ViewBuilder
@@ -150,27 +133,14 @@ struct DetailsSheet: View {
             } trailing: {}))
         }
         if let gps = d.gps {
-            rows.append(AnyView(cell("mappin.and.ellipse") {
-                Text(Self.placeText(gps)).monospacedDigit()
-            } trailing: {
-                Button("Open in Maps") {
-                    if let url = URL(string: "maps://?ll=\(gps.lat),\(gps.lon)&q=\(gps.lat),\(gps.lon)") { openURL(url) }
-                }
-                .fontWeight(.semibold)
-            }))
+            rows.append(AnyView(DetailsPlaceRow(lat: gps.lat, lon: gps.lon)))
         }
         return rows
     }
 
     private func cell<C: View, T: View>(_ symbol: String, @ViewBuilder _ main: () -> C,
                                         @ViewBuilder trailing: () -> T) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol).foregroundStyle(Palette.muted).frame(width: 22)
-            main().foregroundStyle(Palette.ink).frame(maxWidth: .infinity, alignment: .leading)
-            trailing().foregroundStyle(Palette.accent).frame(minHeight: 44)
-        }
-        .padding(.horizontal, 14).padding(.vertical, 4)
-        .frame(minHeight: 48)
+        DetailsRow(symbol: symbol, main: main, trailing: trailing)
     }
 
     // MARK: Chips
@@ -251,7 +221,8 @@ struct DetailsSheet: View {
 
     // MARK: Text
 
-    private static func timeText(_ date: Date) -> String {
+    /// The wall-clock time of a date the server wrote as UTC ("7 Jun 2024, 14:03:09").
+    static func timeText(_ date: Date) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.timeZone = TimeZone(identifier: "UTC")
@@ -269,7 +240,7 @@ struct DetailsSheet: View {
         return "UTC\(sign)\(clock), where it was taken"
     }
 
-    private static func cameraText(_ make: String?, _ model: String?) -> String {
+    static func cameraText(_ make: String?, _ model: String?) -> String {
         let make = make?.trimmingCharacters(in: .whitespaces) ?? ""
         let model = model?.trimmingCharacters(in: .whitespaces) ?? ""
         if model.isEmpty { return make }
@@ -286,15 +257,77 @@ struct DetailsSheet: View {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    private static func placeText(_ gps: Gps) -> String {
-        let lat = String(format: "%.4f° %@", abs(gps.lat), gps.lat < 0 ? "S" : "N")
-        let lon = String(format: "%.4f° %@", abs(gps.lon), gps.lon < 0 ? "W" : "E")
-        return "\(lat), \(lon)"
+    static func placeText(lat: Double, lon: Double) -> String {
+        let north = String(format: "%.4f° %@", abs(lat), lat < 0 ? "S" : "N")
+        let east = String(format: "%.4f° %@", abs(lon), lon < 0 ? "W" : "E")
+        return "\(north), \(east)"
     }
 
     private static func trashedText(_ text: String) -> String {
         guard let date = Dates.utcText(text) else { return text }
         return date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted))
+    }
+}
+
+/// The head of a details sheet: its title and a close button.
+struct DetailsHeader: View {
+    let onClose: () -> Void
+
+    var body: some View {
+        HStack {
+            Text("Details").scaledFont(20, weight: .bold).foregroundStyle(Palette.ink)
+            Spacer()
+            Button(action: onClose) {
+                Image(systemName: "xmark").font(.system(size: 14, weight: .semibold))  // fixed: an icon inside a fixed 36-pt circle
+                    .frame(width: 36, height: 36)
+                    .background(Palette.field, in: Circle())
+            }
+            .foregroundStyle(Palette.ink)
+            .accessibilityLabel("Close details")
+        }
+        .padding(.top, 16)
+        .padding(.leading, 4)
+    }
+}
+
+/// One line of a details card: an icon, what it says, and an action at the end.
+struct DetailsRow<Main: View, Trailing: View>: View {
+    let symbol: String
+    let main: Main
+    let trailing: Trailing
+
+    init(symbol: String, @ViewBuilder main: () -> Main, @ViewBuilder trailing: () -> Trailing) {
+        self.symbol = symbol
+        self.main = main()
+        self.trailing = trailing()
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).foregroundStyle(Palette.muted).frame(width: 22)
+            main.foregroundStyle(Palette.ink).frame(maxWidth: .infinity, alignment: .leading)
+            trailing.foregroundStyle(Palette.accent).frame(minHeight: 44)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 4)
+        .frame(minHeight: 48)
+    }
+}
+
+/// Where a picture was taken, and a way to open it in Maps.
+struct DetailsPlaceRow: View {
+    let lat: Double
+    let lon: Double
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        DetailsRow(symbol: "mappin.and.ellipse") {
+            Text(DetailsSheet.placeText(lat: lat, lon: lon)).monospacedDigit()
+        } trailing: {
+            Button("Open in Maps") {
+                if let url = URL(string: "maps://?ll=\(lat),\(lon)&q=\(lat),\(lon)") { openURL(url) }
+            }
+            .fontWeight(.semibold)
+        }
     }
 }
 

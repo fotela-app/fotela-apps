@@ -66,6 +66,8 @@ struct ViewerView: View {
 
     private enum ViewerSheet: String, Identifiable {
         case share, details, album
+        /// The details of a phone photo fotela has no copy of, as the phone knows them.
+        case phoneDetails
         var id: String { rawValue }
     }
 
@@ -118,7 +120,12 @@ struct ViewerView: View {
         .preferredColorScheme(.dark)
         .statusBarHidden(!barShown)
         .sheet(item: $sheet) { which in
-            if let current {
+            if which == .phoneDetails {
+                if list.indices.contains(selection), case .phone(let photo) = list[selection] {
+                    PhoneDetailsSheet(item: photo, reason: notInFotela(photo)) { sheet = nil }
+                        .presentationDetents([.medium, .large])
+                }
+            } else if let current {
                 sheetContent(which, item: current)
             }
         }
@@ -166,6 +173,8 @@ struct ViewerView: View {
             if let state {
                 AddToAlbumSheet(state: state, assets: [item.id]) { sheet = nil }
             }
+        case .phoneDetails:
+            EmptyView()
         }
     }
 
@@ -253,6 +262,8 @@ struct ViewerView: View {
                         barButton("trash", "Move to trash") { confirmTrash = true }
                     }
                 }
+            } else if case .phone = entry {
+                barButton("info.circle", "Details") { sheet = .phoneDetails }
             }
         }
         .padding(.horizontal, 8)
@@ -411,6 +422,14 @@ struct ViewerView: View {
         if id == nil, !(marks?.unsynced(photo) ?? false) { id = await PhoneLink.lookUp(photo) }
         guard let id, !Task.isCancelled, let detail = try? await client.asset(id), detail.trashedAt == nil else { return }
         linked[photo.id] = detail.item
+    }
+
+    /// Why fotela has no copy of a phone photo shown.
+    private func notInFotela(_ photo: PhoneItem) -> PhoneDetailsSheet.Reason {
+        guard state != nil, let marks else { return .syncOff }
+        if marks.unsynced(photo) { return .waiting }
+        if let cutoff = marks.cutoff, (photo.asset.creationDate ?? .distantPast) <= cutoff { return .before(cutoff) }
+        return .gone
     }
 
     /// The phone's file as the phone shows it, to the system share sheet.
