@@ -29,7 +29,12 @@ struct PeopleView: View {
 
     @State private var feed = PeopleFeed()
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: 3)
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// Three across; two at the accessibility text sizes, so a name has room.
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top),
+              count: dynamicTypeSize.isAccessibilitySize ? 2 : 3)
+    }
 
     var body: some View {
         ScrollView {
@@ -116,13 +121,17 @@ struct PersonFace: View {
     let size: CGFloat
     var withCount = true
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         VStack(spacing: 6) {
             FaceCrop(face: person.cover, thumbnails: thumbnails, size: size)
             VStack(spacing: 1) {
                 Text(person.name)
                     .scaledFont(withCount ? 16 : 13, weight: .semibold).foregroundStyle(Palette.ink)
-                    .lineLimit(2).multilineTextAlignment(.center)
+                    // A third line on People at the accessibility sizes; the strip's tiles stay at two.
+                    .lineLimit(withCount && dynamicTypeSize.isAccessibilitySize ? 3 : 2)
+                    .multilineTextAlignment(.center)
                 if withCount {
                     Text(FaceWords.photos(person.faces))
                         .monospacedDigit().scaledFont(13).foregroundStyle(Palette.muted)
