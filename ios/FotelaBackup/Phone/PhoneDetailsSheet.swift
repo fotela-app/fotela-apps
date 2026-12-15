@@ -2,7 +2,7 @@ import ImageIO
 import Photos
 import SwiftUI
 
-/// The details of a photo fotela has no copy of yet, as this iPhone knows them: the same sheet as a
+/// The details of a photo fotela has no copy of, or none it can show, as this iPhone knows them: the same sheet as a
 /// fotela photo's, with its time, camera, file and place, and none of what only fotela keeps
 /// (people, title, albums, tags). Nothing is fetched from iCloud and nothing is sent.
 struct PhoneDetailsSheet: View {
@@ -16,6 +16,10 @@ struct PhoneDetailsSheet: View {
         case syncOff
         /// Sync sent it, and fotela no longer has it.
         case gone
+        /// fotela's copy is in its trash.
+        case trashed
+        /// fotela could not be asked, so whether it has a copy is not known.
+        case unknown
     }
 
     let item: PhoneItem
@@ -72,6 +76,10 @@ struct PhoneDetailsSheet: View {
             "On this iPhone only. Set up sync to send it to fotela."
         case .gone:
             "On this iPhone only: fotela has no copy of it now."
+        case .trashed:
+            "On this iPhone. fotela’s copy is in its trash."
+        case .unknown:
+            "On this iPhone. fotela could not be reached, so its details there cannot be shown now."
         }
     }
 

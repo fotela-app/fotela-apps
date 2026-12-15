@@ -37,6 +37,9 @@ struct ViewerView: View {
     @State private var list: [ViewerEntry]
     /// The server's copy of each phone photo looked at, once read.
     @State private var linked: [String: TimelineItem] = [:]
+    /// What the server said about each phone photo looked at that it has no usable copy of; a photo
+    /// missing here is still being looked up, or was found.
+    @State private var lookups: [String: Lookup] = [:]
     @State private var phoneFiles: [URL] = []
     @State private var phoneSharing = false
     @State private var preparing = false
@@ -63,6 +66,8 @@ struct ViewerView: View {
     /// How many answers were given here: a reading of the faces that started before the newest one
     /// is dropped, so an answer is not undone by it on screen.
     @State private var answers = 0
+
+    private enum Lookup { case absent, trashed, unknown }
 
     private enum ViewerSheet: String, Identifiable {
         case share, details, album
@@ -262,7 +267,9 @@ struct ViewerView: View {
                         barButton("trash", "Move to trash") { confirmTrash = true }
                     }
                 }
-            } else if case .phone = entry {
+            } else if case .phone(let photo) = entry, state == nil || lookups[photo.id] != nil {
+                // Offered once the server has been asked, so a photo it has does not show the
+                // phone's details first and then fotela's.
                 barButton("info.circle", "Details") { sheet = .phoneDetails }
             }
         }
@@ -416,20 +423,52 @@ struct ViewerView: View {
     /// names now. A copy that is gone, in the trash,
     /// or on another server leaves the bar with Share only.
     private func link() async {
-        guard list.indices.contains(selection), case .phone(let photo) = list[selection], linked[photo.id] == nil,
-              let client else { return }
-        var id = links[photo.syncKey]
-        if id == nil, !(marks?.unsynced(photo) ?? false) { id = await PhoneLink.lookUp(photo) }
-        guard let id, !Task.isCancelled, let detail = try? await client.asset(id), detail.trashedAt == nil else { return }
-        linked[photo.id] = detail.item
+        guard list.indices.contains(selection), case .phone(let photo) = list[selection], linked[photo.id] == nil
+        else { return }
+        guard let client else {
+            if state != nil { lookups[photo.id] = .unknown }
+            return
+        }
+        let outcome: PhoneLink.Outcome
+        if let id = links[photo.syncKey] {
+            outcome = .found(id)
+        } else if marks?.unsynced(photo) ?? false {
+            outcome = .absent
+        } else {
+            outcome = await PhoneLink.lookUp(photo)
+        }
+        guard !Task.isCancelled else { return }
+        switch outcome {
+        case .found(let id):
+            do {
+                let detail = try await client.asset(id)
+                if detail.trashedAt == nil {
+                    linked[photo.id] = detail.item
+                } else {
+                    lookups[photo.id] = .trashed
+                }
+            } catch {
+                if Task.isCancelled { return }
+                lookups[photo.id] = FamilyWords.status(error) == 404 ? .absent : .unknown
+            }
+        case .absent: lookups[photo.id] = .absent
+        case .unknown: lookups[photo.id] = .unknown
+        }
     }
 
     /// Why fotela has no copy of a phone photo shown.
     private func notInFotela(_ photo: PhoneItem) -> PhoneDetailsSheet.Reason {
-        guard state != nil, let marks else { return .syncOff }
+        guard let marks else { return .syncOff }
         if marks.unsynced(photo) { return .waiting }
-        if let cutoff = marks.cutoff, (photo.asset.creationDate ?? .distantPast) <= cutoff { return .before(cutoff) }
-        return .gone
+        // Sync is set up but its library could not be read, as when the server is not reached.
+        guard state != nil else { return .unknown }
+        switch lookups[photo.id] {
+        case .trashed: return .trashed
+        case .absent:
+            if let cutoff = marks.cutoff, (photo.asset.creationDate ?? .distantPast) <= cutoff { return .before(cutoff) }
+            return .gone
+        case .unknown, nil: return .unknown
+        }
     }
 
     /// The phone's file as the phone shows it, to the system share sheet.
