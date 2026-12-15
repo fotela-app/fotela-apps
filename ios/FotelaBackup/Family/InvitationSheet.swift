@@ -92,10 +92,7 @@ struct InvitationCard: View {
             Text("\(invitation.name) points a phone’s camera at this, then chooses a login and password.")
                 .scaledFont(14).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
             // Side by side, or one above the other when the largest text would not fit beside.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { shareButtons }
-                VStack(spacing: 10) { shareButtons }
-            }
+            HStack(spacing: 28) { shareButtons }
             if let ends = invitation.ends {
                 Text("Works once, until \(Ends.text(ends, Date.FormatStyle().day().month(.wide).year())).")
                     .scaledFont(13).foregroundStyle(Palette.muted)
@@ -111,12 +108,11 @@ struct InvitationCard: View {
         }
     }
 
+    /// Two round buttons, an icon each: send (filled) and copy (soft); the words are their labels.
     @ViewBuilder private var shareButtons: some View {
         if let url = URL(string: link) {
-            ShareLink(item: url) {
-                Label("Send the link…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.wideFill)
+            ShareLink(item: url) { circle("square.and.arrow.up", fill: Palette.accent, ink: Palette.onAccent) }
+                .accessibilityLabel("Send the link")
         }
         Button {
             UIPasteboard.general.string = link
@@ -126,8 +122,17 @@ struct InvitationCard: View {
                 copied = false
             }
         } label: {
-            Text(copied ? "Copied" : "Copy the link").frame(maxWidth: .infinity)
+            circle(copied ? "checkmark" : "doc.on.doc", fill: Palette.tint, ink: Palette.tintInk)
         }
-        .buttonStyle(.wideSoft)
+        .accessibilityLabel(copied ? "Copied" : "Copy the link")
+    }
+
+    private func circle(_ symbol: String, fill: Color, ink: Color) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 22, weight: .semibold)) // fixed: a glyph in a circle of a set size
+            .foregroundStyle(ink)
+            .frame(width: 60, height: 60)
+            .background(fill, in: Circle())
+            .contentShape(Circle())
     }
 }

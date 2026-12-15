@@ -43,7 +43,7 @@ struct Avatar: View {
     }
 }
 
-/// The big buttons: filled with the accent, tonal on the tint, or plain text.
+/// The big buttons: filled with the accent, tonal on the tint, or plain text (red when destructive).
 struct WideButtonStyle: ButtonStyle {
     enum Kind { case fill, soft, plain }
     var kind: Kind = .fill
@@ -54,7 +54,8 @@ struct WideButtonStyle: ButtonStyle {
             .multilineTextAlignment(.center)
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: 50)
-            .foregroundStyle(kind == .fill ? Palette.onAccent : kind == .soft ? Palette.tintInk : Palette.accent)
+            .foregroundStyle(kind == .fill ? Palette.onAccent : kind == .soft ? Palette.tintInk
+                             : configuration.role == .destructive ? Palette.danger : Palette.accent)
             .background {
                 switch kind {
                 case .fill: Capsule().fill(Palette.accent)
