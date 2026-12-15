@@ -57,7 +57,7 @@ struct TrashView: View {
                 }
             }
             .readScrollWidth($width)
-            .padding(.bottom, state.canWrite && !items.isEmpty ? 100 : 20)
+            .padding(.bottom, 20)
         }
         .background(Palette.bg)
         .navigationTitle("Trash")
@@ -69,7 +69,9 @@ struct TrashView: View {
                 }
             }
         }
-        .overlay(alignment: .bottom) {
+        // An inset, not an overlay: the last photos scroll clear of the button however tall the
+        // text size makes it.
+        .safeAreaInset(edge: .bottom) {
             if state.canWrite && !items.isEmpty {
                 Button { Task { await restore(selection.on ? Array(selection.ids) : items.map(\.item.id)) } } label: {
                     Label(restoreCount == 1 ? "Restore 1 photo" : "Restore \(restoreCount.formatted()) photos",
