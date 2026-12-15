@@ -47,6 +47,7 @@ struct AlbumsTab: View {
             }
             .background(Palette.bg)
             .navigationTitle("Albums")
+            .toolbarTitleDisplayMode(.inlineLarge)
             .toolbar {
                 if state.canWrite {
                     ToolbarItem(placement: .topBarTrailing) {

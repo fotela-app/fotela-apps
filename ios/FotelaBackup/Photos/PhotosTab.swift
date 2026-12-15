@@ -28,7 +28,8 @@ struct PhotosTab: View {
             content
                 .background(Palette.bg)
                 .navigationTitle("Photos")
-                .navigationBarTitleDisplayMode(selection.on ? .inline : .large)
+                // The large title shares its row with the avatar and Select.
+                .toolbarTitleDisplayMode(selection.on ? .inline : .inlineLarge)
                 .toolbar { toolbar }
         }
         .toolbar(selection.on ? .hidden : .automatic, for: .tabBar)
@@ -58,14 +59,14 @@ struct PhotosTab: View {
                 Button("Select day") { selection.add(topDay) }.disabled(topDay.isEmpty)
             }
         } else {
-            // Select, then the avatar at the top right, each in a glass shape of its own.
-            if !showsPhone && total > 0 {
-                ToolbarItem(placement: .topBarTrailing) { Button("Select") { selection.start() } }
-                ToolbarSpacer(.fixed, placement: .topBarTrailing)
-            }
+            // The avatar, then Select at the right, each in a glass shape of its own.
             ToolbarItem(placement: .topBarTrailing) {
                 Button { if model.loggedIn { accountOpen = true } else { model.setupOpen = true } } label: { avatar }
                     .accessibilityLabel(avatarLabel)
+            }
+            if !showsPhone && total > 0 {
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                ToolbarItem(placement: .topBarTrailing) { Button("Select") { selection.start() } }
             }
         }
     }
