@@ -32,6 +32,8 @@ struct CollectionView: View {
         }
         .background(Palette.bg)
         .navigationTitle(title)
+        // Large below the bar, whatever the screen that opened it uses.
+        .navigationBarTitleDisplayMode(.large)
         .fullScreenCover(item: $opened) { o in
             if let v = ViewerView(items: items, start: o.start, state: state) { v }
         }

@@ -56,6 +56,8 @@ struct PeopleView: View {
         }
         .background(Palette.bg)
         .navigationTitle("People")
+        // Large below the bar, whatever the screen that opened it uses.
+        .navigationBarTitleDisplayMode(.large)
         .task(id: [state.generation.description, state.slug ?? ""]) {
             guard let client = state.client, let slug = state.slug else { return }
             await feed.watch(client: client, slug: slug)

@@ -61,6 +61,10 @@ struct TrashView: View {
         }
         .background(Palette.bg)
         .navigationTitle("Trash")
+        // Large below the bar, whatever the screen that opened it uses.
+        .navigationBarTitleDisplayMode(.large)
+        // The restore button takes the tab bar's place.
+        .toolbar(.hidden, for: .tabBar)
         .toolbar {
             if state.canWrite && !items.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -75,13 +79,13 @@ struct TrashView: View {
             if state.canWrite && !items.isEmpty {
                 Button { Task { await restore(selection.on ? Array(selection.ids) : items.map(\.item.id)) } } label: {
                     Label(restoreCount == 1 ? "Restore 1 photo" : "Restore \(restoreCount.formatted()) photos",
-                          systemImage: "arrow.uturn.backward")
+                          systemImage: "arrow.counterclockwise")
                         .scaledFont(17, weight: .semibold)
-                        .padding(.horizontal, 22).frame(minHeight: 50)
+                        .frame(maxWidth: .infinity, minHeight: 50)
                 }
                 .buttonStyle(.glass)
                 .disabled(busy || (selection.on && selection.count == 0))
-                .padding(.bottom, 26)
+                .padding(.horizontal, 16).padding(.bottom, 8)
             }
         }
         .task(id: [state.slug ?? "", String(state.generation)]) { await load() }
@@ -148,10 +152,11 @@ struct TrashView: View {
         return until.map { "kept until " + localDay($0, now: now) }
     }
 
-    /// "12 November", with the year when it is not this year, in the local calendar.
+    /// "12 November", with the year only when the day is more than half a year away (a day kept until
+    /// early January, seen in December, needs none), in the local calendar.
     static func localDay(_ date: Date, now: Date = .now) -> String {
         var style = Date.FormatStyle().day().month(.wide)
-        if Calendar.current.component(.year, from: date) != Calendar.current.component(.year, from: now) { style = style.year() }
+        if abs(date.timeIntervalSince(now)) > 183 * 86_400 { style = style.year() }
         return date.formatted(style)
     }
 }
