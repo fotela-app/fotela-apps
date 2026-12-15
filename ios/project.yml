@@ -25,6 +25,18 @@ targets:
     type: application
     platform: iOS
     sources: [FotelaBackup, Shared, Generated/Swift]
+    # The rest of the Info.plist is generated from the INFOPLIST_KEY_ settings below.
+    info:
+      path: FotelaBackup/Info.plist
+      properties:
+        # XcodeGen's own defaults would fix these at 1.0 and 1; the build settings say them.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # `fotela://sign-in#o=…&c=…`, the link of a browser's sign-in QR code: the Camera
+        # offers to open it here.
+        CFBundleURLTypes:
+          - CFBundleURLName: app.fotela.ios.sign-in
+            CFBundleURLSchemes: [fotela]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.fotela.ios
@@ -32,6 +44,7 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: fotela
+        INFOPLIST_KEY_NSFaceIDUsageDescription: fotela asks for Face ID before this phone signs a browser in or sets a new password.
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: fotela shows the photos and videos on this phone, and copies them only to a fotela server you set up.
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES

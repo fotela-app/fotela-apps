@@ -20,7 +20,7 @@ struct AccountSheet: View {
     @State private var editingName = false
     #if DEBUG
     /// For runs on the simulator without touching the screen: `FOTELA_DEBUG_OPEN` names a page to
-    /// open over the sheet (family, shared, devices, share:<library slug>, person:<account id>, invite,
+    /// open over the sheet (family, shared, devices, password, share:<library slug>, person:<account id>, invite,
     /// review, isthisyou, link: the first named person's "Who is this?", trash, people, album: the first
     /// album).
     @State private var debugOpen = ProcessInfo.processInfo.environment["FOTELA_DEBUG_OPEN"]
@@ -83,6 +83,7 @@ struct AccountSheet: View {
         if name == "family" { FamilyView(state: state) }
         else if name == "shared" { SharedWithYouView(state: state) }
         else if name == "devices" { DevicesView(model: model) }
+        else if name == "password" { NewPasswordView(model: model) }
         else if name.hasPrefix("share:") { LibraryShareView(state: state, slug: String(name.dropFirst(6))) }
         else if name.hasPrefix("person:") { FamilyPersonView(state: state, accountId: String(name.dropFirst(7))) }
         else if name == "review" { ReviewView(state: state) }
@@ -361,6 +362,11 @@ struct AccountSheet: View {
                 DevicesView(model: model)
             } label: {
                 Text("Devices")
+            }
+            NavigationLink {
+                NewPasswordView(model: model)
+            } label: {
+                Text("Set a new password")
             }
             Button("Log out of this phone", role: .destructive) { askingLogOut = true }
                 .foregroundStyle(Palette.danger)

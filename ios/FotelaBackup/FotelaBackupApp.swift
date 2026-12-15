@@ -27,6 +27,8 @@ struct FotelaBackupApp: App {
     @State private var query = ""
     /// The tab chosen before Search, where its close button goes back to.
     @State private var beforeSearch = "photos"
+    /// A browser's sign-in link the app was opened with, while its sheet is up.
+    @State private var signIn: OpenedSignIn?
 
     var body: some Scene {
         WindowGroup {
@@ -58,6 +60,15 @@ struct FotelaBackupApp: App {
                 }
             }
             .sheet(isPresented: $model.setupOpen) { SyncSetupSheet(model: model) }
+            // The Camera opens `fotela://sign-in#…` from a browser's QR code.
+            .onOpenURL { url in signIn = OpenedSignIn(url: url, loggedIn: model.loggedIn) }
+            .sheet(item: $signIn) { opened in
+                if let link = opened.link {
+                    SignInSheet(model: model, link: link)
+                } else {
+                    SignInProblemSheet(text: opened.problem ?? "")
+                }
+            }
             .sheet(isPresented: $askingWho) {
                 IsThisYouView(state: state, onDone: {
                     askingWho = false
@@ -71,6 +82,12 @@ struct FotelaBackupApp: App {
             #if DEBUG
             .task { await model.debugLogIn() }
             .onAppear { if let open = ProcessInfo.processInfo.environment["FOTELA_DEBUG_TAB"] { tab = open } }
+            // `FOTELA_DEBUG_SIGN_IN`: a sign-in link to open as the Camera would, once logged in.
+            .task(id: model.loggedIn) {
+                guard model.loggedIn, signIn == nil,
+                      let text = ProcessInfo.processInfo.environment["FOTELA_DEBUG_SIGN_IN"], let url = URL(string: text) else { return }
+                signIn = OpenedSignIn(url: url, loggedIn: true)
+            }
             #endif
             .task(id: model.settings) { await state.load(settings: model.settings) }
         }

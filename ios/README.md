@@ -53,6 +53,16 @@ the server's answer headers are read only from 26.4). Two targets:
     photos itself while it is open, through a background `URLSession`. The event log is shown in
     debug builds only.
   - Organise actions appear only where the account may write to the library viewed.
+  - **Signing a browser in**: the login page of a fotela server shows a QR code of
+    `fotela://sign-in#o=<server>&c=<code>` (and the same link as a button on a phone); the Camera
+    opens it in the app (the URL scheme `fotela`). The sheet says which browser asks, from which
+    address and when, and offers three numbers: the person taps the one the browser shows, after
+    Face ID, Touch ID or the passcode, and the browser is signed in as this phone's account. A
+    wrong number ends the request; "Not me" refuses it. A link for another server, an ended code
+    and a phone without sync set up each say so. The code is kept only in the sheet's state.
+  - **Set a new password** (account sheet, under Server): after Face ID, a new password without
+    the old one, for a person who forgot it. Every other device and browser of the account is
+    signed out; this phone keeps its token.
 - `UploadExtension` (`app.fotela.ios.upload`): the system calls it, also while the phone is
   locked. It retries and acknowledges finished upload jobs, reading the server's
   `Fotela-Outcome` from the response headers, and makes jobs for photos taken after background
@@ -144,11 +154,24 @@ Trash's restore button and an album without the tab bar, the family pages, the i
 account sheet's head, "Is one of these you?" and "Who is this?". The changed screens were seen
 again at the largest size. Debug builds open pages without taps: `FOTELA_DEBUG_TAB` (photos,
 albums, search), `FOTELA_DEBUG_ACCOUNT`, `FOTELA_DEBUG_SETUP`, and with the account sheet
-`FOTELA_DEBUG_OPEN` (family, shared, devices, `share:<slug>`, `person:<account id>`, invite, review,
-isthisyou, link, trash, people, album); `FOTELA_DEBUG_SLOW_READ=<seconds>` makes each status read
+`FOTELA_DEBUG_OPEN` (family, shared, devices, password, `share:<slug>`, `person:<account id>`, invite, review,
+isthisyou, link, trash, people, album); `FOTELA_DEBUG_SIGN_IN=<link>` opens a sign-in link as
+the Camera would, once logged in (`simctl openurl` stops at the system's "Open in fotela?"
+question); `FOTELA_DEBUG_SLOW_READ=<seconds>` makes each status read
 that slow, as on a phone with a big library. Not compared: login, the review screens with questions, the
 relationship menu's items, shared albums' covers in the account sheet, and Search with the
 on-screen keyboard up.
+
+Signing a browser in and setting a new password (2026-12-15) were seen in the iOS 27.2 simulator
+against a local server from fotela's `main` behind Caddy: the link opened (`simctl openurl`
+reaches the system's "Open in fotela?" question, so the scheme is registered; the sheet itself was
+opened with `FOTELA_DEBUG_SIGN_IN`), the browser named "Chrome on Windows" with its address and
+time, three numbers one of them the browser's, the sheet at the largest text size in dark, a
+link for another server with its message, and the new-password page. Not yet, because nothing
+could be tapped in that session: Face ID, a number tapped and the browser signed in, a wrong
+number, "Not me", an ended code, and a password set; and nothing on a phone (the Camera reading
+the QR code above all). The core's tests cover the link, the bodies and the answers; the server's
+cover the routes.
 
 Known gap: with access limited to selected photos and "everything", the older photos are listed
 once, from those selected then. Photos selected later, or full access granted later, do not add
