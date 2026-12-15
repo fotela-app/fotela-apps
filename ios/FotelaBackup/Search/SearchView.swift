@@ -4,8 +4,13 @@ import SwiftUI
 /// read once for the library viewed, and the core's `search(query:candidates:)` finds what matches.
 struct SearchView: View {
     let state: LibraryState
+    /// Kept by the app, so that the words stay while another tab is looked at.
+    @Binding var query: String
+    /// Leaves Search for the tab chosen before it: the tab bar is hidden here, the field in its place.
+    let close: () -> Void
 
-    @State private var query = ""
+    @FocusState private var typing: Bool
+
     @State private var candidates: [Candidate] = []
     @State private var albumCovers: [String: TimelineItem] = [:]
     @State private var found = Found(tags: [], albums: [], months: [], bestTag: nil)
@@ -29,12 +34,39 @@ struct SearchView: View {
             .scrollContentBackground(.hidden)
             .background(Palette.bg)
             .navigationTitle("Search")
-            // Always shown under the title: a field the tab bar would hold does not appear on every iOS.
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
-                        prompt: "Search tags, albums and dates")
+            .toolbarTitleDisplayMode(.inlineLarge)
+            // The field and a close button take the tab bar's place, at the bottom.
+            .toolbar(.hidden, for: .tabBar)
+            .safeAreaInset(edge: .bottom) { field }
         }
         .task(id: "\(state.slug ?? "") \(state.generation)") { await load() }
         .onChange(of: query) { _, new in found = search(query: new, candidates: candidates) }
+    }
+
+    private var field: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(Palette.muted).accessibilityHidden(true)
+                TextField("Search tags, albums and dates", text: $query)
+                    .focused($typing)
+                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                if !query.isEmpty {
+                    Button { query = "" } label: { Image(systemName: "xmark").scaledFont(13, weight: .semibold) }
+                        .foregroundStyle(Palette.muted)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .accessibilityLabel("Clear")
+                }
+            }
+            .padding(.leading, 16)
+            .frame(minHeight: 50)
+            .glassEffect(.regular.interactive(), in: Capsule())
+            Button(action: close) { Image(systemName: "xmark").scaledFont(17, weight: .semibold) }
+                .buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large)
+                .accessibilityLabel("Close search")
+        }
+        .padding(.horizontal, 16).padding(.bottom, 8)
     }
 
     @ViewBuilder private var results: some View {

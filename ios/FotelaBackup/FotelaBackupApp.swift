@@ -24,6 +24,9 @@ struct FotelaBackupApp: App {
     @Environment(\.scenePhase) private var phase
     @State private var tab = "photos"
     @State private var askingWho = false
+    @State private var query = ""
+    /// The tab chosen before Search, where its close button goes back to.
+    @State private var beforeSearch = "photos"
 
     var body: some Scene {
         WindowGroup {
@@ -45,7 +48,7 @@ struct FotelaBackupApp: App {
                 }
                 Tab(value: "search", role: .search) {
                     if model.loggedIn {
-                        SearchView(state: state)
+                        SearchView(state: state, query: $query) { tab = beforeSearch }
                     } else {
                         SetUpSyncPrompt(title: "Search", symbol: "magnifyingglass",
                                         text: "Search looks through the tags, albums and months on your fotela server. Set up sync to use it.") {
@@ -64,6 +67,7 @@ struct FotelaBackupApp: App {
             }
             .task(id: state.generation) { await askWhoYouAre() }
             .tint(Palette.accent)
+            .onChange(of: tab) { old, new in if new == "search" && old != "search" { beforeSearch = old } }
             #if DEBUG
             .task { await model.debugLogIn() }
             .onAppear { if let open = ProcessInfo.processInfo.environment["FOTELA_DEBUG_TAB"] { tab = open } }
