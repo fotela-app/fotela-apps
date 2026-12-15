@@ -31,9 +31,12 @@ struct LibraryShareView: View {
                 Section { Text(problem).foregroundStyle(Palette.danger) }
             }
             if let library {
+                // Plain words under the bar, not a card.
                 Section {
                     Text("\((library.dated + library.undated).formatted()) photos. Whoever is here sees every photo, album and person in it, and what is added later.")
-                        .scaledFont(14).foregroundStyle(Palette.muted)
+                        .scaledFont(15).foregroundStyle(Palette.muted)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                 }
             }
             if let access {
@@ -49,13 +52,21 @@ struct LibraryShareView: View {
                 }
             }
             Section {
-                Text("Share an album instead: they see that album and nothing else.")
-                    .scaledFont(14).foregroundStyle(Palette.muted)
+                NavigationLink {
+                    LibraryAlbums(state: state.viewing(slug), name: library?.name ?? "")
+                } label: {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Share an album").foregroundStyle(Palette.accent)
+                        Text("They see that album and nothing else").scaledFont(13).foregroundStyle(Palette.muted)
+                    }
+                }
             } header: {
-                Text("Only some photos?")
+                Text("Only some photos?").scaledFont(20, weight: .semibold).foregroundStyle(Palette.muted).textCase(nil)
             }
         }
         .scrollContentBackground(.hidden)
+        .contentMargins(.top, 4, for: .scrollContent)
+        .listSectionSpacing(14)
         .background(Palette.bg)
         .navigationTitle(library?.name ?? "Share")
         .navigationBarTitleDisplayMode(.inline)
@@ -85,7 +96,9 @@ struct LibraryShareView: View {
                          hasPicture: member?.hasPicture ?? false, size: 40)
             VStack(alignment: .leading, spacing: 1) {
                 Text(own ? "\(account.name) (you)" : account.name).foregroundStyle(Palette.ink)
-                if let word = relationshipWord(member) {
+                if account.level == "owner" && (own || relationshipWord(member) == nil) {
+                    Text("Made this library").scaledFont(13).foregroundStyle(Palette.muted)
+                } else if let word = relationshipWord(member) {
                     Text("Your \(word.lowercased())").scaledFont(13).foregroundStyle(Palette.muted)
                 }
             }
@@ -101,8 +114,9 @@ struct LibraryShareView: View {
     private func groupRow(_ group: AccessGroup) -> some View {
         let names = (groups.first { $0.groupId == group.groupId }?.members ?? []).map(\.name)
         return HStack(spacing: 12) {
-            Image(systemName: "person.3").font(.system(size: 18)).foregroundStyle(Palette.accent) // fixed: drawn inside a square of a set size
+            Image(systemName: "person.2").font(.system(size: 16)).foregroundStyle(Palette.muted) // fixed: drawn inside a circle of a set size
                 .frame(width: 40, height: 40)
+                .background(Palette.bg, in: Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(group.name).foregroundStyle(Palette.ink)
@@ -184,6 +198,50 @@ struct LibraryShareView: View {
             return "The change was not made."
         }
         return LibraryState.message(error)
+    }
+}
+
+/// The library's albums, to choose the one to share: each opens its album, where it is shared.
+private struct LibraryAlbums: View {
+    let state: LibraryState
+    let name: String
+
+    @State private var albums: [Album]?
+    @State private var problem: String?
+
+    var body: some View {
+        List {
+            if let problem { Text(problem).foregroundStyle(Palette.danger) }
+            if let albums {
+                if albums.isEmpty {
+                    Text("\(name) has no albums yet.").foregroundStyle(Palette.muted)
+                }
+                ForEach(albums, id: \.albumId) { album in
+                    NavigationLink { AlbumView(state: state, albumId: album.albumId) } label: {
+                        HStack(spacing: 12) {
+                            AlbumCover(item: album.cover, thumbnails: state.thumbnails, corner: 8)
+                                .frame(width: 44)
+                                .accessibilityHidden(true)
+                            Text(album.title).foregroundStyle(Palette.ink)
+                            Spacer()
+                            Text(album.count.formatted()).foregroundStyle(Palette.muted).monospacedDigit()
+                        }
+                    }
+                }
+            } else if problem == nil {
+                ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Palette.bg)
+        .navigationTitle("Share an album")
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            guard let client = state.client, let slug = state.slug else { return }
+            do { albums = try await client.albums(slug: slug) } catch {
+                if !Task.isCancelled { problem = LibraryState.message(error) }
+            }
+        }
     }
 }
 

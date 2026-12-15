@@ -16,6 +16,11 @@ struct AccountSheet: View {
     @State private var askingLogOut = false
     @State private var sharedCount = 0
     @State private var sharedNew = false
+    #if DEBUG
+    /// For runs on the simulator without touching the screen: `FOTELA_DEBUG_OPEN` names a page to
+    /// open over the sheet (family, shared, devices, share:<library slug>, person:<account id>, invite).
+    @State private var debugOpen = ProcessInfo.processInfo.environment["FOTELA_DEBUG_OPEN"]
+    #endif
 
     private var host: String { model.settings.map { $0.server.host() ?? $0.server.absoluteString } ?? "" }
 
@@ -47,10 +52,29 @@ struct AccountSheet: View {
             .sheet(isPresented: $loggingInAgain) {
                 NavigationStack { LogInAgainView(model: model) }
             }
+            #if DEBUG
+            .navigationDestination(isPresented: Binding(get: { debugOpen != nil && debugOpen != "invite" },
+                                                         set: { if !$0 { debugOpen = nil } })) {
+                debugPage(debugOpen ?? "")
+            }
+            .sheet(isPresented: Binding(get: { debugOpen == "invite" }, set: { if !$0 { debugOpen = nil } })) {
+                InviteView(state: state, onDone: { debugOpen = nil })
+            }
+            #endif
         }
         .presentationDetents([.large])
         .background(Palette.bg)
     }
+
+    #if DEBUG
+    @ViewBuilder private func debugPage(_ name: String) -> some View {
+        if name == "family" { FamilyView(state: state) }
+        else if name == "shared" { SharedWithYouView(state: state) }
+        else if name == "devices" { DevicesView(model: model) }
+        else if name.hasPrefix("share:") { LibraryShareView(state: state, slug: String(name.dropFirst(6))) }
+        else if name.hasPrefix("person:") { FamilyPersonView(state: state, accountId: String(name.dropFirst(7))) }
+    }
+    #endif
 
     private func loadShared() async {
         guard let client = state.client else { sharedCount = 0; sharedNew = false; return }

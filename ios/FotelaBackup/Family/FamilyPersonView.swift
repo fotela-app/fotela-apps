@@ -59,13 +59,14 @@ struct FamilyPersonView: View {
                     FamilyWords.photosRow(photoNames)
                 } footer: { problem(.relation) }
                 canSee(account, controls)
-                devicesSection(account)
                 accountSection(account, controls)
             } else if !loaded {
                 ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
             }
         }
         .scrollContentBackground(.hidden)
+        .contentMargins(.top, 0, for: .scrollContent)
+        .listSectionSpacing(22)
         .background(Palette.bg)
         .navigationTitle(account?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
@@ -124,7 +125,7 @@ struct FamilyPersonView: View {
         Section {
             VStack(spacing: 2) {
                 MemberAvatar(client: state.client, name: account.name, memberId: member?.memberId,
-                             hasPicture: member?.hasPicture ?? false, size: 88)
+                             hasPicture: member?.hasPicture ?? false, size: 64)
                 Text(account.name).scaledFont(24, weight: .bold).foregroundStyle(Palette.ink)
                     .padding(.top, 8)
                 Text(headLine(account)).scaledFont(15).foregroundStyle(Palette.muted)
@@ -132,6 +133,7 @@ struct FamilyPersonView: View {
             }
             .frame(maxWidth: .infinity)
             .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 0, leading: 24, bottom: 0, trailing: 24))
         }
     }
 
@@ -196,24 +198,37 @@ struct FamilyPersonView: View {
         } footer: { problem(.grants) }
     }
 
-    @ViewBuilder private func devicesSection(_ account: ManagedAccount) -> some View {
-        Section {
-            ForEach(devices) { device in
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(device.name).scaledFont(17).foregroundStyle(Palette.ink)
-                    Text(lastUsed(device)).scaledFont(13).foregroundStyle(Palette.muted)
-                }
-                .swipeActions(edge: .trailing) {
-                    Button("Remove", role: .destructive) { askingDevice = device }
-                }
+    /// "Devices  N ›": the account's devices on a page of their own, each removed by a swipe.
+    private var devicesRow: some View {
+        NavigationLink {
+            List {
+                Section {
+                    if devices.isEmpty {
+                        Text("No phone or program is logged in to this account.").foregroundStyle(Palette.muted)
+                    }
+                    ForEach(devices) { device in
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(device.name).scaledFont(17).foregroundStyle(Palette.ink)
+                            Text(lastUsed(device)).scaledFont(13).foregroundStyle(Palette.muted)
+                        }
+                        .swipeActions(edge: .trailing) {
+                            Button("Remove", role: .destructive) { askingDevice = device }
+                        }
+                    }
+                } footer: { problem(.devices) }
             }
-        } header: {
+            .scrollContentBackground(.hidden)
+            .background(Palette.bg)
+            .navigationTitle("Devices")
+            .navigationBarTitleDisplayMode(.inline)
+        } label: {
             HStack {
-                Text("Devices").scaledFont(20, weight: .semibold)
-                Text("\(devices.count)").scaledFont(17).fontWeight(.regular)
+                Text("Devices").foregroundStyle(Palette.ink)
+                Spacer()
+                Text("\(devices.count)").foregroundStyle(Palette.muted).monospacedDigit()
             }
-            .foregroundStyle(Palette.muted).textCase(nil)
-        } footer: { problem(.devices) }
+            .scaledFont(17)
+        }
     }
 
     private func lastUsed(_ device: Device) -> String {
@@ -241,6 +256,15 @@ struct FamilyPersonView: View {
                               Task { await changeEnd(choice) }
                           }))
                     .disabled(controls.locked)
+            } footer: {
+                if controls.locked {
+                    Text("The only administrator cannot be turned off, given an end or made a member.")
+                }
+            }
+        }
+        Section {
+            devicesRow
+            if controls.administer {
                 if controls.canReset {
                     Button("Make a reset link") { askingReset = true }.foregroundStyle(Palette.accent)
                 }
@@ -252,13 +276,11 @@ struct FamilyPersonView: View {
                 if controls.canRemove {
                     Button("Remove \(account.name)…", role: .destructive) { startRemove(account) }
                 }
-            } footer: {
-                VStack(alignment: .leading, spacing: 6) {
-                    if controls.locked {
-                        Text("The only administrator cannot be turned off, given an end or made a member.")
-                    }
-                    problem(.account)
-                }
+            }
+        } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                problem(.devices)
+                problem(.account)
             }
         }
     }

@@ -153,6 +153,9 @@ struct FamilyView: View {
             }
         }
         .scrollContentBackground(.hidden)
+        // The chips sit right under the bar, the sections close together.
+        .contentMargins(.top, 4, for: .scrollContent)
+        .listSectionSpacing(14)
         .background(Palette.bg)
         .navigationTitle("Family & friends")
         .navigationBarTitleDisplayMode(.inline)
@@ -188,8 +191,10 @@ struct FamilyView: View {
                     }
                 }
             }
-            .padding(.horizontal, 16).padding(.vertical, 6)
+            .padding(.vertical, 2)
         }
+        // At the cards' edge, not indented to their text.
+        .scrollClipDisabled()
     }
 
     private func chip(_ name: String, count: UInt32, on: Bool, action: @escaping () -> Void) -> some View {
