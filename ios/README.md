@@ -26,10 +26,10 @@ the server's answer headers are read only from 26.4). Two targets:
     move to the trash. A tap there opens the server's viewer: it swipes, zooms, plays videos and
     Live Photos from `/o/`, and its Details sheet changes the title and the time taken.
   - **Albums**: the People strip when the library finds faces, Favourites and the albums, one
-    album with Rename, Delete, Remove from album and its sharing sheet (shown to everyone, to
-    chosen people or to groups, and a collect link: anyone with it adds photos without an
-    account, which wait until someone who may change the library lets them in or leaves them out
-    to the Trash); then Shared with you, Tags, No date and Trash (restore only: nothing is
+    album with Rename, Delete, Remove from album and its sharing sheet ("Shown to": everyone,
+    chosen people or groups; and a collect link: anyone with it adds photos without an account,
+    which wait, in a card on the sheet and a screen of their own, until someone who may change
+    the library lets them in or leaves them out to the Trash for 30 days); then Shared with you, Tags, No date and Trash (restore only: nothing is
     deleted for good from the phone). A person in photos can be linked to a member of the family.
   - **Family & friends** (from the account sheet, for every account): the people on the server
     and the family's members without an account, with their relationship to you and a filter by
@@ -118,9 +118,15 @@ one person read well. Not yet: anything on a phone; the pop-up menus (relationsh
 date, a person's "Who is this?") and the half-height sheets (choosing who takes a removed
 account's libraries, picking a group to share with), which the simulator window used could not
 tap, so linking a person and removing an account were done through the server; refusing to leave
-the library the phone syncs to; joining in Safari. Text keeps fixed sizes throughout the app, as
-before; at the largest accessibility size the system-drawn parts of the new lists (pickers, list
-chevrons, plain buttons) grow while the rest does not.
+the library the phone syncs to; joining in Safari.
+
+Text follows the text size chosen in Settings throughout the app (`scaledFont` in
+`Design/Theme.swift`: the designed size at the default, scaled with the nearest system text style
+otherwise); only glyphs inside shapes of a set size (avatars, badges on thumbnails, the month
+scrubber) keep a fixed size, each marked `// fixed:`. An end date (a collect link, an invitation,
+an account) is the start of a day on the phone's calendar, and is shown as the phone's day. The
+Photos screen was seen at the largest accessibility size; the other screens, the album's new share
+sheet and the new end dates have not been looked at in the simulator yet.
 
 Known gap: with access limited to selected photos and "everything", the older photos are listed
 once, from those selected then. Photos selected later, or full access granted later, do not add
