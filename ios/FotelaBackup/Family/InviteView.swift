@@ -42,14 +42,24 @@ struct InviteView: View {
                     form
                 }
             }
-            .navigationTitle(made == nil ? "Invite someone" : "")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { onDone() } label: { Image(systemName: "xmark").scaledFont(14, weight: .semibold) }
-                        .buttonStyle(.glass).buttonBorderShape(.circle)
-                        .accessibilityLabel("Close")
+            .toolbar(.hidden, for: .navigationBar)
+            // The title at the left and the close button, as the sheet's own head.
+            .safeAreaInset(edge: .top, spacing: 0) {
+                HStack {
+                    Text(made == nil ? "Invite someone" : "").scaledFont(20, weight: .bold).foregroundStyle(Palette.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    Button { onDone() } label: {
+                        Image(systemName: "xmark").font(.system(size: 14, weight: .semibold))  // fixed: an icon inside a fixed 36-pt circle
+                            .frame(width: 36, height: 36)
+                            .background(Palette.field, in: Circle())
+                    }
+                    .foregroundStyle(Palette.ink)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .accessibilityLabel("Close")
                 }
+                .padding(.leading, 20).padding(.trailing, 12).padding(.top, 14).padding(.bottom, 4)
+                .background(made == nil ? Palette.bg : Palette.surface)
             }
         }
         .presentationDetents([.large])
@@ -59,59 +69,39 @@ struct InviteView: View {
     private var form: some View {
         Form {
             Section {
-                TextField("Name", text: $name)
+                HStack(spacing: 12) {
+                    Text("Name").frame(minWidth: 80, alignment: .leading)
+                    TextField("Name", text: $name)
+                        .textContentType(.name)
+                        .accessibilityLabel("Name")
+                }
                 if let nameProblem { Text(nameProblem).scaledFont(13).foregroundStyle(Palette.danger) }
-            } header: { Text("Name") }
-
-            Section {
-                Picker("They are", selection: $kind) {
-                    Text("Not set").tag("")
-                    ForEach(Self.kinds, id: \.kind) { Text($0.word).tag($0.kind) }
-                }
-                Picker("Of", selection: $of) {
-                    Text("You").tag("me")
-                    ForEach(others, id: \.memberId) { Text($0.name).tag($0.memberId) }
-                }
-                if of == "me", !kind.isEmpty, let word = relationWord(relation: kind, gender: nil) {
-                    Text("To you, your \(word.lowercased())").foregroundStyle(Palette.ink)
-                }
-            } header: { Text("Relationship") } footer: {
-                Text("What they are to someone here. Everyone else’s word is worked out.")
+                relationRow
             }
 
             if !groups.isEmpty {
                 Section("Groups") {
                     ForEach(groups, id: \.groupId) { group in
-                        Toggle(isOn: Binding(
-                            get: { ticked.contains(group.groupId) },
-                            set: { if $0 { ticked.insert(group.groupId) } else { ticked.remove(group.groupId) } }
-                        )) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(group.name)
-                                Text(group.members.count == 1 ? "1 person" : "\(group.members.count) people")
-                                    .scaledFont(13).foregroundStyle(Palette.muted)
-                            }
-                        }
-                        .tint(Palette.accent)
+                        checkRow(group.name, group.members.count == 1 ? "1 person" : "\(group.members.count) people",
+                                 on: Binding(
+                                    get: { ticked.contains(group.groupId) },
+                                    set: { if $0 { ticked.insert(group.groupId) } else { ticked.remove(group.groupId) } }))
                     }
                 }
             }
 
             Section {
-                Toggle(isOn: $ownLibrary) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("A library of their own")
-                        Text("For their phone’s photos").scaledFont(13).foregroundStyle(Palette.muted)
-                    }
-                }
-                .tint(Palette.accent)
+                checkRow("A library of their own", "For their phone’s photos", on: $ownLibrary)
                 Picker("Role", selection: $administrator) {
                     Text("Member").tag(false)
                     Text("Administrator").tag(true)
                 }
+                EndPicker(title: "Account ends", offered: [.never, .week, .days30, .date(date: "")], choice: $end)
             }
+            // A choice reads as a value, in the muted colour, not as a link.
+            .tint(Palette.muted)
 
-            if !administrator {
+            if !administrator && !state.libraries.isEmpty {
                 Section("Libraries") {
                     ForEach(state.libraries, id: \.slug) { library in
                         Picker(library.name, selection: Binding(
@@ -124,10 +114,7 @@ struct InviteView: View {
                         }
                     }
                 }
-            }
-
-            Section {
-                EndPicker(title: "Account ends", offered: [.never, .week, .days30, .date(date: "")], choice: $end)
+                .tint(Palette.muted)
             }
 
             Section {
@@ -136,8 +123,69 @@ struct InviteView: View {
                     .buttonStyle(.wideFill)
                     .disabled(!acceptable || making)
                     .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
             }
         }
+        .scrollContentBackground(.hidden)
+        .contentMargins(.top, 0, for: .scrollContent)
+        .listSectionSpacing(18)
+        .background(Palette.bg)
+    }
+
+    /// The other member a relation is said to, or nil for the person inviting.
+    private var ofMember: FamilyMember? { of == "me" ? nil : others.first { $0.memberId == of } }
+
+    /// One row: "To you, your" and the word, a menu of the words; the relation can also be said to
+    /// another member of the family, under "To someone else".
+    private var relationRow: some View {
+        Menu {
+            Button("Not set") { kind = ""; of = "me" }
+            Section("To you") {
+                ForEach(Self.kinds, id: \.kind) { k in
+                    Button(relationWord(relation: k.kind, gender: nil) ?? k.word) { kind = k.kind; of = "me" }
+                }
+            }
+            if !others.isEmpty {
+                Menu("To someone else") {
+                    ForEach(others, id: \.memberId) { member in
+                        Menu(member.name) {
+                            ForEach(Self.kinds, id: \.kind) { k in
+                                Button(k.word) { kind = k.kind; of = member.memberId }
+                            }
+                        }
+                    }
+                }
+            }
+        } label: {
+            HStack {
+                Text(ofMember.map { "To \($0.name), their" } ?? "To you, your").foregroundStyle(Palette.ink)
+                Spacer()
+                Text(kind.isEmpty ? "Not set" : (relationWord(relation: kind, gender: nil) ?? kind))
+                    .foregroundStyle(Palette.muted)
+                Image(systemName: "chevron.right").scaledFont(13, weight: .semibold)
+                    .foregroundStyle(Palette.muted).accessibilityHidden(true)
+            }
+        }
+        .accessibilityLabel(ofMember.map { "What they are to \($0.name)" } ?? "What they are to you")
+    }
+
+    /// A row with a title, a line under it and a square to tick at the right.
+    private func checkRow(_ title: String, _ line: String, on: Binding<Bool>) -> some View {
+        Button { on.wrappedValue.toggle() } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).foregroundStyle(Palette.ink)
+                    Text(line).scaledFont(13).foregroundStyle(Palette.muted)
+                }
+                Spacer()
+                Image(systemName: on.wrappedValue ? "checkmark.square.fill" : "square")
+                    .scaledFont(24).foregroundStyle(on.wrappedValue ? Palette.accent : Palette.muted)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .accessibilityAddTraits(on.wrappedValue ? .isSelected : [])
+        .accessibilityValue(on.wrappedValue ? "On" : "Off")
     }
 
     private func load() async {
