@@ -28,6 +28,8 @@ struct SetupView: View {
                     Text("New photos go to \(s.libraryName) on \(s.server.host() ?? s.server.absoluteString) on their own, also when fotela is closed.")
                         .font(.body)
                         .foregroundStyle(Palette.muted)
+                        // Wraps: the screen's height is shared, and the sentence would otherwise be cut to one line.
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding(.horizontal, 24)
