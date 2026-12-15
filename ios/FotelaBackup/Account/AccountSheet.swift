@@ -16,6 +16,8 @@ struct AccountSheet: View {
     @State private var askingLogOut = false
     @State private var sharedCount = 0
     @State private var sharedNew = false
+    @State private var sharedAlbums: [SharedAlbum] = []
+    @State private var editingName = false
     #if DEBUG
     /// For runs on the simulator without touching the screen: `FOTELA_DEBUG_OPEN` names a page to
     /// open over the sheet (family, shared, devices, share:<library slug>, person:<account id>, invite).
@@ -28,6 +30,7 @@ struct AccountSheet: View {
         NavigationStack {
             List {
                 head
+                shownAlbums
                 links
                 backup
                 library
@@ -40,7 +43,7 @@ struct AccountSheet: View {
             .background(Palette.bg)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button { dismiss() } label: { Image(systemName: "xmark") }
                         .accessibilityLabel("Close")
                 }
@@ -49,6 +52,7 @@ struct AccountSheet: View {
             .onAppear { model.refresh() }
             .onReceive(tick) { _ in model.refreshIfIdle() }
             .task(id: state.generation) { await loadShared() }
+            .navigationDestination(isPresented: $editingName) { OwnNameView(state: state) }
             .sheet(isPresented: $loggingInAgain) {
                 NavigationStack { LogInAgainView(model: model) }
             }
@@ -77,14 +81,16 @@ struct AccountSheet: View {
     #endif
 
     private func loadShared() async {
-        guard let client = state.client else { sharedCount = 0; sharedNew = false; return }
+        guard let client = state.client else { sharedCount = 0; sharedNew = false; sharedAlbums = []; return }
         do {
             let lists = try await client.sharedLists()
             sharedCount = lists.libraries.count + lists.albums.count
             sharedNew = anyNew(lists: lists)
+            sharedAlbums = lists.albums
         } catch {
             sharedCount = 0
             sharedNew = false
+            sharedAlbums = []
         }
     }
 
@@ -93,20 +99,19 @@ struct AccountSheet: View {
     private var head: some View {
         VStack(spacing: 4) {
             let name = state.accountName ?? model.settings?.login ?? ""
-            Avatar(name: name, size: 64)
-                .padding(.bottom, 8)
-            Text(name).scaledFont(22, weight: .bold).foregroundStyle(Palette.ink)
+            Avatar(name: name, size: 96)
+                .padding(.bottom, 10)
+            Text(name).scaledFont(28, weight: .bold).foregroundStyle(Palette.ink)
             if state.client != nil {
-                NavigationLink {
-                    OwnNameView(state: state)
-                } label: {
-                    Text("Change your name").scaledFont(15).foregroundStyle(Palette.accent)
-                }
-                .buttonStyle(.borderless)
+                // A button, not a link: a link in a list row takes the whole row and a chevron.
+                Button("Change your name") { editingName = true }
+                    .scaledFont(15).foregroundStyle(Palette.accent)
+                    .buttonStyle(.borderless)
             }
             if let current = state.current {
                 Text(DayHeading.items(Int(current.dated) + Int(current.undated)))
-                    .monospacedDigit().scaledFont(15).foregroundStyle(Palette.muted)
+                    .monospacedDigit().scaledFont(17, weight: .semibold).foregroundStyle(Palette.ink)
+                    .padding(.top, 8)
             }
             statusLine.padding(.top, 6)
             if let problem = model.problem {
@@ -155,9 +160,9 @@ struct AccountSheet: View {
         } else {
             if let t = model.status.lastReached {
                 Text("Synced to \(host) \(t.formatted(.relative(presentation: .named)))")
-                    .scaledFont(15).foregroundStyle(Palette.muted)
+                    .scaledFont(15).foregroundStyle(Palette.ink)
             } else {
-                Text("Nothing synced yet").scaledFont(15).foregroundStyle(Palette.muted)
+                Text("Nothing synced yet").scaledFont(15).foregroundStyle(Palette.ink)
             }
             if model.loggedIn && !model.extensionUsable {
                 Text(model.settings?.cutoff == nil
@@ -171,6 +176,34 @@ struct AccountSheet: View {
     }
 
     // MARK: Family and sharing
+
+    /// The albums others show to this account, the first two as covers, under a heading that opens
+    /// everything shared with it.
+    @ViewBuilder private var shownAlbums: some View {
+        if !sharedAlbums.isEmpty {
+            Section {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .top),
+                                    GridItem(.flexible(), spacing: 10, alignment: .top)], spacing: 10) {
+                    ForEach(sharedAlbums.prefix(2), id: \.albumId) { album in
+                        NavigationLink { AlbumView(state: state, albumId: album.albumId) } label: {
+                            AlbumCard(title: album.title, count: album.count, cover: album.cover, thumbnails: state.thumbnails)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.vertical, 6)
+            } header: {
+                NavigationLink { SharedWithYouView(state: state) } label: {
+                    HStack(spacing: 4) {
+                        Text("Shared with you").scaledFont(22, weight: .bold)
+                        Image(systemName: "chevron.right").scaledFont(15, weight: .semibold).foregroundStyle(Palette.muted)
+                    }
+                    .foregroundStyle(Palette.ink)
+                }
+                .textCase(nil)
+            }
+        }
+    }
 
     @ViewBuilder private var links: some View {
         if state.client != nil {
