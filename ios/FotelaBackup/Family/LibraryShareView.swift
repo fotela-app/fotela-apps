@@ -13,6 +13,12 @@ struct LibraryShareView: View {
     @State private var family: Family?
     @State private var ownId: String?
     @State private var problem: String?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// Side by side, or one above the other at the accessibility text sizes.
+    private var rowLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
+    }
     @State private var adding = false
 
     private var library: LibraryInfo? { state.libraries.first { $0.slug == slug } }
@@ -91,7 +97,7 @@ struct LibraryShareView: View {
     private func accountRow(_ account: AccessAccount) -> some View {
         let member = family?.members.first { $0.accountId == account.accountId }
         let own = account.accountId == ownId
-        return HStack(spacing: 12) {
+        return rowLayout {
             MemberAvatar(client: state.client, name: account.name, memberId: member?.memberId,
                          hasPicture: member?.hasPicture ?? false, size: 40)
             VStack(alignment: .leading, spacing: 1) {
@@ -113,7 +119,7 @@ struct LibraryShareView: View {
 
     private func groupRow(_ group: AccessGroup) -> some View {
         let names = (groups.first { $0.groupId == group.groupId }?.members ?? []).map(\.name)
-        return HStack(spacing: 12) {
+        return rowLayout {
             Image(systemName: "person.2").font(.system(size: 16)).foregroundStyle(Palette.muted) // fixed: drawn inside a circle of a set size
                 .frame(width: 40, height: 40)
                 .background(Palette.bg, in: Circle())

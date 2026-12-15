@@ -18,6 +18,7 @@ struct IsThisYouView: View {
     @State private var chosen: String?
     @State private var busy = false
     @State private var problem: String?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var writable: [LibraryInfo] { state.libraries.filter { ["writer", "owner"].contains($0.level) } }
 
@@ -31,13 +32,18 @@ struct IsThisYouView: View {
                 }
                 Spacer()
             } else {
+                // The text and faces scroll; the two buttons stay at the bottom.
+                ScrollView {
+                VStack(spacing: 18) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Is one of these you?").scaledFont(28, weight: .bold).foregroundStyle(Palette.ink)
                     Text("fotela found these people in \(names.joined(separator: ", ")). Pick yourself and your photos carry your name.")
                         .scaledFont(16).foregroundStyle(Palette.muted)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 10)], spacing: 10) {
+                LazyVGrid(columns: dynamicTypeSize.isAccessibilitySize
+                          ? [GridItem(.flexible(), spacing: 10)]
+                          : [GridItem(.adaptive(minimum: 104), spacing: 10)], spacing: 10) {
                     ForEach(candidates) { c in tile(c) }
                 }
                 Text("You can change this later, under Family & friends.")
@@ -46,7 +52,9 @@ struct IsThisYouView: View {
                 if let problem {
                     Text(problem).scaledFont(14).foregroundStyle(Palette.danger)
                 }
-                Spacer()
+                }
+                }
+                .scrollBounceBehavior(.basedOnSize)
                 Button(busy ? "Saving…" : "That’s me") { confirm() }
                     .buttonStyle(.wideFill).disabled(chosen == nil || busy)
                 Button("None of these") { onDone() }.buttonStyle(.wideSoft).disabled(busy)

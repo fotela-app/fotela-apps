@@ -10,6 +10,7 @@ struct SearchView: View {
     let close: () -> Void
 
     @FocusState private var typing: Bool
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var candidates: [Candidate] = []
     @State private var albumCovers: [String: TimelineItem] = [:]
@@ -47,7 +48,9 @@ struct SearchView: View {
         HStack(spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Palette.muted).accessibilityHidden(true)
-                TextField("Search tags, albums and dates", text: $query)
+                // A field shrinks its words to fit: at the accessibility sizes the hint is one word.
+                TextField(dynamicTypeSize.isAccessibilitySize ? "Search" : "Search tags, albums and dates", text: $query)
+                    .scaledFont(17)
                     .focused($typing)
                     .submitLabel(.search)
                     .autocorrectionDisabled()

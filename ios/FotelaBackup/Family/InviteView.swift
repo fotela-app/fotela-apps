@@ -9,6 +9,12 @@ struct InviteView: View {
         ("parent", "Parent"), ("partner", "Partner"), ("sibling", "Sibling"), ("relative", "Relative"), ("friend", "Friend"),
     ]
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// Side by side, or one above the other at the accessibility text sizes.
+    private var rowLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
+    }
     @State private var name = ""
     @State private var kind = ""
     @State private var of = "me"
@@ -69,7 +75,7 @@ struct InviteView: View {
     private var form: some View {
         Form {
             Section {
-                HStack(spacing: 12) {
+                rowLayout {
                     Text("Name").frame(minWidth: 80, alignment: .leading)
                     TextField("Name", text: $name)
                         .textContentType(.name)
@@ -158,10 +164,13 @@ struct InviteView: View {
             }
         } label: {
             HStack {
-                Text(ofMember.map { "To \($0.name), their" } ?? "To you, your").foregroundStyle(Palette.ink)
-                Spacer()
-                Text(kind.isEmpty ? "Not set" : (relationWord(relation: kind, gender: nil) ?? kind))
-                    .foregroundStyle(Palette.muted)
+                rowLayout {
+                    Text(ofMember.map { "To \($0.name), their" } ?? "To you, your").foregroundStyle(Palette.ink)
+                    if !dynamicTypeSize.isAccessibilitySize { Spacer() }
+                    Text(kind.isEmpty ? "Not set" : (relationWord(relation: kind, gender: nil) ?? kind))
+                        .foregroundStyle(Palette.muted)
+                }
+                Spacer(minLength: 0)
                 Image(systemName: "chevron.right").scaledFont(13, weight: .semibold)
                     .foregroundStyle(Palette.muted).accessibilityHidden(true)
             }

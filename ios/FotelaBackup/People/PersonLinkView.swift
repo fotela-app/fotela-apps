@@ -16,6 +16,12 @@ struct PersonLinkView: View {
     @State private var problem: String?
     @State private var busy = false
     @State private var relating = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// Side by side, or one above the other at the accessibility text sizes.
+    private var rowLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
+    }
 
     private var current: NamedPerson { shown ?? person }
     private var libraryName: String { state.current?.name ?? "this library" }
@@ -106,9 +112,12 @@ struct PersonLinkView: View {
     private func relationRow(_ member: FamilyMember) -> some View {
         Button { relating = true } label: {
             HStack {
-                Text("To you, your").foregroundStyle(Palette.ink)
-                Spacer()
-                Text(relationWord(relation: member.relation, gender: member.gender) ?? "Not set").foregroundStyle(Palette.muted)
+                rowLayout {
+                    Text("To you, your").foregroundStyle(Palette.ink)
+                    if !dynamicTypeSize.isAccessibilitySize { Spacer() }
+                    Text(relationWord(relation: member.relation, gender: member.gender) ?? "Not set").foregroundStyle(Palette.muted)
+                }
+                Spacer(minLength: 0)
                 Image(systemName: "chevron.right").scaledFont(13, weight: .semibold)
                     .foregroundStyle(Palette.muted).accessibilityHidden(true)
             }
@@ -146,9 +155,9 @@ struct PersonLinkView: View {
     }
 
     private var accountLabel: some View {
-        HStack {
+        rowLayout {
             Text("Account").foregroundStyle(Palette.ink)
-            Spacer()
+            if !dynamicTypeSize.isAccessibilitySize { Spacer() }
             Text(current.member?.name ?? "No one").foregroundStyle(Palette.muted)
         }
     }
