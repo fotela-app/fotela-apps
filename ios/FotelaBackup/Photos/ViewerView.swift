@@ -41,6 +41,8 @@ struct ViewerView: View {
     @State private var phoneSharing = false
     @State private var preparing = false
     @State private var selection: Int
+    /// The item the pager rests on: the pager writes it as it moves, and `selection` follows.
+    @State private var position: String?
     @State private var barShown = true
     @State private var sheet: ViewerSheet?
     @State private var favourites: [String: Bool] = [:]
@@ -79,7 +81,9 @@ struct ViewerView: View {
         self.links = links
         self.marks = marks
         _list = State(initialValue: items)
-        _selection = State(initialValue: items.indices.contains(start) ? start : 0)
+        let first = items.indices.contains(start) ? start : 0
+        _selection = State(initialValue: first)
+        _position = State(initialValue: items.indices.contains(first) ? items[first].id : nil)
     }
 
     private var canWrite: Bool { state?.canWrite ?? false }
@@ -96,21 +100,7 @@ struct ViewerView: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            TabView(selection: $selection) {
-                ForEach(list.indices, id: \.self) { index in
-                    Group {
-                        // Only pages next to the selection are built; the rest stay empty.
-                        if abs(index - selection) <= 1 {
-                            page(index)
-                        } else {
-                            Color.black
-                        }
-                    }
-                    .tag(index)
-                }
-            }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-            .ignoresSafeArea()
+            pager
 
             if barShown, list.indices.contains(selection) {
                 VStack {
@@ -138,6 +128,11 @@ struct ViewerView: View {
                                   thumbnails: thumbnails) { given in
                     answer(face, given)
                 }
+            }
+        }
+        .onChange(of: position) {
+            if let position, let index = list.firstIndex(where: { $0.id == position }), index != selection {
+                selection = index
             }
         }
         .task(id: list.indices.contains(selection) ? list[selection].id : "") { await link() }
@@ -350,6 +345,44 @@ struct ViewerView: View {
 
     // MARK: Pages
 
+    /// The gap between two pictures while one slides in.
+    private static let gap: CGFloat = 20
+
+    /// One page per item, side by side, moved a whole page at a time. Each page is as wide as the
+    /// screen plus the gap, the gap on its trailing side and off screen while it rests. Only the
+    /// pages next to the one shown hold a picture; the others keep their size but are empty, so
+    /// what a page holds never moves the pages while a finger is on them.
+    private var pager: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 0) {
+                    ForEach(Array(list.enumerated()), id: \.element.id) { index, _ in
+                        HStack(spacing: 0) {
+                            Group {
+                                if abs(index - selection) <= 1 {
+                                    page(index)
+                                } else {
+                                    Color.black
+                                }
+                            }
+                            .frame(width: width)
+                            Color.black.frame(width: Self.gap)
+                        }
+                        .frame(width: width + Self.gap)
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.paging)
+            .scrollPosition(id: $position)
+            .scrollIndicators(.hidden)
+            .frame(width: width + Self.gap)
+            .frame(width: width, alignment: .leading)
+        }
+        .ignoresSafeArea()
+    }
+
     @ViewBuilder private func page(_ index: Int) -> some View {
         let isCurrent = index == selection
         let shownFaces = isCurrent && boxesShown ? facesHere : []
@@ -439,8 +472,9 @@ struct ViewerView: View {
         list.remove(at: index)
         if list.isEmpty {
             dismiss()
-        } else if selection >= list.count {
-            selection = list.count - 1
+        } else {
+            if selection >= list.count { selection = list.count - 1 }
+            position = list[selection].id
         }
     }
 }
