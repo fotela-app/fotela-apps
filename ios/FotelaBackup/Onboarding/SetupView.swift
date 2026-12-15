@@ -16,13 +16,13 @@ struct SetupView: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 10) {
                 Image(systemName: "icloud.and.arrow.up")
-                    .font(.system(size: 28, weight: .medium))
+                    .font(.system(size: 28, weight: .medium))  // fixed: an icon inside a fixed 64-pt circle
                     .foregroundStyle(Palette.tintInk)
                     .frame(width: 64, height: 64)
                     .background(Palette.tint, in: Circle())
                     .accessibilityHidden(true)
                 Text("Sync this phone")
-                    .font(.system(size: 28, weight: .bold))
+                    .scaledFont(28, weight: .bold)
                     .foregroundStyle(Palette.ink)
                 if let s = model.settings {
                     Text("New photos go to \(s.libraryName) on \(s.server.host() ?? s.server.absoluteString) on their own, also when fotela is closed.")
@@ -34,7 +34,7 @@ struct SetupView: View {
             .padding(.bottom, 24)
 
             Text("Which photos")
-                .font(.system(size: 13))
+                .scaledFont(13)
                 .foregroundStyle(Palette.muted)
                 .padding(.horizontal, 32)
                 .padding(.bottom, 6)
@@ -48,7 +48,7 @@ struct SetupView: View {
 
             if let accessNote {
                 Text(accessNote)
-                    .font(.system(size: 13))
+                    .scaledFont(13)
                     .foregroundStyle(Palette.muted)
                     .padding(.horizontal, 32)
                     .padding(.top, 14)
@@ -118,7 +118,7 @@ struct SetupView: View {
         } label: {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: chosen ? "largecircle.fill.circle" : "circle")
-                    .font(.system(size: 22))
+                    .scaledFont(22)
                     .foregroundStyle(Palette.accent)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
@@ -126,7 +126,7 @@ struct SetupView: View {
                         .font(.body.weight(.semibold))
                         .foregroundStyle(Palette.ink)
                     Text(detail)
-                        .font(.system(size: 13))
+                        .scaledFont(13)
                         .foregroundStyle(Palette.muted)
                 }
                 Spacer(minLength: 0)

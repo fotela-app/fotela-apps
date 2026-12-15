@@ -32,7 +32,7 @@ struct PersonLinkView: View {
                 Section {
                     accountRow
                     if let line = relationLine {
-                        Text(line).font(.system(size: 15)).foregroundStyle(Palette.muted)
+                        Text(line).scaledFont(15).foregroundStyle(Palette.muted)
                     }
                 }
                 if let member, !member.hasAccount {
@@ -44,7 +44,7 @@ struct PersonLinkView: View {
                     }
                     Section {
                         Text("No account is fine: a child, a grandparent, someone who is gone. With one, the person shows the account’s name and picture in every library, and \(member.name) is asked before anyone else renames them.")
-                            .font(.system(size: 14)).foregroundStyle(Palette.muted)
+                            .scaledFont(14).foregroundStyle(Palette.muted)
                     }
                 }
                 if current.member != nil, !elsewhere.isEmpty || (state.canWrite && !writableOthers.isEmpty) {
@@ -54,7 +54,7 @@ struct PersonLinkView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(row.person.name).foregroundStyle(Palette.ink)
                                     Text("\(row.library.name) · \(FaceWords.photos(row.person.faces))")
-                                        .font(.system(size: 13)).foregroundStyle(Palette.muted)
+                                        .scaledFont(13).foregroundStyle(Palette.muted)
                                 }
                                 Spacer()
                                 if ["writer", "owner"].contains(row.library.level) {
@@ -72,7 +72,7 @@ struct PersonLinkView: View {
                     }
                 }
                 if let problem {
-                    Section { Text(problem).font(.system(size: 14)).foregroundStyle(Palette.danger) }
+                    Section { Text(problem).scaledFont(14).foregroundStyle(Palette.danger) }
                 }
             }
             .scrollContentBackground(.hidden)
@@ -90,9 +90,9 @@ struct PersonLinkView: View {
         HStack(spacing: 14) {
             FaceCrop(face: current.cover, thumbnails: state.thumbnails, size: 88)
             VStack(alignment: .leading, spacing: 2) {
-                Text(current.name).font(.system(size: 22, weight: .bold)).foregroundStyle(Palette.ink)
+                Text(current.name).scaledFont(22, weight: .bold).foregroundStyle(Palette.ink)
                 Text("\(FaceWords.photos(current.faces)) in \(libraryName)")
-                    .font(.system(size: 14)).foregroundStyle(Palette.muted)
+                    .scaledFont(14).foregroundStyle(Palette.muted)
             }
         }
         .listRowBackground(Color.clear)

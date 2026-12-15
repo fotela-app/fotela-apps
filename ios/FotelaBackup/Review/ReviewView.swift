@@ -111,7 +111,7 @@ struct ReviewView: View {
                 Text(FaceWords.list(one))
                 Text(count(one).formatted()).monospacedDigit().opacity(0.8)
             }
-            .font(.system(size: 15, weight: current ? .semibold : .regular))
+            .scaledFont(15, weight: current ? .semibold : .regular)
             .foregroundStyle(current ? Palette.onAccent : Palette.ink)
             .padding(.horizontal, 14).frame(minHeight: 44)
             .background(current ? Palette.accent : Palette.field, in: Capsule())
@@ -133,12 +133,12 @@ struct ReviewView: View {
     private func content(tab: ReviewTab, questions: [Question], shown: Question?, unmatched: [UnmatchedQuestion]) -> some View {
         if feed.facesOff {
             Text("This library does not find faces.")
-                .font(.system(size: 15)).foregroundStyle(Palette.muted)
+                .scaledFont(15).foregroundStyle(Palette.muted)
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else if feed.queue == nil {
             if let why = feed.problem {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(why).font(.system(size: 15)).foregroundStyle(Palette.danger)
+                    Text(why).scaledFont(15).foregroundStyle(Palette.danger)
                     Button("Try again") { tryAgain() }.buttonStyle(.wideSoft)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -177,7 +177,7 @@ struct ReviewView: View {
                     pick: { nameGroup(shown, pick: $0, questions: questions) })
             }
             if let problem {
-                Text(problem).font(.system(size: 14)).foregroundStyle(Palette.danger)
+                Text(problem).scaledFont(14).foregroundStyle(Palette.danger)
                     .frame(maxWidth: .infinity, alignment: .center)
             }
         }
@@ -187,13 +187,24 @@ struct ReviewView: View {
     @ViewBuilder
     private func answerBar(_ shown: Question, questions: [Question], tab: ReviewTab) -> some View {
         VStack(spacing: 10) {
-            HStack(spacing: 8) {
-                small("Skip") { skip(shown, tab: tab, questions: questions) }
-                switch shown {
-                case .suggestion:
-                    small("Not a face") { notAFace(shown, questions: questions) }
-                case .group:
-                    small("Not a face / don’t know them") { notAFace(shown, questions: questions) }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    small("Skip") { skip(shown, tab: tab, questions: questions) }
+                    switch shown {
+                    case .suggestion:
+                        small("Not a face") { notAFace(shown, questions: questions) }
+                    case .group:
+                        small("Not a face / don’t know them") { notAFace(shown, questions: questions) }
+                    }
+                }
+                VStack(spacing: 8) {
+                    small("Skip") { skip(shown, tab: tab, questions: questions) }
+                    switch shown {
+                    case .suggestion:
+                        small("Not a face") { notAFace(shown, questions: questions) }
+                    case .group:
+                        small("Not a face / don’t know them") { notAFace(shown, questions: questions) }
+                    }
                 }
             }
             switch shown {
@@ -217,8 +228,8 @@ struct ReviewView: View {
     private func small(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 15)).foregroundStyle(Palette.ink)
-                .lineLimit(1).minimumScaleFactor(0.85)
+                .scaledFont(15).foregroundStyle(Palette.ink)
+                .minimumScaleFactor(0.85)
                 .padding(.horizontal, 18).frame(minHeight: 44)
                 .background(Palette.field, in: Capsule())
                 .contentShape(Capsule())

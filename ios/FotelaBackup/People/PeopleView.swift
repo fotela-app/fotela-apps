@@ -12,7 +12,7 @@ struct FindingLine: View {
         if progress.running {
             VStack(alignment: .leading, spacing: 6) {
                 Text(Self.words(progress))
-                    .font(.system(size: 14)).foregroundStyle(Palette.muted).monospacedDigit()
+                    .monospacedDigit().scaledFont(14).foregroundStyle(Palette.muted)
                 ProgressView(value: Double(min(progress.done, progress.total)), total: Double(max(progress.total, 1)))
                     .tint(Palette.accent)
                     .accessibilityLabel(Self.words(progress))
@@ -35,7 +35,7 @@ struct PeopleView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if let problem = feed.problem {
-                    Text(problem).font(.system(size: 14)).foregroundStyle(Palette.danger)
+                    Text(problem).scaledFont(14).foregroundStyle(Palette.danger)
                 }
                 FindingLine(progress: feed.state?.progress ?? FaceProgress(done: 0, total: 0, running: false))
                 if state.canWrite, feed.anyQuestions { reviewRow }
@@ -64,13 +64,13 @@ struct PeopleView: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "person.crop.circle.badge.questionmark")
-                    .font(.system(size: 20)).foregroundStyle(Palette.tintInk)
+                    .font(.system(size: 20)).foregroundStyle(Palette.tintInk) // fixed: drawn inside the 40-pt circle
                     .frame(width: 40, height: 40).background(Palette.tint, in: Circle())
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Review faces").font(.system(size: 17, weight: .semibold)).foregroundStyle(Palette.ink)
+                    Text("Review faces").scaledFont(17, weight: .semibold).foregroundStyle(Palette.ink)
                     if feed.open > 0 {
                         Text(FaceWords.questions(feed.open))
-                            .font(.system(size: 14)).foregroundStyle(Palette.muted).monospacedDigit()
+                            .monospacedDigit().scaledFont(14).foregroundStyle(Palette.muted)
                     }
                 }
                 Spacer(minLength: 8)
@@ -86,11 +86,11 @@ struct PeopleView: View {
 
     private var empty: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("No one is named yet.").font(.system(size: 16)).foregroundStyle(Palette.ink)
+            Text("No one is named yet.").scaledFont(16).foregroundStyle(Palette.ink)
             Text(state.canWrite && feed.open > 0
                  ? "Review faces to name the people in your photos."
                  : "People appear here once faces are found and named.")
-                .font(.system(size: 14)).foregroundStyle(Palette.muted)
+                .scaledFont(14).foregroundStyle(Palette.muted)
         }
         .padding(.top, 8)
     }
@@ -121,11 +121,11 @@ struct PersonFace: View {
             FaceCrop(face: person.cover, thumbnails: thumbnails, size: size)
             VStack(spacing: 1) {
                 Text(person.name)
-                    .font(.system(size: withCount ? 16 : 13, weight: .semibold)).foregroundStyle(Palette.ink)
+                    .scaledFont(withCount ? 16 : 13, weight: .semibold).foregroundStyle(Palette.ink)
                     .lineLimit(2).multilineTextAlignment(.center)
                 if withCount {
                     Text(FaceWords.photos(person.faces))
-                        .font(.system(size: 13)).foregroundStyle(Palette.muted).monospacedDigit()
+                        .monospacedDigit().scaledFont(13).foregroundStyle(Palette.muted)
                 }
             }
         }

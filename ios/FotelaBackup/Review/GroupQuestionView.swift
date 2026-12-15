@@ -24,13 +24,13 @@ struct GroupQuestionView: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(FaceWords.whoIsThis)
-                    .font(.system(size: 28, weight: .bold)).foregroundStyle(Palette.ink)
+                    .scaledFont(28, weight: .bold).foregroundStyle(Palette.ink)
                 Text(shownLine)
-                    .font(.system(size: 14)).foregroundStyle(Palette.muted).monospacedDigit()
+                    .monospacedDigit().scaledFont(14).foregroundStyle(Palette.muted)
             }
             grid
             Text("Untick any face that is not the same person.")
-                .font(.system(size: 13)).foregroundStyle(Palette.muted)
+                .scaledFont(13).foregroundStyle(Palette.muted)
             PersonPickerField(people: people, thumbnails: thumbnails, text: $name, onPick: pick)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

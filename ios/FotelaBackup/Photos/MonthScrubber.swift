@@ -20,7 +20,7 @@ struct MonthScrubber: View {
             if let index, months.indices.contains(index) {
                 let fraction = months.count > 1 ? CGFloat(index) / CGFloat(months.count - 1) : 0
                 Text(Dates.monthShort(months[index]))
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 14, weight: .semibold))  // fixed: the scrubber's track
                     .foregroundStyle(Palette.ink)
                     .padding(.horizontal, 12)
                     .frame(height: height)

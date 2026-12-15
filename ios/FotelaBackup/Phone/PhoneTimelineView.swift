@@ -156,13 +156,13 @@ private struct PhoneTile: View {
             .clipped()
             .overlay(alignment: .topLeading) {
                 if item.favorite {
-                    Image(systemName: "heart.fill").font(.system(size: 14)).foregroundStyle(.white)
+                    Image(systemName: "heart.fill").font(.system(size: 14)).foregroundStyle(.white)  // fixed: drawn over a thumbnail
                         .shadow(color: .black.opacity(0.6), radius: 2, y: 1).padding(6)
                 }
             }
             .overlay(alignment: .bottomTrailing) {
                 if let ms = item.durationMs {
-                    Text(Tile.duration(ms)).font(.system(size: 12, weight: .semibold)).monospacedDigit()
+                    Text(Tile.duration(ms)).font(.system(size: 12, weight: .semibold)).monospacedDigit()  // fixed: drawn over a thumbnail
                         .foregroundStyle(.white).shadow(color: .black.opacity(0.6), radius: 3, y: 1)
                         .padding(.trailing, 6).padding(.bottom, 5)
                 }

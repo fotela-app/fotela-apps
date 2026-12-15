@@ -21,7 +21,7 @@ struct ViewerPeopleGroup: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("People").font(.system(size: 12)).foregroundStyle(Palette.muted)
+            Text("People").scaledFont(12).foregroundStyle(Palette.muted)
                 .padding(.horizontal, 14).padding(.top, 10)
             ForEach(faces, id: \.faceBox) { face in
                 if let personId = face.personId { row(face, personId: personId) }
@@ -36,9 +36,9 @@ struct ViewerPeopleGroup: View {
         NavigationLink(value: PersonLink(personId: personId)) {
             HStack(spacing: 12) {
                 FaceCrop(face: Face(asset: asset, faceBox: face.faceBox), thumbnails: thumbnails, size: 40)
-                Text(face.name ?? "").font(.system(size: 16)).foregroundStyle(Palette.ink)
+                Text(face.name ?? "").scaledFont(16).foregroundStyle(Palette.ink)
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold))
+                Image(systemName: "chevron.right").scaledFont(13, weight: .semibold)
                     .foregroundStyle(Palette.muted)
             }
             .padding(.horizontal, 14).frame(minHeight: 56)

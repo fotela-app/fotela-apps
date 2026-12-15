@@ -55,9 +55,9 @@ struct PersonPickerField: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Text(label).font(.system(size: 15)).foregroundStyle(Palette.muted)
+                Text(label).scaledFont(15).foregroundStyle(Palette.muted)
                 TextField("", text: $text)
-                    .font(.system(size: 17)).foregroundStyle(Palette.ink)
+                    .scaledFont(17).foregroundStyle(Palette.ink)
                     .textInputAutocapitalization(.words).autocorrectionDisabled()
                     .submitLabel(.done)
                     .accessibilityLabel(label)
@@ -80,14 +80,14 @@ struct PersonPickerField: View {
             switch pick {
             case .person(let one):
                 FaceCrop(face: one.cover, thumbnails: thumbnails, size: 32)
-                Text(one.name).font(.system(size: 17)).foregroundStyle(Palette.ink).lineLimit(1)
+                Text(one.name).scaledFont(17).foregroundStyle(Palette.ink).lineLimit(1)
                 Spacer(minLength: 8)
-                Text(FaceWords.photos(one.faces)).font(.system(size: 13)).foregroundStyle(Palette.muted).monospacedDigit()
+                Text(FaceWords.photos(one.faces)).monospacedDigit().scaledFont(13).foregroundStyle(Palette.muted)
             case .name(let name):
                 Image(systemName: "plus")
-                    .font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.tintInk)
+                    .font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.tintInk) // fixed: drawn inside the 32-pt circle
                     .frame(width: 32, height: 32).background(Palette.tint, in: Circle())
-                Text("New person: \(name)").font(.system(size: 17)).foregroundStyle(Palette.ink).lineLimit(2)
+                Text("New person: \(name)").scaledFont(17).foregroundStyle(Palette.ink).lineLimit(2)
                 Spacer(minLength: 0)
             }
         }

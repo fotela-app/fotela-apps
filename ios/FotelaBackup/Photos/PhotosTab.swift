@@ -52,7 +52,7 @@ struct PhotosTab: View {
             ToolbarItem(placement: .topBarLeading) { Button("Cancel") { selection.end() } }
             ToolbarItem(placement: .principal) {
                 Text(selection.count == 0 ? "Select items" : "\(selection.count.formatted()) selected")
-                    .font(.system(size: 17, weight: .semibold))
+                    .scaledFont(17, weight: .semibold)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Select day") { selection.add(topDay) }.disabled(topDay.isEmpty)
@@ -98,7 +98,7 @@ struct PhotosTab: View {
                 }
         } else {
             Image(systemName: "person.crop.circle")
-                .font(.system(size: 28))
+                .font(.system(size: 28))  // fixed: an icon inside a fixed 32-pt frame
                 .foregroundStyle(Palette.accent)
                 .frame(width: 32, height: 32)
         }
@@ -115,18 +115,18 @@ struct PhotosTab: View {
         case .notDetermined:
             notice {
                 symbol("photo.on.rectangle")
-                Text("Your photos, here").font(.system(size: 20, weight: .bold)).foregroundStyle(Palette.ink)
+                Text("Your photos, here").scaledFont(20, weight: .bold).foregroundStyle(Palette.ink)
                 Text("fotela shows the photos and videos on this phone. They are copied only to a fotela server you set up, and only once you do.")
-                    .font(.system(size: 15)).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+                    .scaledFont(15).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
                 Button("Show my photos") { Task { await model.askForPhotos() } }
                     .buttonStyle(.wideFill).padding(.horizontal, 24).padding(.top, 8)
             }
         case .denied, .restricted:
             notice {
                 symbol("photo.badge.exclamationmark")
-                Text("fotela cannot see your photos").font(.system(size: 20, weight: .bold)).foregroundStyle(Palette.ink)
+                Text("fotela cannot see your photos").scaledFont(20, weight: .bold).foregroundStyle(Palette.ink)
                 Text("Allow fotela to see your photos in Settings, then come back.")
-                    .font(.system(size: 15)).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+                    .scaledFont(15).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
                 Button("Open Settings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                 }
@@ -140,11 +140,11 @@ struct PhotosTab: View {
                     sourceLine
                     notice {
                         symbol("photo")
-                        Text("No photos on this phone").font(.system(size: 20, weight: .bold)).foregroundStyle(Palette.ink)
+                        Text("No photos on this phone").scaledFont(20, weight: .bold).foregroundStyle(Palette.ink)
                         Text(model.photoAccess == .limited
                              ? "fotela sees only the photos you chose for it. Allow more in Settings."
                              : "Photos you take appear here.")
-                            .font(.system(size: 15)).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+                            .scaledFont(15).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
                     }
                     .padding(.top, 60)
                 }
@@ -157,7 +157,7 @@ struct PhotosTab: View {
     }
 
     private func symbol(_ name: String) -> some View {
-        Image(systemName: name).font(.system(size: 26)).foregroundStyle(Palette.tintInk)
+        Image(systemName: name).font(.system(size: 26)).foregroundStyle(Palette.tintInk)  // fixed: an icon inside a fixed 64-pt circle
             .frame(width: 64, height: 64).background(Palette.tint, in: Circle())
             .accessibilityHidden(true)
     }
@@ -167,7 +167,7 @@ struct PhotosTab: View {
     @ViewBuilder private var libraryContent: some View {
         if let problem = state.problem {
             notice {
-                Text(problem).font(.system(size: 15)).foregroundStyle(Palette.danger).multilineTextAlignment(.center)
+                Text(problem).scaledFont(15).foregroundStyle(Palette.danger).multilineTextAlignment(.center)
                 Button("Try again") { Task { await state.load(settings: model.settings) } }.buttonStyle(.wideSoft)
             }
         } else if !state.loadedOnce {
@@ -186,7 +186,7 @@ struct PhotosTab: View {
                     .id([slug, model.settings?.deviceID ?? ""])
             }
         } else {
-            notice { Text("This account has no library to show.").font(.system(size: 15)).foregroundStyle(Palette.muted) }
+            notice { Text("This account has no library to show.").scaledFont(15).foregroundStyle(Palette.muted) }
         }
     }
 
@@ -219,14 +219,14 @@ struct PhotosTab: View {
                 } label: {
                     HStack(spacing: 4) {
                         Text(text)
-                        Image(systemName: "chevron.down").font(.system(size: 12, weight: .semibold))
+                        Image(systemName: "chevron.down").scaledFont(12, weight: .semibold)
                     }
                 }
             } else {
                 Text(text)
             }
         }
-        .font(.system(size: 15))
+        .scaledFont(15)
         .foregroundStyle(Palette.muted)
         .padding(.horizontal, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -234,11 +234,11 @@ struct PhotosTab: View {
 
     private var empty: some View {
         VStack(spacing: 12) {
-            Image(systemName: "photo").font(.system(size: 26)).foregroundStyle(Palette.tintInk)
+            Image(systemName: "photo").font(.system(size: 26)).foregroundStyle(Palette.tintInk)  // fixed: an icon inside a fixed 64-pt circle
                 .frame(width: 64, height: 64).background(Palette.tint, in: Circle())
-            Text("No photos yet").font(.system(size: 20, weight: .bold)).foregroundStyle(Palette.ink)
+            Text("No photos yet").scaledFont(20, weight: .bold).foregroundStyle(Palette.ink)
             Text("Photos from this phone appear here as they sync. Photos added on the web page or from a watched folder appear too.")
-                .font(.system(size: 15)).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+                .scaledFont(15).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
             Button("Sync settings") { accountOpen = true }.buttonStyle(.wideSoft).padding(.horizontal, 24).padding(.top, 8)
         }
         .padding(.horizontal, 32).padding(.top, 80)

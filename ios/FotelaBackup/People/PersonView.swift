@@ -41,7 +41,7 @@ struct PersonView: View {
                 }
                 if loaded, items.isEmpty, !leaving {
                     Text("No photos of this person.")
-                        .font(.system(size: 15)).foregroundStyle(Palette.muted)
+                        .scaledFont(15).foregroundStyle(Palette.muted)
                         .padding(.horizontal, 16).padding(.top, 8)
                 }
             }
@@ -127,19 +127,19 @@ struct PersonView: View {
             HStack(spacing: 14) {
                 FaceCrop(face: person?.cover, thumbnails: state.thumbnails, size: 72)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(person?.name ?? "").font(.system(size: 28, weight: .bold)).foregroundStyle(Palette.ink)
+                    Text(person?.name ?? "").scaledFont(28, weight: .bold).foregroundStyle(Palette.ink)
                         .lineLimit(2)
                     if let person {
                         Text(FaceWords.photos(person.faces))
-                            .font(.system(size: 14)).foregroundStyle(Palette.muted).monospacedDigit()
+                            .monospacedDigit().scaledFont(14).foregroundStyle(Palette.muted)
                         if let line = memberLine(person) {
-                            Text(line).font(.system(size: 14)).foregroundStyle(Palette.muted)
+                            Text(line).scaledFont(14).foregroundStyle(Palette.muted)
                         }
                     }
                 }
             }
             if let problem {
-                Text(problem).font(.system(size: 14)).foregroundStyle(Palette.danger)
+                Text(problem).scaledFont(14).foregroundStyle(Palette.danger)
             }
         }
         .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 10)
@@ -226,7 +226,7 @@ private struct MergePersonSheet: View {
                             FaceCrop(face: into.cover, thumbnails: state.thumbnails, size: 48)
                         }
                         Text("Merge \(person.name) into \(into.name)? Every face of \(person.name) becomes \(into.name)'s.")
-                            .font(.system(size: 16)).foregroundStyle(Palette.ink)
+                            .scaledFont(16).foregroundStyle(Palette.ink)
                         Button(busy ? "Merging…" : "Merge") { merge(into) }
                             .buttonStyle(.wideFill).disabled(busy)
                     } else {
@@ -237,7 +237,7 @@ private struct MergePersonSheet: View {
                         }
                     }
                     if let problem {
-                        Text(problem).font(.system(size: 14)).foregroundStyle(Palette.danger)
+                        Text(problem).scaledFont(14).foregroundStyle(Palette.danger)
                     }
                 }
                 .padding(16)

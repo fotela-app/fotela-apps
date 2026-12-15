@@ -16,11 +16,11 @@ struct InvitationSheet: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
                     Spacer()
-                    Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)) }
+                    Button { dismiss() } label: { Image(systemName: "xmark").scaledFont(14, weight: .semibold) }
                         .buttonStyle(.glass).buttonBorderShape(.circle)
                         .accessibilityLabel("Close")
                 }
-                if let problem { Text(problem).font(.system(size: 14)).foregroundStyle(Palette.danger) }
+                if let problem { Text(problem).scaledFont(14).foregroundStyle(Palette.danger) }
                 if gone {
                     Text("This invitation is no longer there.").foregroundStyle(Palette.muted)
                 } else if let answer {
@@ -87,32 +87,18 @@ struct InvitationCard: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Text("\(invitation.name)’s invitation").font(.system(size: 20, weight: .bold)).foregroundStyle(Palette.ink)
+            Text("\(invitation.name)’s invitation").scaledFont(20, weight: .bold).foregroundStyle(Palette.ink)
             QRCodeImage(text: link)
             Text("\(invitation.name) points a phone’s camera at this, then chooses a login and password.")
-                .font(.system(size: 14)).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
-            HStack(spacing: 10) {
-                if let url = URL(string: link) {
-                    ShareLink(item: url) {
-                        Label("Send the link…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.wideFill)
-                }
-                Button {
-                    UIPasteboard.general.string = link
-                    copied = true
-                    Task {
-                        try? await Task.sleep(for: .seconds(2))
-                        copied = false
-                    }
-                } label: {
-                    Text(copied ? "Copied" : "Copy the link").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.wideSoft)
+                .scaledFont(14).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+            // Side by side, or one above the other when the largest text would not fit beside.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { shareButtons }
+                VStack(spacing: 10) { shareButtons }
             }
             if let ends = invitation.ends {
                 Text("Works once, until \(Ends.text(ends, Date.FormatStyle().day().month(.wide).year())).")
-                    .font(.system(size: 13)).foregroundStyle(Palette.muted)
+                    .scaledFont(13).foregroundStyle(Palette.muted)
             }
             Button("Take the invitation back", role: .destructive) { confirming = true }
                 .buttonStyle(.widePlain).foregroundStyle(Palette.danger)
@@ -123,5 +109,25 @@ struct InvitationCard: View {
         } message: {
             Text("The link stops working at once.")
         }
+    }
+
+    @ViewBuilder private var shareButtons: some View {
+        if let url = URL(string: link) {
+            ShareLink(item: url) {
+                Label("Send the link…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.wideFill)
+        }
+        Button {
+            UIPasteboard.general.string = link
+            copied = true
+            Task {
+                try? await Task.sleep(for: .seconds(2))
+                copied = false
+            }
+        } label: {
+            Text(copied ? "Copied" : "Copy the link").frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.wideSoft)
     }
 }

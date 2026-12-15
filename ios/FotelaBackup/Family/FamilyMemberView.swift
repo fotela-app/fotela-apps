@@ -26,7 +26,7 @@ struct FamilyMemberView: View {
                     VStack(spacing: 2) {
                         MemberAvatar(client: state.client, name: member.name, memberId: member.memberId,
                                      hasPicture: member.hasPicture, size: 88)
-                        Text(member.name).font(.system(size: 24, weight: .bold)).foregroundStyle(Palette.ink)
+                        Text(member.name).scaledFont(24, weight: .bold).foregroundStyle(Palette.ink)
                             .padding(.top, 8)
                     }
                     .frame(maxWidth: .infinity)

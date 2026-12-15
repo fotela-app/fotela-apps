@@ -12,13 +12,13 @@ struct LoginView: View {
                 VStack(spacing: 14) {
                     VStack(spacing: 12) {
                         Image(systemName: "photo.on.rectangle.angled")
-                            .font(.system(size: 30, weight: .medium))
+                            .font(.system(size: 30, weight: .medium))  // fixed: an icon inside a fixed 64-pt square
                             .foregroundStyle(Palette.onAccent)
                             .frame(width: 64, height: 64)
                             .background(Palette.accent, in: RoundedRectangle(cornerRadius: 15))
                             .accessibilityHidden(true)
                         Text("Set up sync")
-                            .font(.system(size: 34, weight: .bold))
+                            .scaledFont(34, weight: .bold)
                             .foregroundStyle(Palette.ink)
                         Text("Copy this phone's photos to your own fotela server.")
                             .font(.body)
@@ -68,14 +68,14 @@ struct LoginView: View {
                     .padding(.horizontal, 16)
 
                     Text("This phone gets a key of its own, so your password is not kept on it. You can take the key away from the web page, under Devices.")
-                        .font(.system(size: 13))
+                        .scaledFont(13)
                         .foregroundStyle(Palette.muted)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 32)
 
                     Spacer(minLength: 24)
                     Text("fotela talks to this server only.")
-                        .font(.system(size: 13))
+                        .scaledFont(13)
                         .foregroundStyle(Palette.muted)
                         .padding(.bottom, 24)
                 }
@@ -94,10 +94,10 @@ private struct LoginField<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
-                .font(.system(size: 12))
+                .scaledFont(12)
                 .foregroundStyle(Palette.muted)
             content
-                .font(.system(size: 17))
+                .scaledFont(17)
                 .foregroundStyle(Palette.ink)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -131,7 +131,7 @@ struct LogInAgainView: View {
                     .background(Palette.surface, in: RoundedRectangle(cornerRadius: 22))
                     .padding(.horizontal, 16)
                     Text("The photos waiting to be sent stay and are sent once you are logged in.")
-                        .font(.system(size: 13))
+                        .scaledFont(13)
                         .foregroundStyle(Palette.muted)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 32)

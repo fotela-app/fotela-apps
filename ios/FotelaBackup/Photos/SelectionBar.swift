@@ -35,7 +35,7 @@ struct SelectionBar: View {
             }
         }
         .padding(.horizontal, 9)
-        .frame(height: 62)
+        .frame(minHeight: 62)
         .glassEffect(.regular, in: Capsule())
         .padding(.horizontal, 16)
         .padding(.bottom, 26)
@@ -66,8 +66,8 @@ struct SelectionBar: View {
 
     private func button(_ icon: String, _ label: String, tint: Color = Palette.ink, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: icon).font(.system(size: 19)).foregroundStyle(tint)
-                .frame(width: 44, height: 44).contentShape(Circle())
+            Image(systemName: icon).scaledFont(19).foregroundStyle(tint)
+                .frame(minWidth: 44, minHeight: 44).contentShape(Circle())
         }
         .buttonStyle(.plain)
         .disabled(none)

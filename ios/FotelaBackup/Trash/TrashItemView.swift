@@ -34,7 +34,7 @@ struct TrashItemView: View {
         }
         .overlay(alignment: .topLeading) {
             Button { dismiss() } label: {
-                Image(systemName: "chevron.left").font(.system(size: 17, weight: .semibold))
+                Image(systemName: "chevron.left").font(.system(size: 17, weight: .semibold)) // fixed: drawn inside the 44-pt button
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(.glass).buttonBorderShape(.circle)
@@ -43,12 +43,12 @@ struct TrashItemView: View {
         }
         .overlay(alignment: .bottom) {
             VStack(spacing: 6) {
-                if let captured { Text(captured).font(.system(size: 15, weight: .semibold)) }
-                Text(moved).font(.system(size: 13)).opacity(0.8)
+                if let captured { Text(captured).scaledFont(15, weight: .semibold) }
+                Text(moved).scaledFont(13).opacity(0.8)
                 if canWrite {
                     Button { Task { await restore() } } label: {
                         Label("Restore", systemImage: "arrow.uturn.backward")
-                            .font(.system(size: 17, weight: .semibold)).padding(.horizontal, 22).frame(height: 50)
+                            .scaledFont(17, weight: .semibold).padding(.horizontal, 22).frame(minHeight: 50)
                     }
                     .buttonStyle(.glass).padding(.top, 8)
                 }

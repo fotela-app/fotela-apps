@@ -38,7 +38,7 @@ struct ReviewStatusView: View {
         if checking {
             if reduceMotion {
                 Image(systemName: "arrow.trianglehead.2.clockwise")
-                    .font(.system(size: 26)).foregroundStyle(Palette.accent)
+                    .font(.system(size: 26)).foregroundStyle(Palette.accent) // fixed: drawn inside the 56-pt frame
                     .frame(width: 56, height: 56)
                     .accessibilityHidden(true)
             } else {
@@ -48,7 +48,7 @@ struct ReviewStatusView: View {
             }
         } else {
             Image(systemName: "checkmark")
-                .font(.system(size: 24, weight: .semibold)).foregroundStyle(Palette.tintInk)
+                .font(.system(size: 24, weight: .semibold)).foregroundStyle(Palette.tintInk) // fixed: drawn inside the 56-pt circle
                 .frame(width: 56, height: 56).background(Palette.tint, in: Circle())
                 .accessibilityHidden(true)
         }
@@ -58,18 +58,18 @@ struct ReviewStatusView: View {
         switch status {
         case .finding(let done, let total):
             Text(FindingLine.words(FaceProgress(done: done, total: total, running: true)))
-                .font(.system(size: 19, weight: .semibold)).foregroundStyle(Palette.ink).monospacedDigit()
+                .monospacedDigit().scaledFont(19, weight: .semibold).foregroundStyle(Palette.ink)
             Text("More questions appear as faces are found.")
-                .font(.system(size: 15)).foregroundStyle(Palette.muted)
+                .scaledFont(15).foregroundStyle(Palette.muted)
         case .updating:
             Text("Updating the questions…")
-                .font(.system(size: 19, weight: .semibold)).foregroundStyle(Palette.ink)
+                .scaledFont(19, weight: .semibold).foregroundStyle(Palette.ink)
         case .finished(let checked):
             Text("No more questions here.")
-                .font(.system(size: 19, weight: .semibold)).foregroundStyle(Palette.ink)
+                .scaledFont(19, weight: .semibold).foregroundStyle(Palette.ink)
             if let checked {
                 Text(checked == 1 ? "The 1 photo is checked." : "All \(checked.formatted()) photos checked.")
-                    .font(.system(size: 15)).foregroundStyle(Palette.muted).monospacedDigit()
+                    .monospacedDigit().scaledFont(15).foregroundStyle(Palette.muted)
             }
         }
     }

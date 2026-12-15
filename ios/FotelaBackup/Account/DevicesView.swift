@@ -43,7 +43,7 @@ struct DevicesView: View {
                 ForEach(rows) { device in row(device) }
             } header: {
                 Text("Phones and programs logged in to your account. Revoking one logs it out; changing your password logs all of them out.")
-                    .font(.system(size: 15)).foregroundStyle(Palette.muted).textCase(nil)
+                    .scaledFont(15).foregroundStyle(Palette.muted).textCase(nil)
             } footer: {
                 Text("To log this iPhone out, use Log out of this phone in your account.")
             }
@@ -67,15 +67,15 @@ struct DevicesView: View {
         HStack(spacing: 12) {
             // The contract says what kind no device is, so only this phone's glyph is known.
             Image(systemName: mine ? "iphone" : "macbook.and.iphone")
-                .font(.system(size: 20)).foregroundStyle(Palette.accent).frame(width: 28)
+                .scaledFont(20).foregroundStyle(Palette.accent).frame(minWidth: 28)
             VStack(alignment: .leading, spacing: 1) {
-                Text(device.name).font(.system(size: 17)).foregroundStyle(Palette.ink)
-                Text(Self.when(device)).font(.system(size: 13)).foregroundStyle(Palette.muted)
+                Text(device.name).scaledFont(17).foregroundStyle(Palette.ink)
+                Text(Self.when(device)).scaledFont(13).foregroundStyle(Palette.muted)
             }
             Spacer(minLength: 8)
             if mine {
                 Text("This iPhone")
-                    .font(.system(size: 13, weight: .semibold))
+                    .scaledFont(13, weight: .semibold)
                     .foregroundStyle(Palette.tintInk)
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background(Palette.tint, in: Capsule())
@@ -84,7 +84,7 @@ struct DevicesView: View {
             } else {
                 Button("Revoke") { asking = device }
                     .buttonStyle(.borderless)
-                    .font(.system(size: 17, weight: .semibold))
+                    .scaledFont(17, weight: .semibold)
                     .foregroundStyle(Palette.danger)
                     .disabled(revoking != nil)
                     .accessibilityLabel("Revoke \(device.name)")

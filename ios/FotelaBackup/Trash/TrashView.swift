@@ -40,10 +40,10 @@ struct TrashView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: PictureRows.gap) {
                 Text(loaded ? intro : "")
-                    .font(.system(size: 15)).foregroundStyle(Palette.muted)
+                    .scaledFont(15).foregroundStyle(Palette.muted)
                     .padding(.horizontal, 16).padding(.bottom, 10)
                 if let problem {
-                    Text(problem).font(.system(size: 15)).foregroundStyle(Palette.danger).padding(.horizontal, 16)
+                    Text(problem).scaledFont(15).foregroundStyle(Palette.danger).padding(.horizontal, 16)
                 }
                 if let thumbnails = state.thumbnails {
                     ForEach(groups) { group in
@@ -74,8 +74,8 @@ struct TrashView: View {
                 Button { Task { await restore(selection.on ? Array(selection.ids) : items.map(\.item.id)) } } label: {
                     Label(restoreCount == 1 ? "Restore 1 photo" : "Restore \(restoreCount.formatted()) photos",
                           systemImage: "arrow.uturn.backward")
-                        .font(.system(size: 17, weight: .semibold))
-                        .padding(.horizontal, 22).frame(height: 50)
+                        .scaledFont(17, weight: .semibold)
+                        .padding(.horizontal, 22).frame(minHeight: 50)
                 }
                 .buttonStyle(.glass)
                 .disabled(busy || (selection.on && selection.count == 0))

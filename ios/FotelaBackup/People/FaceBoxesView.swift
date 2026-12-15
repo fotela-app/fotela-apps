@@ -92,7 +92,7 @@ struct FaceBoxesView: View {
 
     private func name(_ face: AssetFace) -> some View {
         Text(FaceWords.onPhoto(face))
-            .font(.system(size: 12, weight: .semibold))
+            .font(.system(size: 12, weight: .semibold)) // fixed: drawn over a photo
             .foregroundStyle(.white)
             .lineLimit(1)
             .padding(.horizontal, 7).padding(.vertical, 2)

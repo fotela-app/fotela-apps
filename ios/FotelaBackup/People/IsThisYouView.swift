@@ -26,24 +26,24 @@ struct IsThisYouView: View {
             if candidates.isEmpty {
                 Spacer()
                 if loaded {
-                    Text("No faces to choose from yet.").font(.system(size: 17)).foregroundStyle(Palette.muted)
+                    Text("No faces to choose from yet.").scaledFont(17).foregroundStyle(Palette.muted)
                     Button("Close") { onDone() }.buttonStyle(.wideFill)
                 }
                 Spacer()
             } else {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Is one of these you?").font(.system(size: 28, weight: .bold)).foregroundStyle(Palette.ink)
+                    Text("Is one of these you?").scaledFont(28, weight: .bold).foregroundStyle(Palette.ink)
                     Text("fotela found these people in \(names.joined(separator: ", ")). Pick yourself and your photos carry your name.")
-                        .font(.system(size: 16)).foregroundStyle(Palette.muted)
+                        .scaledFont(16).foregroundStyle(Palette.muted)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 14)], spacing: 14) {
                     ForEach(candidates) { c in tile(c) }
                 }
                 Text("You can change this later, under Family & friends.")
-                    .font(.system(size: 14)).foregroundStyle(Palette.muted)
+                    .scaledFont(14).foregroundStyle(Palette.muted)
                 if let problem {
-                    Text(problem).font(.system(size: 14)).foregroundStyle(Palette.danger)
+                    Text(problem).scaledFont(14).foregroundStyle(Palette.danger)
                 }
                 Spacer()
                 Button(busy ? "Saving…" : "That’s me") { confirm() }
@@ -68,8 +68,8 @@ struct IsThisYouView: View {
                 FaceCrop(face: c.person.cover, thumbnails: state.viewing(c.library.slug).thumbnails, size: 96)
                     .padding(3)
                     .overlay { Circle().strokeBorder(on ? Palette.accent : Color.clear, lineWidth: 3) }
-                Text(name).font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink).lineLimit(1)
-                Text(FaceWords.photos(c.person.faces)).font(.system(size: 13)).foregroundStyle(Palette.muted)
+                Text(name).scaledFont(15, weight: .semibold).foregroundStyle(Palette.ink).lineLimit(2).multilineTextAlignment(.center)
+                Text(FaceWords.photos(c.person.faces)).scaledFont(13).foregroundStyle(Palette.muted)
             }
             .frame(minWidth: 44, minHeight: 44)
         }

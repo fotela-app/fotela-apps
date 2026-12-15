@@ -71,22 +71,22 @@ struct AccountSheet: View {
             let name = state.accountName ?? model.settings?.login ?? ""
             Avatar(name: name, size: 64)
                 .padding(.bottom, 8)
-            Text(name).font(.system(size: 22, weight: .bold)).foregroundStyle(Palette.ink)
+            Text(name).scaledFont(22, weight: .bold).foregroundStyle(Palette.ink)
             if state.client != nil {
                 NavigationLink {
                     OwnNameView(state: state)
                 } label: {
-                    Text("Change your name").font(.system(size: 15)).foregroundStyle(Palette.accent)
+                    Text("Change your name").scaledFont(15).foregroundStyle(Palette.accent)
                 }
                 .buttonStyle(.borderless)
             }
             if let current = state.current {
                 Text(DayHeading.items(Int(current.dated) + Int(current.undated)))
-                    .font(.system(size: 15)).foregroundStyle(Palette.muted).monospacedDigit()
+                    .monospacedDigit().scaledFont(15).foregroundStyle(Palette.muted)
             }
             statusLine.padding(.top, 6)
             if let problem = model.problem {
-                Text(problem).font(.system(size: 14)).foregroundStyle(Palette.danger)
+                Text(problem).scaledFont(14).foregroundStyle(Palette.danger)
             }
         }
         .multilineTextAlignment(.center)
@@ -98,19 +98,19 @@ struct AccountSheet: View {
     @ViewBuilder private var statusLine: some View {
         if model.needsLogin {
             Text("Sync has stopped · \(model.status.waiting) waiting")
-                .font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.danger)
+                .scaledFont(15, weight: .semibold).foregroundStyle(Palette.danger)
             Text("The server no longer accepts this phone. Photos taken meanwhile are kept for later.")
-                .font(.system(size: 14)).foregroundStyle(Palette.muted)
+                .scaledFont(14).foregroundStyle(Palette.muted)
             Button("Log in again") { loggingInAgain = true }
                 .buttonStyle(.wideFill).padding(.top, 8)
         } else if model.paused {
             Text("Sync paused · \(model.status.waiting) waiting")
-                .font(.system(size: 15)).foregroundStyle(Palette.muted).monospacedDigit()
+                .monospacedDigit().scaledFont(15).foregroundStyle(Palette.muted)
         } else if let down = model.status.unreachable {
             Text("The server has not answered since \(down.t.formatted(date: .omitted, time: .shortened))")
-                .font(.system(size: 15)).foregroundStyle(Palette.danger)
+                .scaledFont(15).foregroundStyle(Palette.danger)
             if let why = down.detail {
-                Text(why).font(.system(size: 14)).foregroundStyle(Palette.muted)
+                Text(why).scaledFont(14).foregroundStyle(Palette.muted)
             }
         } else if model.foregroundActive {
             // The app sends itself, and takes back what iOS held: no "held back" while it does.
@@ -118,22 +118,22 @@ struct AccountSheet: View {
         } else if let flight = model.status.inFlight, flight.heldBack > 0 {
             let since = flight.oldestHeld.map { " since \($0.formatted(.relative(presentation: .named)))" } ?? ""
             Text("\(flight.heldBack) held back by iOS\(since)")
-                .font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.warnInk)
+                .scaledFont(15, weight: .semibold).foregroundStyle(Palette.warnInk)
             Text("The server answers, but iOS has not sent these for over 30 minutes.")
-                .font(.system(size: 14)).foregroundStyle(Palette.muted)
+                .scaledFont(14).foregroundStyle(Palette.muted)
             Button("Send what's missing") { Task { await model.sendMissing() } }
                 .buttonStyle(.wideSoft).disabled(model.busy).padding(.top, 8)
             if let result = model.sendResult {
-                Text(result).font(.system(size: 14)).foregroundStyle(Palette.muted)
+                Text(result).scaledFont(14).foregroundStyle(Palette.muted)
             }
         } else if model.photosLeft > 0 || model.foregroundActive || (model.status.inFlight?.sending ?? 0) > 0 {
             SyncProgress(model: model, host: host)
         } else {
             if let t = model.status.lastReached {
                 Text("Synced to \(host) \(t.formatted(.relative(presentation: .named)))")
-                    .font(.system(size: 15)).foregroundStyle(Palette.muted)
+                    .scaledFont(15).foregroundStyle(Palette.muted)
             } else {
-                Text("Nothing synced yet").font(.system(size: 15)).foregroundStyle(Palette.muted)
+                Text("Nothing synced yet").scaledFont(15).foregroundStyle(Palette.muted)
             }
             if model.loggedIn && !model.extensionUsable {
                 Text(model.settings?.cutoff == nil
@@ -141,7 +141,7 @@ struct AccountSheet: View {
                      : model.photoAccess == .limited
                         ? "Photos are sent only while the app is open, because access is limited to selected photos"
                         : "Photos are sent only while the app is open")
-                    .font(.system(size: 14)).foregroundStyle(Palette.muted)
+                    .scaledFont(14).foregroundStyle(Palette.muted)
             }
         }
     }
@@ -338,7 +338,7 @@ private struct SyncProgress: View {
         let left = total - done
         let uploader = ForegroundUpload.shared
         Text(left == 0 ? "Sending to \(host)" : "\(left.formatted()) photo\(left == 1 ? "" : "s") left to sync")
-            .font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink).monospacedDigit()
+            .monospacedDigit().scaledFont(15, weight: .semibold).foregroundStyle(Palette.ink)
         Group {
             if total > 0 {
                 ProgressView(value: Double(done), total: Double(total))
@@ -349,16 +349,16 @@ private struct SyncProgress: View {
         .progressViewStyle(.linear).tint(Palette.accent).frame(width: 240).padding(.top, 4)
         if total > 0 {
             Text("\(done.formatted()) of \(total.formatted()) done")
-                .font(.system(size: 13)).foregroundStyle(Palette.muted).monospacedDigit()
+                .monospacedDigit().scaledFont(13).foregroundStyle(Palette.muted)
         }
         Text(activity(uploader))
-            .font(.system(size: 14)).foregroundStyle(Palette.muted).monospacedDigit().padding(.top, 2)
+            .monospacedDigit().scaledFont(14).foregroundStyle(Palette.muted).padding(.top, 2)
         if uploader.cooling || model.hot {
             Text("The phone is hot: sending waits until it cools down.")
-                .font(.system(size: 14)).foregroundStyle(Palette.warnInk)
+                .scaledFont(14).foregroundStyle(Palette.warnInk)
         } else if model.lowPower {
             Text("Low Power Mode is on: iOS may hold uploads back.")
-                .font(.system(size: 14)).foregroundStyle(Palette.warnInk)
+                .scaledFont(14).foregroundStyle(Palette.warnInk)
         }
     }
 

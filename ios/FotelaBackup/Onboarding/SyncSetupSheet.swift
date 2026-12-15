@@ -35,11 +35,11 @@ struct SetUpSyncPrompt: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 12) {
-                Image(systemName: symbol).font(.system(size: 26)).foregroundStyle(Palette.tintInk)
+                Image(systemName: symbol).font(.system(size: 26)).foregroundStyle(Palette.tintInk)  // fixed: an icon inside a fixed 64-pt circle
                     .frame(width: 64, height: 64).background(Palette.tint, in: Circle())
                     .accessibilityHidden(true)
                 Text(text)
-                    .font(.system(size: 15)).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+                    .scaledFont(15).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
                 Button("Set up sync", action: open).buttonStyle(.wideSoft).padding(.horizontal, 24).padding(.top, 8)
             }
             .padding(.horizontal, 32)

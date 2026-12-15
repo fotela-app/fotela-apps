@@ -33,7 +33,7 @@ struct LibraryShareView: View {
             if let library {
                 Section {
                     Text("\((library.dated + library.undated).formatted()) photos. Whoever is here sees every photo, album and person in it, and what is added later.")
-                        .font(.system(size: 14)).foregroundStyle(Palette.muted)
+                        .scaledFont(14).foregroundStyle(Palette.muted)
                 }
             }
             if let access {
@@ -50,7 +50,7 @@ struct LibraryShareView: View {
             }
             Section {
                 Text("Share an album instead: they see that album and nothing else.")
-                    .font(.system(size: 14)).foregroundStyle(Palette.muted)
+                    .scaledFont(14).foregroundStyle(Palette.muted)
             } header: {
                 Text("Only some photos?")
             }
@@ -86,7 +86,7 @@ struct LibraryShareView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(own ? "\(account.name) (you)" : account.name).foregroundStyle(Palette.ink)
                 if let word = relationshipWord(member) {
-                    Text("Your \(word.lowercased())").font(.system(size: 13)).foregroundStyle(Palette.muted)
+                    Text("Your \(word.lowercased())").scaledFont(13).foregroundStyle(Palette.muted)
                 }
             }
             Spacer(minLength: 0)
@@ -101,13 +101,13 @@ struct LibraryShareView: View {
     private func groupRow(_ group: AccessGroup) -> some View {
         let names = (groups.first { $0.groupId == group.groupId }?.members ?? []).map(\.name)
         return HStack(spacing: 12) {
-            Image(systemName: "person.3").font(.system(size: 18)).foregroundStyle(Palette.accent)
+            Image(systemName: "person.3").font(.system(size: 18)).foregroundStyle(Palette.accent) // fixed: drawn inside a square of a set size
                 .frame(width: 40, height: 40)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(group.name).foregroundStyle(Palette.ink)
                 if !names.isEmpty {
-                    Text(groupLine(names)).font(.system(size: 13)).foregroundStyle(Palette.muted)
+                    Text(groupLine(names)).scaledFont(13).foregroundStyle(Palette.muted)
                 }
             }
             Spacer(minLength: 0)
@@ -123,7 +123,7 @@ struct LibraryShareView: View {
         } label: {
             HStack(spacing: 4) {
                 Text(current == "writer" ? "Can add" : "Can view")
-                Image(systemName: "chevron.up.chevron.down").font(.system(size: 11))
+                Image(systemName: "chevron.up.chevron.down").scaledFont(11)
             }
             .foregroundStyle(Palette.muted)
         }

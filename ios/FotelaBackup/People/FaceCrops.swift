@@ -72,7 +72,7 @@ struct TickableFace: View {
             Circle().fill(ticked ? Palette.accent : Color.black.opacity(0.35))
             Circle().strokeBorder(Palette.bg, lineWidth: 2)
             if ticked {
-                Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.onAccent)
+                Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.onAccent) // fixed: drawn inside the 22-pt tick circle
             }
         }
         .frame(width: 22, height: 22)

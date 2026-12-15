@@ -65,10 +65,10 @@ struct DetailsSheet: View {
 
     private var header: some View {
         HStack {
-            Text("Details").font(.system(size: 20, weight: .bold)).foregroundStyle(Palette.ink)
+            Text("Details").scaledFont(20, weight: .bold).foregroundStyle(Palette.ink)
             Spacer()
             Button(action: onClose) {
-                Image(systemName: "xmark").font(.system(size: 14, weight: .semibold))
+                Image(systemName: "xmark").font(.system(size: 14, weight: .semibold))  // fixed: an icon inside a fixed 36-pt circle
                     .frame(width: 36, height: 36)
                     .background(Palette.field, in: Circle())
             }
@@ -101,17 +101,17 @@ struct DetailsSheet: View {
 
     private func titleField(_ d: AssetDetail) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("Title").font(.system(size: 12)).foregroundStyle(Palette.muted)
+            Text("Title").scaledFont(12).foregroundStyle(Palette.muted)
             if editable {
                 TextField("Add a title", text: $title)
-                    .font(.system(size: 16))
+                    .scaledFont(16)
                     .foregroundStyle(Palette.ink)
                     .submitLabel(.done)
                     .onSubmit { saveTitle(d) }
             } else if let t = d.title, !t.isEmpty {
-                Text(t).font(.system(size: 16)).foregroundStyle(Palette.ink)
+                Text(t).scaledFont(16).foregroundStyle(Palette.ink)
             } else if d.trashedAt == nil {
-                Text("Add a title").font(.system(size: 16)).foregroundStyle(Palette.muted)
+                Text("Add a title").scaledFont(16).foregroundStyle(Palette.muted)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -128,7 +128,7 @@ struct DetailsSheet: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(Self.timeText(date)).monospacedDigit()
                     Text(Self.offsetText(d.capturedOffsetMin))
-                        .font(.system(size: 13)).monospacedDigit().foregroundStyle(Palette.muted)
+                        .monospacedDigit().scaledFont(13).foregroundStyle(Palette.muted)
                 }
             } trailing: {
                 if editable { Button("Change") { showTime = true }.fontWeight(.semibold) }
@@ -144,7 +144,7 @@ struct DetailsSheet: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(name)
                     if let sub = Self.fileText(d, file) {
-                        Text(sub).font(.system(size: 13)).monospacedDigit().foregroundStyle(Palette.muted)
+                        Text(sub).monospacedDigit().scaledFont(13).foregroundStyle(Palette.muted)
                     }
                 }
             } trailing: {}))
@@ -300,7 +300,7 @@ struct DetailsSheet: View {
 
 private extension View {
     func chip(background: Color, foreground: Color) -> some View {
-        self.font(.system(size: 14))
+        self.scaledFont(14)
             .foregroundStyle(foreground)
             .padding(.horizontal, 12).padding(.vertical, 7)
             .background(background, in: Capsule())

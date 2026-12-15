@@ -73,8 +73,8 @@ struct SharedWithYouView: View {
     private func libraryRow(_ library: SharedLibrary) -> some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(library.name).font(.system(size: 17, weight: .semibold)).foregroundStyle(Palette.ink)
-                Text(library.level == "writer" ? "Can add" : "Can view").font(.system(size: 14)).foregroundStyle(Palette.muted)
+                Text(library.name).scaledFont(17, weight: .semibold).foregroundStyle(Palette.ink)
+                Text(library.level == "writer" ? "Can add" : "Can view").scaledFont(14).foregroundStyle(Palette.muted)
             }
             Spacer(minLength: 0)
             if library.new { NewDot() }
@@ -148,8 +148,8 @@ private struct SharedAlbumLine: View {
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                Text(album.title).font(.system(size: 17, weight: .semibold)).foregroundStyle(Palette.ink)
-                Text(DayHeading.items(Int(album.count))).font(.system(size: 14)).foregroundStyle(Palette.muted)
+                Text(album.title).scaledFont(17, weight: .semibold).foregroundStyle(Palette.ink)
+                Text(DayHeading.items(Int(album.count))).scaledFont(14).foregroundStyle(Palette.muted)
             }
             Spacer(minLength: 0)
             if album.new { NewDot() }

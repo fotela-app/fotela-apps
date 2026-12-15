@@ -83,7 +83,7 @@ struct DayHeading: View {
         HStack(alignment: .firstTextBaseline) {
             Text(title).scaledFont(15, weight: .semibold).foregroundStyle(Palette.ink)
             Spacer()
-            Text(note ?? Self.items(count)).scaledFont(13).foregroundStyle(Palette.muted).monospacedDigit()
+            Text(note ?? Self.items(count)).monospacedDigit().scaledFont(13).foregroundStyle(Palette.muted)
         }
         .padding(.horizontal, 16)
     }

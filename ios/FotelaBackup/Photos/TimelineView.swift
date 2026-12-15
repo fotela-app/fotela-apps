@@ -235,7 +235,7 @@ struct TimelineView<Header: View>: View {
                 header.padding(.bottom, 2)
                 if let problem = model.problem {
                     VStack(spacing: 8) {
-                        Text(problem).font(.system(size: 15)).foregroundStyle(Palette.danger).multilineTextAlignment(.center)
+                        Text(problem).scaledFont(15).foregroundStyle(Palette.danger).multilineTextAlignment(.center)
                         Button("Try again") { Task { await model.reload() } }.buttonStyle(.wideSoft)
                     }
                     .padding(16)

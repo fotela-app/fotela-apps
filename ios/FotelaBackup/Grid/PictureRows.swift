@@ -102,17 +102,17 @@ struct Tile: View {
                     ZStack {
                         Circle().fill(picked ? Palette.accent : Color.black.opacity(0.18))
                         Circle().strokeBorder(.white, lineWidth: 2)
-                        if picked { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.onAccent) }
+                        if picked { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.onAccent) }  // fixed: the check mark in the selection circle
                     }
                     .frame(width: 22, height: 22).padding(6)
                 } else if item.favorite {
-                    Image(systemName: "heart.fill").font(.system(size: 14)).foregroundStyle(.white)
+                    Image(systemName: "heart.fill").font(.system(size: 14)).foregroundStyle(.white)  // fixed: drawn over a thumbnail
                         .shadow(color: .black.opacity(0.6), radius: 2, y: 1).padding(6)
                 }
             }
             .overlay(alignment: .bottomTrailing) {
                 if let ms = item.durationMs {
-                    Text(Self.duration(ms)).font(.system(size: 12, weight: .semibold)).monospacedDigit()
+                    Text(Self.duration(ms)).font(.system(size: 12, weight: .semibold)).monospacedDigit()  // fixed: drawn over a thumbnail
                         .foregroundStyle(.white).shadow(color: .black.opacity(0.6), radius: 3, y: 1)
                         .padding(.trailing, 6).padding(.bottom, 5)
                 }

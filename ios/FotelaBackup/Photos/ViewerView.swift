@@ -179,7 +179,7 @@ struct ViewerView: View {
     private func topBar(_ entry: ViewerEntry) -> some View {
         HStack(spacing: 10) {
             Button { dismiss() } label: {
-                Image(systemName: "chevron.left").font(.system(size: 18, weight: .semibold))
+                Image(systemName: "chevron.left").font(.system(size: 18, weight: .semibold))  // fixed: an icon inside a fixed 44-pt circle
                     .frame(width: 44, height: 44)
             }
             .glassEffect(.regular.interactive(), in: Circle())
@@ -188,18 +188,18 @@ struct ViewerView: View {
             VStack(spacing: 1) {
                 if case .phone(let photo) = entry, let date = photo.asset.creationDate {
                     Text(date.formatted(Date.FormatStyle().weekday(.wide).day().month(.wide)))
-                        .font(.system(size: 15, weight: .semibold))
+                        .scaledFont(15, weight: .semibold)
                     Text(date.formatted(Date.FormatStyle().year()) + " · " + date.formatted(date: .omitted, time: .shortened))
-                        .font(.system(size: 13).monospacedDigit())
+                        .monospacedDigit().scaledFont(13)
                         .foregroundStyle(.white.opacity(0.65))
                 } else if case .server(let item) = entry, let captured = item.captured, let date = Dates.wallClock(captured) {
                     Text(Dates.format(date, Date.FormatStyle().weekday(.wide).day().month(.wide)))
-                        .font(.system(size: 15, weight: .semibold))
+                        .scaledFont(15, weight: .semibold)
                     Text("\(captured.prefix(4)) · \(captured.dropFirst(11).prefix(5))")
-                        .font(.system(size: 13).monospacedDigit())
+                        .monospacedDigit().scaledFont(13)
                         .foregroundStyle(.white.opacity(0.65))
                 } else {
-                    Text("No date").font(.system(size: 15, weight: .semibold))
+                    Text("No date").scaledFont(15, weight: .semibold)
                 }
             }
             .foregroundStyle(.white)
@@ -210,7 +210,7 @@ struct ViewerView: View {
                     boxesShown.toggle()
                     ViewerFaces.shown = boxesShown
                 } label: {
-                    Image(systemName: "person.crop.square").font(.system(size: 18, weight: .semibold))
+                    Image(systemName: "person.crop.square").font(.system(size: 18, weight: .semibold))  // fixed: an icon inside a fixed 44-pt circle
                         .frame(width: 44, height: 44)
                 }
                 .glassEffect(.regular.interactive(), in: Circle())
@@ -223,7 +223,7 @@ struct ViewerView: View {
                 Menu {
                     Button("Remove from album", role: .destructive) { removeFromAlbum(item) }
                 } label: {
-                    Image(systemName: "ellipsis").font(.system(size: 18, weight: .semibold))
+                    Image(systemName: "ellipsis").font(.system(size: 18, weight: .semibold))  // fixed: an icon inside a fixed 44-pt circle
                         .frame(width: 44, height: 44)
                 }
                 .glassEffect(.regular.interactive(), in: Circle())
@@ -261,7 +261,7 @@ struct ViewerView: View {
             }
         }
         .padding(.horizontal, 8)
-        .frame(height: 62)
+        .frame(minHeight: 62)
         .frame(maxWidth: .infinity)
         .glassEffect(.regular, in: Capsule())
         .padding(.horizontal, 16)
@@ -270,8 +270,8 @@ struct ViewerView: View {
 
     private func barButton(_ symbol: String, _ label: String, pressed: Bool? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 20))
-                .frame(width: 44, height: 44)
+            Image(systemName: symbol).scaledFont(20)
+                .frame(minWidth: 44, minHeight: 44)
         }
         .frame(maxWidth: .infinity)
         .foregroundStyle(.white)

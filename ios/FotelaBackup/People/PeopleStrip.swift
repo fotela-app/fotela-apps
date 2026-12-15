@@ -20,8 +20,8 @@ struct PeopleStrip: View {
                 PeopleView(state: state)
             } label: {
                 HStack(spacing: 4) {
-                    Text("People").font(.system(size: 22, weight: .bold)).foregroundStyle(Palette.ink)
-                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.muted)
+                    Text("People").scaledFont(22, weight: .bold).foregroundStyle(Palette.ink)
+                    Image(systemName: "chevron.right").scaledFont(13, weight: .bold).foregroundStyle(Palette.muted)
                 }
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
@@ -41,7 +41,7 @@ struct PeopleStrip: View {
                 Text("Review")
                 if feed.open > 0 { Text(feed.open.formatted()).monospacedDigit() }
             }
-            .font(.system(size: 15, weight: .semibold))
+            .scaledFont(15, weight: .semibold)
             .foregroundStyle(Palette.tintInk)
             .padding(.horizontal, 14).frame(minHeight: 44)
             .background(Palette.tint, in: Capsule())

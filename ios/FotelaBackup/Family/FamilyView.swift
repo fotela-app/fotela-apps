@@ -65,10 +65,10 @@ import SwiftUI
                 Text("Not related to you yet").foregroundStyle(Palette.ink)
                 Spacer()
             }
-            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold))
+            Image(systemName: "chevron.right").scaledFont(13, weight: .semibold)
                 .foregroundStyle(Palette.muted).accessibilityHidden(true)
         }
-        .font(.system(size: 17))
+        .scaledFont(17)
     }
 
     /// The "In photos" row: the linked people's names, not tappable.
@@ -83,7 +83,7 @@ import SwiftUI
                     .multilineTextAlignment(.trailing)
             }
         }
-        .font(.system(size: 17))
+        .scaledFont(17)
     }
 }
 
@@ -144,7 +144,7 @@ struct FamilyView: View {
                         ForEach(list.withoutAccount, id: \.self) { row in entry(row) }
                     } header: {
                         Text("In your photos, no account")
-                            .font(.system(size: 20, weight: .semibold)).foregroundStyle(Palette.muted).textCase(nil)
+                            .scaledFont(20, weight: .semibold).foregroundStyle(Palette.muted).textCase(nil)
                     }
                 }
             } else if !loaded {
@@ -197,9 +197,9 @@ struct FamilyView: View {
                 Text(name).fontWeight(on ? .semibold : .regular)
                 Text("\(count)").fontWeight(.regular).foregroundStyle(on ? Palette.tintInk : Palette.muted)
             }
-            .font(.system(size: 15))
+            .scaledFont(15)
             .foregroundStyle(on ? Palette.tintInk : Palette.ink)
-            .padding(.horizontal, 14).frame(height: 34)
+            .padding(.horizontal, 14).frame(minHeight: 34)
             .background(on ? Palette.tint : Palette.field, in: Capsule())
         }
         .buttonStyle(.plain)
@@ -230,10 +230,10 @@ struct FamilyView: View {
                          hasPicture: row.hasPicture, size: 40)
             VStack(alignment: .leading, spacing: 1) {
                 Text(row.own ? "\(row.name) (you)" : row.name)
-                    .font(.system(size: 17)).foregroundStyle(Palette.ink)
+                    .scaledFont(17).foregroundStyle(Palette.ink)
                 let parts = details(row)
                 if !parts.isEmpty {
-                    Text(parts.joined(separator: " · ")).font(.system(size: 13)).foregroundStyle(Palette.muted)
+                    Text(parts.joined(separator: " · ")).scaledFont(13).foregroundStyle(Palette.muted)
                 }
             }
             Spacer(minLength: 8)
@@ -241,8 +241,8 @@ struct FamilyView: View {
                 // An invitation waits on someone: drawn in the warning colours, as the design does.
                 let invited = if case .invited = row.state { true } else { false }
                 Text(pill)
-                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(invited ? Palette.warnInk : Palette.tintInk)
-                    .padding(.horizontal, 10).frame(height: 26)
+                    .scaledFont(12, weight: .semibold).foregroundStyle(invited ? Palette.warnInk : Palette.tintInk)
+                    .padding(.horizontal, 10).frame(minHeight: 26)
                     .background(invited ? Palette.warn : Palette.tint, in: Capsule())
             }
         }

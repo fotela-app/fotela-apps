@@ -46,7 +46,7 @@ struct InviteView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { onDone() } label: { Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)) }
+                    Button { onDone() } label: { Image(systemName: "xmark").scaledFont(14, weight: .semibold) }
                         .buttonStyle(.glass).buttonBorderShape(.circle)
                         .accessibilityLabel("Close")
                 }
@@ -60,7 +60,7 @@ struct InviteView: View {
         Form {
             Section {
                 TextField("Name", text: $name)
-                if let nameProblem { Text(nameProblem).font(.system(size: 13)).foregroundStyle(Palette.danger) }
+                if let nameProblem { Text(nameProblem).scaledFont(13).foregroundStyle(Palette.danger) }
             } header: { Text("Name") }
 
             Section {
@@ -89,7 +89,7 @@ struct InviteView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(group.name)
                                 Text(group.members.count == 1 ? "1 person" : "\(group.members.count) people")
-                                    .font(.system(size: 13)).foregroundStyle(Palette.muted)
+                                    .scaledFont(13).foregroundStyle(Palette.muted)
                             }
                         }
                         .tint(Palette.accent)
@@ -101,7 +101,7 @@ struct InviteView: View {
                 Toggle(isOn: $ownLibrary) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("A library of their own")
-                        Text("For their phone’s photos").font(.system(size: 13)).foregroundStyle(Palette.muted)
+                        Text("For their phone’s photos").scaledFont(13).foregroundStyle(Palette.muted)
                     }
                 }
                 .tint(Palette.accent)
@@ -131,7 +131,7 @@ struct InviteView: View {
             }
 
             Section {
-                if let problem { Text(problem).font(.system(size: 14)).foregroundStyle(Palette.danger) }
+                if let problem { Text(problem).scaledFont(14).foregroundStyle(Palette.danger) }
                 Button { Task { await make() } } label: { Text("Make the invitation").frame(maxWidth: .infinity) }
                     .buttonStyle(.wideFill)
                     .disabled(!acceptable || making)

@@ -18,7 +18,7 @@ struct SuggestionQuestionView: View {
             HStack(spacing: 10) {
                 FaceCrop(face: person?.cover, thumbnails: thumbnails, size: 36)
                 Text(FaceWords.isThis(name))
-                    .font(.system(size: 28, weight: .bold)).foregroundStyle(Palette.ink)
+                    .scaledFont(28, weight: .bold).foregroundStyle(Palette.ink)
                     .lineLimit(2).minimumScaleFactor(0.7)
             }
             .accessibilityElement(children: .combine)
@@ -26,7 +26,7 @@ struct SuggestionQuestionView: View {
                      label: "The face asked about")
             Button(action: openPhoto) {
                 Text("Open photo")
-                    .font(.system(size: 15, weight: .semibold))
+                    .scaledFont(15, weight: .semibold)
                     .foregroundStyle(Palette.accent)
                     .padding(.horizontal, 16).frame(minHeight: 44)
                     .contentShape(Rectangle())
@@ -44,7 +44,7 @@ struct SuggestionQuestionView: View {
     private var alikeFaces: some View {
         VStack(spacing: 10) {
             Text(alike.count == 1 ? "And 1 more like it." : "And \(alike.count.formatted()) more like it.")
-                .font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
+                .scaledFont(15, weight: .semibold).foregroundStyle(Palette.ink)
             VStack(spacing: 10) {
                 ForEach(Array(stride(from: 0, to: alike.count, by: Self.perRow)), id: \.self) { start in
                     HStack(spacing: 14) {
@@ -60,7 +60,7 @@ struct SuggestionQuestionView: View {
                 }
             }
             Text("Your answer goes for each one ticked.")
-                .font(.system(size: 13)).foregroundStyle(Palette.muted)
+                .scaledFont(13).foregroundStyle(Palette.muted)
         }
     }
 }

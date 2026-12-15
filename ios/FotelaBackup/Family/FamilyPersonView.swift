@@ -54,7 +54,7 @@ struct FamilyPersonView: View {
                         Button { relating = true } label: { FamilyWords.relationRow(member) }
                             .foregroundStyle(Palette.ink)
                     } else {
-                        Text("Not related to you yet").font(.system(size: 17)).foregroundStyle(Palette.ink)
+                        Text("Not related to you yet").scaledFont(17).foregroundStyle(Palette.ink)
                     }
                     FamilyWords.photosRow(photoNames)
                 } footer: { problem(.relation) }
@@ -125,9 +125,9 @@ struct FamilyPersonView: View {
             VStack(spacing: 2) {
                 MemberAvatar(client: state.client, name: account.name, memberId: member?.memberId,
                              hasPicture: member?.hasPicture ?? false, size: 88)
-                Text(account.name).font(.system(size: 24, weight: .bold)).foregroundStyle(Palette.ink)
+                Text(account.name).scaledFont(24, weight: .bold).foregroundStyle(Palette.ink)
                     .padding(.top, 8)
-                Text(headLine(account)).font(.system(size: 15)).foregroundStyle(Palette.muted)
+                Text(headLine(account)).scaledFont(15).foregroundStyle(Palette.muted)
                     .multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity)
@@ -154,11 +154,11 @@ struct FamilyPersonView: View {
     @ViewBuilder private func canSee(_ account: ManagedAccount, _ controls: PersonControls) -> some View {
         Section {
             if account.role == "administrator" {
-                Text("Sees every library").font(.system(size: 17)).foregroundStyle(Palette.ink)
+                Text("Sees every library").scaledFont(17).foregroundStyle(Palette.ink)
             } else {
                 ForEach(account.grants, id: \.library) { grant in
                     HStack {
-                        Text(libraryName(grant.library)).font(.system(size: 17)).foregroundStyle(Palette.ink)
+                        Text(libraryName(grant.library)).scaledFont(17).foregroundStyle(Palette.ink)
                         Spacer()
                         if controls.administer && grant.level != "owner" {
                             Menu {
@@ -168,12 +168,12 @@ struct FamilyPersonView: View {
                                     Task { await setGrant(account, grant.library, nil) }
                                 }
                             } label: {
-                                Text(levelWords(grant.level)).font(.system(size: 17))
-                                Image(systemName: "chevron.up.chevron.down").font(.system(size: 12))
+                                Text(levelWords(grant.level)).scaledFont(17)
+                                Image(systemName: "chevron.up.chevron.down").scaledFont(12)
                             }
                             .foregroundStyle(Palette.muted)
                         } else {
-                            Text(levelWords(grant.level)).font(.system(size: 17)).foregroundStyle(Palette.muted)
+                            Text(levelWords(grant.level)).scaledFont(17).foregroundStyle(Palette.muted)
                         }
                     }
                 }
@@ -186,13 +186,13 @@ struct FamilyPersonView: View {
                             Button(library.name) { Task { await setGrant(account, library.slug, "reader") } }
                         }
                     } label: {
-                        Text("Add a library…").font(.system(size: 17))
+                        Text("Add a library…").scaledFont(17)
                     }
                     .foregroundStyle(Palette.accent)
                 }
             }
         } header: {
-            Text("Can see").font(.system(size: 20, weight: .semibold)).foregroundStyle(Palette.muted).textCase(nil)
+            Text("Can see").scaledFont(20, weight: .semibold).foregroundStyle(Palette.muted).textCase(nil)
         } footer: { problem(.grants) }
     }
 
@@ -200,8 +200,8 @@ struct FamilyPersonView: View {
         Section {
             ForEach(devices) { device in
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(device.name).font(.system(size: 17)).foregroundStyle(Palette.ink)
-                    Text(lastUsed(device)).font(.system(size: 13)).foregroundStyle(Palette.muted)
+                    Text(device.name).scaledFont(17).foregroundStyle(Palette.ink)
+                    Text(lastUsed(device)).scaledFont(13).foregroundStyle(Palette.muted)
                 }
                 .swipeActions(edge: .trailing) {
                     Button("Remove", role: .destructive) { askingDevice = device }
@@ -209,8 +209,8 @@ struct FamilyPersonView: View {
             }
         } header: {
             HStack {
-                Text("Devices").font(.system(size: 20, weight: .semibold))
-                Text("\(devices.count)").font(.system(size: 17)).fontWeight(.regular)
+                Text("Devices").scaledFont(20, weight: .semibold)
+                Text("\(devices.count)").scaledFont(17).fontWeight(.regular)
             }
             .foregroundStyle(Palette.muted).textCase(nil)
         } footer: { problem(.devices) }
@@ -289,7 +289,7 @@ struct FamilyPersonView: View {
                         }
                     } header: {
                         Text("Who gets \(libraryName(slug))?")
-                            .font(.system(size: 17, weight: .semibold)).foregroundStyle(Palette.ink).textCase(nil)
+                            .scaledFont(17, weight: .semibold).foregroundStyle(Palette.ink).textCase(nil)
                     }
                 }
             }
@@ -473,7 +473,7 @@ private struct ResetSheet: View {
         NavigationStack {
             VStack(spacing: 18) {
                 Text("A link for \(name) to choose a new password.")
-                    .font(.system(size: 17)).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+                    .scaledFont(17).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
                 QRCodeImage(text: address)
                     .accessibilityLabel("QR code of the reset link")
                 if let url = URL(string: address) {
@@ -484,7 +484,7 @@ private struct ResetSheet: View {
                     copied = true
                 }
                 .buttonStyle(.wideSoft)
-                Text("Works once, until \(until).").font(.system(size: 13)).foregroundStyle(Palette.muted)
+                Text("Works once, until \(until).").scaledFont(13).foregroundStyle(Palette.muted)
                 Spacer()
             }
             .padding(24)

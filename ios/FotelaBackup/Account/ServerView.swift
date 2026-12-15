@@ -114,7 +114,7 @@ struct ServerView: View {
                         Spacer()
                         Text(Self.bytes(library.bytes, .file)).foregroundStyle(Palette.muted)
                     }
-                    Text(Self.counts(library)).font(.system(size: 13)).foregroundStyle(Palette.muted)
+                    Text(Self.counts(library)).scaledFont(13).foregroundStyle(Palette.muted)
                 }
                 .monospacedDigit()
                 .padding(.vertical, 2)
@@ -171,7 +171,7 @@ private struct UsageRow: View {
                 ProgressView(value: fraction)
                     .tint(fraction >= 0.9 ? Palette.danger : Palette.accent)
                     .accessibilityHidden(true)
-                Text(note).font(.system(size: 13)).foregroundStyle(Palette.muted)
+                Text(note).scaledFont(13).foregroundStyle(Palette.muted)
             }
         }
         .monospacedDigit()

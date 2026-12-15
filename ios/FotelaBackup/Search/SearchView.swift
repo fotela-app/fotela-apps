@@ -88,7 +88,7 @@ struct SearchView: View {
         if let tag = found.bestTag {
             Section {
                 HStack {
-                    Text("Tagged “\(tag)”").font(.system(size: 17, weight: .semibold)).foregroundStyle(Palette.ink)
+                    Text("Tagged “\(tag)”").scaledFont(17, weight: .semibold).foregroundStyle(Palette.ink)
                     Spacer()
                     NavigationLink("See all") {
                         CollectionView(state: state, title: tag, filter: .tag(name: tag))

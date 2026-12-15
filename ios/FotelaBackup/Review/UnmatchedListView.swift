@@ -12,12 +12,12 @@ struct UnmatchedListView: View {
     var body: some View {
         if entries.isEmpty {
             Text("Nothing to look at.")
-                .font(.system(size: 15)).foregroundStyle(Palette.muted)
+                .scaledFont(15).foregroundStyle(Palette.muted)
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             VStack(alignment: .leading, spacing: 12) {
                 Text("These answers were given before the face model changed, and match no face it finds. Open the photo to name the face again, then forget the old answer.")
-                    .font(.system(size: 14)).foregroundStyle(Palette.muted)
+                    .scaledFont(14).foregroundStyle(Palette.muted)
                 ForEach(entries, id: \.key) { entry in row(entry) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -30,13 +30,19 @@ struct UnmatchedListView: View {
             HStack(spacing: 12) {
                 FaceCrop(face: entry.face, thumbnails: thumbnails, size: 56, corner: 12)
                 Text(FaceWords.unmatched(verdict: entry.verdict, name: name))
-                    .font(.system(size: 16)).foregroundStyle(Palette.ink)
+                    .scaledFont(16).foregroundStyle(Palette.ink)
                 Spacer(minLength: 0)
             }
-            HStack(spacing: 8) {
-                chip("Open photo", tint: Palette.accent) { openPhoto(entry.face.asset) }
-                chip("Forget", tint: Palette.ink) { forget(entry) }
-                Spacer(minLength: 0)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    chip("Open photo", tint: Palette.accent) { openPhoto(entry.face.asset) }
+                    chip("Forget", tint: Palette.ink) { forget(entry) }
+                    Spacer(minLength: 0)
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    chip("Open photo", tint: Palette.accent) { openPhoto(entry.face.asset) }
+                    chip("Forget", tint: Palette.ink) { forget(entry) }
+                }
             }
         }
         .padding(12)
@@ -47,7 +53,7 @@ struct UnmatchedListView: View {
     private func chip(_ title: String, tint: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 15, weight: .semibold)).foregroundStyle(tint)
+                .scaledFont(15, weight: .semibold).foregroundStyle(tint)
                 .padding(.horizontal, 12).frame(minHeight: 44)
                 .background(Palette.field, in: Capsule())
                 .contentShape(Capsule())

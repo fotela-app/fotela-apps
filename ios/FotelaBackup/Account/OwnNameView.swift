@@ -20,14 +20,14 @@ struct OwnNameView: View {
                     .textContentType(.name)
                     .submitLabel(.done)
                 if let refusal {
-                    Text(refusal).font(.system(size: 14)).foregroundStyle(Palette.danger)
+                    Text(refusal).scaledFont(14).foregroundStyle(Palette.danger)
                 }
             } footer: {
                 Text("How you are shown to everyone on this server.")
             }
             Section {
                 if let problem {
-                    Text(problem).font(.system(size: 14)).foregroundStyle(Palette.danger)
+                    Text(problem).scaledFont(14).foregroundStyle(Palette.danger)
                 }
                 Button("Save") { Task { await save() } }
                     .buttonStyle(.wideFill)
