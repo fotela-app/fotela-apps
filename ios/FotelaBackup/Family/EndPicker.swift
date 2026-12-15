@@ -45,24 +45,28 @@ struct EndPicker: View {
         Self.date(firstChoosableDay(today: Ends.day(Date()))) ?? Date()
     }
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Picker(title, selection: Binding(get: { selected }, set: { index in
-                guard offered.indices.contains(index) else { return }
-                let item = offered[index]
-                if case .date = item {
-                    day = max(earliest, day)
-                    asking = true
-                } else {
-                    asking = false
-                    choice = item
+            // The title beside the menu, in a Form or not: a menu picker outside a Form shows only its
+            // value. At the accessibility text sizes the title goes above, so the date is not squeezed.
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).foregroundStyle(Palette.ink)
+                    // A menu picker's own label clips text that wraps: this one wraps.
+                    Menu { menu } label: {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(words(offered.indices.contains(selected) ? offered[selected] : choice))
+                                .multilineTextAlignment(.leading)
+                            Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                        }
+                        .foregroundStyle(Palette.accent)
+                    }
                 }
-            })) {
-                ForEach(Array(offered.enumerated()), id: \.offset) { index, item in
-                    Text(words(item)).tag(index)
-                }
+            } else {
+                LabeledContent { menu } label: { Text(title).foregroundStyle(Palette.ink) }
             }
-            .pickerStyle(.menu)
             if asking {
                 DatePicker(title, selection: Binding(get: { day }, set: { picked in
                     day = picked
@@ -72,5 +76,25 @@ struct EndPicker: View {
                     .labelsHidden()
             }
         }
+    }
+
+    private var menu: some View {
+        Picker(title, selection: Binding(get: { selected }, set: { index in
+            guard offered.indices.contains(index) else { return }
+            let item = offered[index]
+            if case .date = item {
+                day = max(earliest, day)
+                asking = true
+            } else {
+                asking = false
+                choice = item
+            }
+        })) {
+            ForEach(Array(offered.enumerated()), id: \.offset) { index, item in
+                Text(words(item)).tag(index)
+            }
+        }
+        .pickerStyle(.menu)
+        .labelsHidden()
     }
 }
