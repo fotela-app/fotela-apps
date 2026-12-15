@@ -21,7 +21,8 @@ struct AccountSheet: View {
     #if DEBUG
     /// For runs on the simulator without touching the screen: `FOTELA_DEBUG_OPEN` names a page to
     /// open over the sheet (family, shared, devices, share:<library slug>, person:<account id>, invite,
-    /// review, isthisyou, link: the first named person's "Who is this?").
+    /// review, isthisyou, link: the first named person's "Who is this?", trash, people, album: the first
+    /// album).
     @State private var debugOpen = ProcessInfo.processInfo.environment["FOTELA_DEBUG_OPEN"]
     #endif
 
@@ -81,6 +82,9 @@ struct AccountSheet: View {
         else if name == "review" { ReviewView(state: state) }
         else if name == "isthisyou" { IsThisYouView(state: state, onDone: { debugOpen = nil }) }
         else if name == "link" { DebugPersonLink(state: state) }
+        else if name == "trash" { TrashView(state: state) }
+        else if name == "people" { PeopleView(state: state) }
+        else if name == "album" { DebugFirstAlbum(state: state) }
     }
     #endif
 
@@ -435,6 +439,20 @@ private struct SyncProgress: View {
 }
 
 #if DEBUG
+/// The first album of the library viewed: for runs on the simulator.
+private struct DebugFirstAlbum: View {
+    let state: LibraryState
+    @State private var albumId: String?
+
+    var body: some View {
+        Group { if let albumId { AlbumView(state: state, albumId: albumId) } else { ProgressView() } }
+            .task(id: state.slug) {
+                guard let client = state.client, let slug = state.slug else { return }
+                albumId = try? await client.albums(slug: slug).first?.albumId
+            }
+    }
+}
+
 /// The first named person of the library viewed, on their "Who is this?" page: for runs on the
 /// simulator.
 private struct DebugPersonLink: View {

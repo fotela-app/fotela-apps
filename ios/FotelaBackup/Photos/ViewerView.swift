@@ -210,7 +210,7 @@ struct ViewerView: View {
                     boxesShown.toggle()
                     ViewerFaces.shown = boxesShown
                 } label: {
-                    Image(systemName: "person.viewfinder").font(.system(size: 18, weight: .semibold))  // fixed: an icon inside a fixed 44-pt circle
+                    Image(systemName: "person.fill.viewfinder").font(.system(size: 18, weight: .semibold))  // fixed: an icon inside a fixed 44-pt circle
                         .frame(width: 44, height: 44)
                 }
                 .glassEffect(.regular.interactive(), in: Circle())

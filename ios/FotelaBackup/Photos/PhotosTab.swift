@@ -64,6 +64,8 @@ struct PhotosTab: View {
                 Button { if model.loggedIn { accountOpen = true } else { model.setupOpen = true } } label: { avatar }
                     .accessibilityLabel(avatarLabel)
             }
+            // The ring is the avatar's own shape: no glass behind it.
+            .sharedBackgroundVisibility(.hidden)
             if !showsPhone && total > 0 {
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) { Button("Select") { selection.start() } }
@@ -87,8 +89,9 @@ struct PhotosTab: View {
 
     @ViewBuilder private var avatar: some View {
         if model.loggedIn {
-            Avatar(name: state.accountName ?? model.settings?.login ?? "?", size: 28)
-                .padding(2)
+            // A ring around the avatar, a gap between: its colour says how sync is.
+            Avatar(name: state.accountName ?? model.settings?.login ?? "?", size: 34)
+                .padding(5)
                 .overlay(Circle().strokeBorder(syncTrouble ?? Palette.accent, lineWidth: 2))
                 .overlay(alignment: .topTrailing) {
                     if let trouble = syncTrouble {

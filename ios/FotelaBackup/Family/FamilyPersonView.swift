@@ -88,13 +88,6 @@ struct FamilyPersonView: View {
         .sheet(isPresented: $choosingOwners, onDismiss: {
             if ownersChosen { ownersChosen = false; askingRemove = true }
         }) { ownersSheet }
-        .confirmationDialog("Remove \(askingDevice?.name ?? "")?",
-                            isPresented: Binding(get: { askingDevice != nil }, set: { if !$0 { askingDevice = nil } }),
-                            titleVisibility: .visible, presenting: askingDevice) { device in
-            Button("Remove", role: .destructive) { Task { await removeDevice(device) } }
-        } message: { _ in
-            Text("It is logged out at once.")
-        }
         .confirmationDialog("Turn off \(account?.name ?? "")’s account?", isPresented: $askingOff,
                             titleVisibility: .visible) {
             Button("Turn off account", role: .destructive) { Task { await change(.disabled(value: true)) } }
@@ -221,6 +214,14 @@ struct FamilyPersonView: View {
             .background(Palette.bg)
             .navigationTitle("Devices")
             .navigationBarTitleDisplayMode(.inline)
+            // On this page, where the swipe is: the page under it cannot show a dialog.
+            .confirmationDialog("Remove \(askingDevice?.name ?? "")?",
+                                isPresented: Binding(get: { askingDevice != nil }, set: { if !$0 { askingDevice = nil } }),
+                                titleVisibility: .visible, presenting: askingDevice) { device in
+                Button("Remove", role: .destructive) { Task { await removeDevice(device) } }
+            } message: { _ in
+                Text("It is logged out at once.")
+            }
         } label: {
             HStack {
                 Text("Devices").foregroundStyle(Palette.ink)
