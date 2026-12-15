@@ -40,8 +40,11 @@ xcodebuild -project FotelaBackup.xcodeproj -scheme FotelaBackup -configuration R
 plutil -replace teamID -string "$team" -o "$out/ExportOptions.plist" ExportOptions.plist
 [ "$upload" = no ] && plutil -replace destination -string export "$out/ExportOptions.plist"
 
+# The export calls rsync with flags only Apple's own accepts, and Apple's starts its other end by
+# name from PATH: any other rsync on PATH (Homebrew's) fails it with "Copy failed". So the export
+# sees the system's folders only.
 # shellcheck disable=SC2086
-xcodebuild -exportArchive -archivePath "$out/fotela.xcarchive" \
+PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -exportArchive -archivePath "$out/fotela.xcarchive" \
 	-exportOptionsPlist "$out/ExportOptions.plist" -exportPath "$out/export" $auth
 
 if [ "$upload" = yes ]; then
