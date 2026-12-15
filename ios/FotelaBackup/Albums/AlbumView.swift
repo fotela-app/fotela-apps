@@ -57,12 +57,17 @@ struct AlbumView: View {
         }
         .background(Palette.bg)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .toolbar {
             if editable && !selection.on {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { sharing = true } label: { Label("Share", systemImage: "person.badge.plus").fontWeight(.semibold) }
-                        .buttonStyle(.glass)
+                    // The word with the icon: a bar shows a label's icon alone otherwise.
+                    Button { sharing = true } label: {
+                        Label("Share", systemImage: "person.badge.plus").labelStyle(.titleAndIcon).fontWeight(.semibold)
+                    }
+                    .buttonStyle(.glass)
                 }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
             }
             if editable {
                 ToolbarItem(placement: .topBarTrailing) {
