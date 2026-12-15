@@ -36,6 +36,9 @@ struct SelectionBar: View {
         }
         .padding(.horizontal, 9)
         .frame(minHeight: 62)
+        // A bar of icons grows with the text size only up to the largest standard size, as the
+        // system's toolbars do: five icons stay apart at the accessibility sizes.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .glassEffect(.regular, in: Capsule())
         .padding(.horizontal, 16)
         .padding(.bottom, 26)

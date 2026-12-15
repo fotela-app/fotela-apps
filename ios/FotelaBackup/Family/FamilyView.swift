@@ -96,6 +96,7 @@ private struct LinkID: Identifiable { let id: String }
 struct FamilyView: View {
     let state: LibraryState
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var ownId: String?
     @State private var family: Family?
     @State private var groups: [SharingGroup] = []
@@ -225,29 +226,53 @@ struct FamilyView: View {
     }
 
     private func label(_ row: FamilyRow) -> some View {
-        HStack(spacing: 12) {
-            MemberAvatar(client: state.client, name: row.name, memberId: row.memberId,
-                         hasPicture: row.hasPicture, size: 40)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(row.own ? "\(row.name) (you)" : row.name)
-                    .scaledFont(17).foregroundStyle(Palette.ink)
-                let parts = details(row)
-                if !parts.isEmpty {
-                    Text(parts.joined(separator: " · ")).scaledFont(13).foregroundStyle(Palette.muted)
+        Group {
+            // At the accessibility text sizes the avatar goes above and the pill below, so the
+            // name and its line have the row's width.
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 6) {
+                    avatar(row)
+                    texts(row)
+                    pillView(row)
                 }
-            }
-            Spacer(minLength: 8)
-            if let pill = pill(row.state) {
-                // An invitation waits on someone: drawn in the warning colours, as the design does.
-                let invited = if case .invited = row.state { true } else { false }
-                Text(pill)
-                    .scaledFont(12, weight: .semibold).foregroundStyle(invited ? Palette.warnInk : Palette.tintInk)
-                    .padding(.horizontal, 10).frame(minHeight: 26)
-                    .background(invited ? Palette.warn : Palette.tint, in: Capsule())
+            } else {
+                HStack(spacing: 12) {
+                    avatar(row)
+                    texts(row)
+                    Spacer(minLength: 8)
+                    pillView(row)
+                }
             }
         }
         .frame(minHeight: 46)
         .contentShape(Rectangle())
+    }
+
+    private func avatar(_ row: FamilyRow) -> some View {
+        MemberAvatar(client: state.client, name: row.name, memberId: row.memberId,
+                     hasPicture: row.hasPicture, size: 40)
+    }
+
+    private func texts(_ row: FamilyRow) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(row.own ? "\(row.name) (you)" : row.name)
+                .scaledFont(17).foregroundStyle(Palette.ink)
+            let parts = details(row)
+            if !parts.isEmpty {
+                Text(parts.joined(separator: " · ")).scaledFont(13).foregroundStyle(Palette.muted)
+            }
+        }
+    }
+
+    @ViewBuilder private func pillView(_ row: FamilyRow) -> some View {
+        if let pill = pill(row.state) {
+            // An invitation waits on someone: drawn in the warning colours, as the design does.
+            let invited = if case .invited = row.state { true } else { false }
+            Text(pill)
+                .scaledFont(12, weight: .semibold).foregroundStyle(invited ? Palette.warnInk : Palette.tintInk)
+                .padding(.horizontal, 10).frame(minHeight: 26)
+                .background(invited ? Palette.warn : Palette.tint, in: Capsule())
+        }
     }
 
     /// The relationship, then what they see, then "in memory".

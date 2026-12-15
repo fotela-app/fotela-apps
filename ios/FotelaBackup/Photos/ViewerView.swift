@@ -262,6 +262,9 @@ struct ViewerView: View {
         }
         .padding(.horizontal, 8)
         .frame(minHeight: 62)
+        // A bar of icons grows with the text size only up to the largest standard size, as the
+        // system's toolbars do: five icons stay apart at the accessibility sizes.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .frame(maxWidth: .infinity)
         .glassEffect(.regular, in: Capsule())
         .padding(.horizontal, 16)
