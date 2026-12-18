@@ -212,7 +212,7 @@ a search started again after a 410; and nothing on a phone.
 
 Likely matches (2026-12-18): the core reads `likely` (tests with and without it) and the app builds;
 the same rule was seen working on the web page in Chrome against a server holding 3,600 photos
-("dog": 47 likely, then the rest). Not seen in the app, for the same reason: nothing could be tapped.
+("bird": 60 likely, the most counted, then the rest; pages of 60 so they come at once). Not seen in the app, for the same reason: nothing could be tapped.
 
 Groups (2026-12-18): an administrator makes, renames, fills and removes groups of accounts from
 Family & friends, as on the web page: a "New group" chip after the group chips, the group's note

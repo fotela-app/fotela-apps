@@ -101,7 +101,7 @@ struct PhotoResults: View {
     @ViewBuilder private var found: some View {
         let shown = shownItems
         VStack(alignment: .leading, spacing: 4) {
-            Text(shown.isEmpty && !lessLikely ? "No photos match." : Self.count(shown.count))
+            Text(!shown.isEmpty ? Self.count(shown.count) : lessLikely ? "No close matches." : "No photos match.")
                 .monospacedDigit().scaledFont(14).foregroundStyle(Palette.muted)
             if waiting > 0 {
                 Text(Self.notSearched(waiting)).monospacedDigit().scaledFont(14).foregroundStyle(Palette.muted)

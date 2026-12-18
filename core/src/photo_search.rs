@@ -14,7 +14,7 @@ pub const FEATURE: &str = "search";
 const MAX_WORDS: usize = 1000;
 
 /// How many photos one page of results holds, as the page asks.
-const PAGE: u32 = 50;
+const PAGE: u32 = 60;
 
 /// What a search keeps to besides its words. Days are `YYYY-MM-DD` in the photo's own time.
 #[derive(Debug, Clone, Default, PartialEq, Eq, uniffi::Record)]
@@ -266,7 +266,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             path,
-            "api/v1/libraries/family/search?q=a%20birthday%20cake&size=50"
+            "api/v1/libraries/family/search?q=a%20birthday%20cake&size=60"
         );
     }
 
@@ -275,7 +275,7 @@ mod tests {
         let path = photo_search_path("family".into(), "海边日落".into(), filters(), None).unwrap();
         assert_eq!(
             path,
-            "api/v1/libraries/family/search?q=%E6%B5%B7%E8%BE%B9%E6%97%A5%E8%90%BD&size=50"
+            "api/v1/libraries/family/search?q=%E6%B5%B7%E8%BE%B9%E6%97%A5%E8%90%BD&size=60"
         );
     }
 
@@ -295,7 +295,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             path,
-            "api/v1/libraries/family/search?q=snow&from=2024-01-01&to=2024-12-31&person=p_1&favorite=1&size=50&after=eg2.abc%3D"
+            "api/v1/libraries/family/search?q=snow&from=2024-01-01&to=2024-12-31&person=p_1&favorite=1&size=60&after=eg2.abc%3D"
         );
     }
 
