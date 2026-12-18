@@ -71,9 +71,19 @@ the server's answer headers are read only from 26.4). Two targets:
   live in the App Group `group.app.fotela.ios`; the device token in the keychain under the same
   group.
 
-Background uploads need the server's resumable upload routes and its `104`, so the server must
-sit behind a proxy that forwards a `104` (Caddy, Tailscale serve), not nginx (see the app
-contract). `BackgroundUploadURLBase` in the extension's `Info.plist` comes from the build setting
+The server address is `https://`, or `http://` when it stays off the internet: a private or
+link-local address (10.x, 172.16–31.x, 192.168.x, 169.254.x, fc00::/7, fe80::/10), a `.local`
+name, or a Tailscale address (100.64.0.0/10), so `fotela serve` can be reached on the home
+network or over Tailscale with no proxy in front. The rule is the core's
+`check_server_address`; iOS's own https requirement is off (`NSAllowsArbitraryLoads`), because
+its local-network exception does not cover Tailscale's addresses (seen in the 27.2 simulator:
+with only `NSAllowsLocalNetworking`, http to 192.168.x and `.local` loaded and to 100.x was
+refused). The phone asks for local network access the first time it reaches a home-network
+address.
+
+Background uploads need the server's resumable upload routes and its `104`; `fotela serve` sends
+the `104` itself, and a proxy in front must forward it (Caddy, Tailscale serve), not nginx (see the
+app contract). `BackgroundUploadURLBase` in the extension's `Info.plist` comes from the build setting
 `FOTELA_UPLOAD_URL_BASE` in `Local.xcconfig`.
 
 ## Building
@@ -172,6 +182,13 @@ could be tapped in that session: Face ID, a number tapped and the browser signed
 number, "Not me", an ended code, and a password set; and nothing on a phone (the Camera reading
 the QR code above all). The core's tests cover the link, the bodies and the answers; the server's
 cover the routes.
+
+Plain http (2026-12-17): in the 27.2 simulator a build with this setting loaded
+`http://192.168.1.26:8490/api/v1` and `http://100.113.44.104:8490/api/v1` from a fotela `serve`
+listening on 0.0.0.0; the core's tests cover which addresses the login takes. Not yet: logging in
+over http by hand (the simulator window could not be driven in that session), anything on a
+phone (the local network question above all), and whether Apple's background uploads accept an
+`http://` `BackgroundUploadURLBase`.
 
 Known gap: with access limited to selected photos and "everything", the older photos are listed
 once, from those selected then. Photos selected later, or full access granted later, do not add

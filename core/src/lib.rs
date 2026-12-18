@@ -7,6 +7,7 @@
 
 uniffi::setup_scaffolding!();
 
+pub mod address;
 pub mod collect;
 pub mod collections;
 pub mod ends;

@@ -37,6 +37,12 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: app.fotela.ios.sign-in
             CFBundleURLSchemes: [fotela]
+        # `fotela serve` speaks no TLS, so a server on the home network or over Tailscale is
+        # http://. iOS can exempt the local network but not Tailscale's 100.64.0.0/10, so the
+        # system's https rule is off and the core's `check_server_address` is the rule: http:// only
+        # to a private, link-local or Tailscale address or a .local name.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.fotela.ios
@@ -44,6 +50,7 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: fotela
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: fotela reaches your fotela server when it is on this network.
         INFOPLIST_KEY_NSFaceIDUsageDescription: fotela asks for Face ID before this phone signs a browser in or sets a new password.
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: fotela shows the photos and videos on this phone, and copies them only to a fotela server you set up.
         INFOPLIST_KEY_UILaunchScreen_Generation: YES

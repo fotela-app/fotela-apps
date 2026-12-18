@@ -70,7 +70,7 @@ pub fn same_server(origin: String, base: String) -> bool {
 }
 
 /// Scheme, host and port of an `http` or `https` address, lower-cased; `None` for anything else.
-fn origin_parts(address: &str) -> Option<(String, String, u16)> {
+pub(crate) fn origin_parts(address: &str) -> Option<(String, String, u16)> {
     let (scheme, rest) = address.split_once("://")?;
     let scheme = scheme.to_ascii_lowercase();
     let default_port = match scheme.as_str() {

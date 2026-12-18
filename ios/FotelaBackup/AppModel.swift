@@ -112,8 +112,13 @@ final class AppModel {
         defer { busy = false }
         problem = nil
         do {
-            guard let base = URL(string: text.trimmingCharacters(in: .whitespaces)), base.scheme == "https" else {
-                throw ServerError(status: 0, code: nil, message: "the address must start with https://")
+            // https://, or http:// on the home network or Tailscale: the core's rule.
+            let address = text.trimmingCharacters(in: .whitespaces)
+            do { try checkServerAddress(address: address) } catch let CoreError.Invalid(message) {
+                throw ServerError(status: 0, code: nil, message: message)
+            }
+            guard let base = URL(string: address) else {
+                throw ServerError(status: 0, code: nil, message: "the address must start with https:// or http://")
             }
             // The keychain first: a failure after the login would leave a device on the server.
             try Token.save("probe")
