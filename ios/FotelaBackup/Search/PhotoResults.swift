@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The photos of the library viewed that are nearest to the words, as the web page's search panel
 /// shows them: the filters, how many were found and how many search has not looked at yet, the
-/// photos as square tiles, and "Show more". Why search cannot be used, when it cannot.
+/// likely matches as square tiles, "Show more" while more of them are to come, then "Show less
+/// likely matches" for the rest. Why search cannot be used, when it cannot.
 ///
 /// Rows of the Search list: it is put inside a `List`. The words are never logged.
 struct PhotoResults: View {
@@ -16,6 +17,10 @@ struct PhotoResults: View {
     @State private var items: [TimelineItem] = []
     @State private var next: String?
     @State private var waiting: UInt64 = 0
+    /// How many of the search's photos, the first, are likely matches; `nil` counts every one.
+    @State private var likely: Int?
+    /// Whether the less likely matches were asked for; a new search starts without them.
+    @State private var everything = false
     /// The search shown: its words and filters, set once its first page is in.
     @State private var shown: String?
     @State private var loadingMore = false
@@ -46,7 +51,7 @@ struct PhotoResults: View {
         .task(id: "\(state.slug ?? "") \(state.generation) \(rewatch)") { await watchState() }
         .task(id: "\(state.slug ?? "") \(state.generation) \(key) \(standing?.ready ?? false) \(restart)") { await search() }
         .fullScreenCover(item: $opened) { o in
-            if let viewer = ViewerView(items: items, start: o.start, state: state) { viewer }
+            if let viewer = ViewerView(items: shownItems, start: o.start, state: state) { viewer }
         }
     }
 
@@ -84,28 +89,46 @@ struct PhotoResults: View {
         }
     }
 
+    /// How many of the photos are likely matches; every one when the server does not say.
+    private var likelyCount: Int { likely ?? Int.max }
+    /// The photos shown: the likely ones, and the rest once asked for.
+    private var shownItems: [TimelineItem] { everything ? items : Array(items.prefix(likelyCount)) }
+    /// More likely matches are still to come.
+    private var moreLikely: Bool { !everything && items.count < likelyCount && next != nil }
+    /// Photos that are less likely matches are there, or still to come.
+    private var lessLikely: Bool { !everything && !moreLikely && (items.count > likelyCount || next != nil) }
+
     @ViewBuilder private var found: some View {
+        let shown = shownItems
         VStack(alignment: .leading, spacing: 4) {
-            Text(items.isEmpty ? "No photos match." : Self.count(items.count))
+            Text(shown.isEmpty && !lessLikely ? "No photos match." : Self.count(shown.count))
                 .monospacedDigit().scaledFont(14).foregroundStyle(Palette.muted)
             if waiting > 0 {
                 Text(Self.notSearched(waiting)).monospacedDigit().scaledFont(14).foregroundStyle(Palette.muted)
             }
         }
-        if !items.isEmpty, let thumbnails = state.thumbnails {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 4)], spacing: 4) {
-                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                    Tile(item: item, thumbnails: thumbnails)
-                        .aspectRatio(1, contentMode: .fill)
-                        .clipShape(RoundedRectangle(cornerRadius: 4))
-                        .contentShape(Rectangle())
-                        .onTapGesture { opened = Opened(start: index) }
-                        .accessibilityAction { opened = Opened(start: index) }
+        if let thumbnails = state.thumbnails {
+            let best = Array(shown.prefix(likelyCount))
+            if !best.isEmpty { grid(best, from: 0, thumbnails: thumbnails) }
+            if shown.count > best.count {
+                Text("Less likely matches").scaledFont(15, weight: .semibold)
+                    .accessibilityAddTraits(.isHeader)
+                grid(Array(shown.dropFirst(best.count)), from: best.count, thumbnails: thumbnails)
+            }
+        }
+        if lessLikely {
+            Button {
+                everything = true
+                if items.count <= likelyCount, next != nil { Task { await showMore() } }
+            } label: {
+                HStack(spacing: 8) {
+                    Text("Show less likely matches")
+                    if loadingMore { ProgressView() }
                 }
             }
-            .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
-        }
-        if next != nil {
+            .disabled(loadingMore)
+            .foregroundStyle(Palette.accent)
+        } else if next != nil {
             Button {
                 Task { await showMore() }
             } label: {
@@ -117,6 +140,21 @@ struct PhotoResults: View {
             .disabled(loadingMore)
             .foregroundStyle(Palette.accent)
         }
+    }
+
+    /// Square tiles; each opens the viewer at its place among the photos shown.
+    private func grid(_ list: [TimelineItem], from first: Int, thumbnails: Thumbnails) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 4)], spacing: 4) {
+            ForEach(Array(list.enumerated()), id: \.element.id) { index, item in
+                Tile(item: item, thumbnails: thumbnails)
+                    .aspectRatio(1, contentMode: .fill)
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+                    .contentShape(Rectangle())
+                    .onTapGesture { opened = Opened(start: first + index) }
+                    .accessibilityAction { opened = Opened(start: first + index) }
+            }
+        }
+        .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
     }
 
     /// The library's named people, for the Person filter, when it finds faces.
@@ -166,6 +204,8 @@ struct PhotoResults: View {
             items = page.items
             next = page.more ? page.next : nil
             waiting = page.waiting
+            likely = page.likely.map { Int(clamping: $0) }
+            everything = false
             shown = asked
         } catch {
             guard !Task.isCancelled else { return }

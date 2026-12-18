@@ -37,6 +37,9 @@ pub struct SearchPage {
     pub searched: u64,
     /// The photos the filters allow that search has not looked at yet, or could not read.
     pub waiting: u64,
+    /// How many of the whole search's photos, the first, are likely matches: shown first, the rest
+    /// only when asked. `None` from a server older than it: every photo is likely.
+    pub likely: Option<u64>,
 }
 
 /// How far a library's photos are in being looked at by search.
@@ -105,6 +108,7 @@ struct RawSearchPage {
     searched: u64,
     #[serde(default)]
     waiting: u64,
+    likely: Option<u64>,
 }
 
 #[derive(serde::Deserialize)]
@@ -195,7 +199,7 @@ pub fn photo_search_path(
     Ok(format!("api/v1/libraries/{slug}/search{}", query(&parts)))
 }
 
-/// Reads a page of results: `{"items", "more", "next"?, "searched", "waiting"}`.
+/// Reads a page of results: `{"items", "more", "next"?, "searched", "waiting", "likely"?}`.
 #[uniffi::export]
 pub fn read_search_page(json: String) -> Result<SearchPage, crate::CoreError> {
     let raw: RawSearchPage = read(&json)?;
@@ -205,6 +209,7 @@ pub fn read_search_page(json: String) -> Result<SearchPage, crate::CoreError> {
         next: raw.next,
         searched: raw.searched,
         waiting: raw.waiting,
+        likely: raw.likely,
     })
 }
 
@@ -339,6 +344,15 @@ mod tests {
         assert!(page.more);
         assert_eq!(page.next.as_deref(), Some("eg2.x"));
         assert_eq!((page.searched, page.waiting), (120, 3));
+        assert_eq!(
+            page.likely, None,
+            "a server older than `likely` leaves it out"
+        );
+        let page = read_search_page(
+            r#"{"items":[],"more":false,"searched":120,"waiting":0,"likely":31}"#.into(),
+        )
+        .unwrap();
+        assert_eq!(page.likely, Some(31));
     }
 
     #[test]

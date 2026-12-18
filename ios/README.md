@@ -42,7 +42,9 @@ the server's answer headers are read only from 26.4). Two targets:
   - **Search**: where the server lists the feature `search` (fotela 0.1.0), the photos nearest to
     what is typed, as the web page's search panel shows them: Filters (From, To, a named person,
     favourites only), how many were found and how many search has not looked at yet, square tiles
-    opening the viewer, Show more, and why search cannot be used when it cannot. The words are
+    opening the viewer, Show more, and why search cannot be used when it cannot. Only the likely
+    matches are shown at first (the server's `likely`, since 2026-12-18; an older server's answer
+    counts every photo), then "Show less likely matches" shows the rest under a heading. The words are
     searched once typing rests half a second, or at once on Search, and are never logged. The names
     of tags, albums and months that match follow, found on the phone; a server without the
     feature gets the names alone.
@@ -207,6 +209,10 @@ model (410) were checked with curl; the
 core's tests cover the requests and how each answer is read. Not yet, because this machine has no
 Simulator window to tap: the Filters opened and set, a result opened in the viewer, Show more, and
 a search started again after a 410; and nothing on a phone.
+
+Likely matches (2026-12-18): the core reads `likely` (tests with and without it) and the app builds;
+the same rule was seen working on the web page in Chrome against a server holding 3,600 photos
+("dog": 47 likely, then the rest). Not seen in the app, for the same reason: nothing could be tapped.
 
 Groups (2026-12-18): an administrator makes, renames, fills and removes groups of accounts from
 Family & friends, as on the web page: a "New group" chip after the group chips, the group's note
