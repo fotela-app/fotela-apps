@@ -171,8 +171,9 @@ Trash's restore button and an album without the tab bar, the family pages, the i
 account sheet's head, "Is one of these you?" and "Who is this?". The changed screens were seen
 again at the largest size. Debug builds open pages without taps: `FOTELA_DEBUG_TAB` (photos,
 albums, search), `FOTELA_DEBUG_SEARCH` (words already typed in Search), `FOTELA_DEBUG_GROUP` (with `FOTELA_DEBUG_OPEN=family`: `new`, or a group's name to edit it), `FOTELA_DEBUG_ACCOUNT`, `FOTELA_DEBUG_SETUP`, and with the account sheet
-`FOTELA_DEBUG_OPEN` (family, shared, devices, password, `share:<slug>`, `person:<account id>`, invite, review,
-isthisyou, link, trash, people, album); `FOTELA_DEBUG_SIGN_IN=<link>` opens a sign-in link as
+`FOTELA_DEBUG_OPEN` (family, shared, devices, password, notsent, name, server, `share:<slug>`, `person:<account id>`, invite, review,
+isthisyou, link, trash, people, album), `FOTELA_DEBUG_SCROLL` (library, server) and `FOTELA_DEBUG_SYNC` (stopped, paused,
+unreachable, sending, held, access, noaccess, choose, synced, nothing: the sync card in that state); `FOTELA_DEBUG_SIGN_IN=<link>` opens a sign-in link as
 the Camera would, once logged in (`simctl openurl` stops at the system's "Open in fotela?"
 question); `FOTELA_DEBUG_SLOW_READ=<seconds>` makes each status read
 that slow, as on a phone with a big library. Not compared: login, the review screens with questions, the
@@ -225,6 +226,22 @@ were checked with curl; the core's tests cover the bodies (only what changed is 
 nothing did). Not yet, because nothing could be tapped: Save, Make the group and Remove pressed in
 the app; and nothing on a phone. The Family page is now read again once the server is reached, so
 opened at launch it no longer waits for the next change.
+
+Settings (2026-12-18): the account sheet and the pages it opens were redesigned the way the web
+page's Settings were: the person on one row, then a status card for sync (a badge in its tone, one
+line, a line more, and the one action the state needs: Log in again, Resume sync, Send what's
+missing, Allow access, Open Settings, Choose…), then rows with a symbol, a label, a short hint and
+a value or switch. The shared albums' covers left the sheet (Shared with you keeps its count and
+dot); "Sync this phone" and "Background upload" became one switch, "Sync in the background"; with
+one library, the library shown and the one this phone syncs to are one row; Server status opens
+from the Server row. Not sent, Devices, Server status and New password lost their paragraphs: what
+matters stays as a hint or beside its button (password change, Revoke). Seen in the iOS 27.2
+simulator against a scratch server, Debug build, by screenshot only: every card state (forced with
+`FOTELA_DEBUG_SYNC`) in light, the sheet and the four pages in light and dark, and the sheet,
+Server status, Devices and Not sent at the largest accessibility size, where the card's badge, the
+person's initial, a device's badge and the memory and disk figures go above their words. Not yet:
+anything tapped (the switches, the library menu, the dialogs, Resume, Open Settings), the states
+reached for real rather than forced, more than one library, VoiceOver, and anything on a phone.
 
 Known gap: with access limited to selected photos and "everything", the older photos are listed
 once, from those selected then. Photos selected later, or full access granted later, do not add

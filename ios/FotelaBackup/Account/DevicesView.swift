@@ -2,8 +2,8 @@ import SwiftUI
 
 /// What the "Devices" row of the account sheet opens: every phone and program logged in to this
 /// account (`GET /api/v1/devices`), this phone marked, each of the others with Revoke
-/// (`DELETE /api/v1/devices/{id}`). The intro and the two lines about a device say what the web
-/// page says, with the dates written for the phone's locale.
+/// (`DELETE /api/v1/devices/{id}`), what Revoke does said once beneath, the dates written for the
+/// phone's locale.
 struct DevicesView: View {
     let model: AppModel
 
@@ -14,6 +14,7 @@ struct DevicesView: View {
     @State private var asking: Device?
     /// The device being revoked now, so its row says so and no second revoke starts.
     @State private var revoking: String?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// This phone first, the rest in the order the server gives them. The settings are read every
     /// time, because logging in again gives this phone another device id.
@@ -41,11 +42,8 @@ struct DevicesView: View {
                     Text("No device is logged in.").foregroundStyle(Palette.muted)
                 }
                 ForEach(rows) { device in row(device) }
-            } header: {
-                Text("Phones and programs logged in to your account. Revoking one logs it out; changing your password logs all of them out.")
-                    .scaledFont(15).foregroundStyle(Palette.muted).textCase(nil)
             } footer: {
-                Text("To log this iPhone out, use Log out of this phone in your account.")
+                Text("Revoking a device logs it out.")
             }
         }
         .scrollContentBackground(.hidden)
@@ -64,7 +62,11 @@ struct DevicesView: View {
 
     @ViewBuilder private func row(_ device: Device) -> some View {
         let mine = device.device_id == model.settings?.deviceID
-        HStack(spacing: 12) {
+        // At the accessibility sizes the glyph, the words and the badge or Revoke stack, so the
+        // name keeps the width.
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
             // The contract says what kind no device is, so only this phone's glyph is known.
             Image(systemName: mine ? "iphone" : "macbook.and.iphone")
                 .scaledFont(20).foregroundStyle(Palette.accent).frame(minWidth: 28)
@@ -72,7 +74,7 @@ struct DevicesView: View {
                 Text(device.name).scaledFont(17).foregroundStyle(Palette.ink)
                 Text(Self.when(device)).scaledFont(13).foregroundStyle(Palette.muted)
             }
-            Spacer(minLength: 8)
+            if !stacked { Spacer(minLength: 8) }
             if mine {
                 Text("This iPhone")
                     .scaledFont(13, weight: .semibold)
@@ -124,14 +126,23 @@ struct DevicesView: View {
         if let failure { problem = failure }
     }
 
-    /// "Added <date>, last used <how long ago>", or "not used since the server started".
+    /// "Used <how long ago> · added <date>", or "Not used since the server started · added <date>".
     private static func when(_ device: Device) -> String {
-        let added = Dates.utcText(device.created)
-            .map { $0.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted)) } ?? device.created
+        // The year only when it is not this one: "Dec 18", "Mar 3, 2025".
+        let added = Dates.utcText(device.created).map { date in
+            Calendar.current.isDate(date, equalTo: .now, toGranularity: .year)
+                ? date.formatted(.dateTime.month(.abbreviated).day())
+                : date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted))
+        } ?? device.created
         guard let seen = device.last_used else {
-            return "Added \(added), not used since the server started"
+            return "Not used since the server started · \(Self.added(added))"
         }
-        return "Added \(added), last used \(used(seen))"
+        return "Used \(used(seen)) · \(Self.added(added))"
+    }
+
+    /// "added Dec 18", kept on one line when the hint wraps.
+    private static func added(_ date: String) -> String {
+        "added \(date)".replacingOccurrences(of: " ", with: "\u{00A0}")
     }
 
     /// How long ago the server last saw the token. This phone's own was used to ask for the list,

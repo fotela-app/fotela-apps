@@ -1,43 +1,60 @@
 import SwiftUI
 
-/// What the "Not sent" row of the account sheet opens: how many photos are not yet on the server,
-/// the older photos still to check, and what failed.
+/// What the "Not sent" row of the account sheet opens: how many photos are not yet on the server
+/// and when the last one reached it, the older photos still to check, and what failed.
 struct NotSentView: View {
     @Bindable var model: AppModel
 
     var body: some View {
+        let waiting = model.status.waiting
+        let failed = model.status.failures.count
         List {
             Section {
-                LabeledContent("Photos not yet on the server", value: "\(model.status.waiting)")
-                if model.backgroundOn {
-                    Button(model.status.waiting > 0 ? "Send what's missing (\(model.status.waiting))" : "Send what's missing") {
-                        Task { await model.sendMissing() }
+                StatusCard(tone: failed > 0 ? .bad : waiting > 0 ? .busy : .ok,
+                           symbol: failed > 0 ? "exclamationmark" : waiting > 0 ? "arrow.up" : "checkmark",
+                           title: waiting == 0 ? "Nothing waiting" : "\(waiting.formatted()) not on the server yet",
+                           detail: model.status.lastReached.map { "Last photo reached it \($0.formatted(.relative(presentation: .named)))" }
+                               ?? "No photo has reached it yet") {
+                    if model.backgroundOn {
+                        Button("Send what's missing") { Task { await model.sendMissing() } }
+                            .buttonStyle(.wideSoft)
+                            .disabled(model.busy || model.paused)
+                        if let result = model.sendResult {
+                            Text(result).scaledFont(14).foregroundStyle(Palette.muted)
+                        }
                     }
-                    .disabled(model.busy || model.paused)
-                    if let result = model.sendResult {
-                        Text(result).font(.caption).foregroundStyle(Palette.muted)
+                    if let problem = model.problem {
+                        Text(problem).scaledFont(14).foregroundStyle(Palette.danger)
                     }
                 }
-                LabeledContent("Last photo reached the server") {
-                    Text(model.status.lastReached.map { $0.formatted(.relative(presentation: .named)) } ?? "not yet")
-                }
-                if let left = model.backlogLeft, left > 0 {
-                    Text("\(left) older photo\(left == 1 ? "" : "s") still to look at. While the app is open they are checked with the server first; otherwise iOS sends them in the background.")
-                }
-                if let problem = model.problem { Text(problem).foregroundStyle(Palette.danger) }
             }
-            if !model.status.failures.isEmpty {
+            if let left = model.backlogLeft, left > 0 {
+                Section {
+                    LabeledContent {
+                        Text(left.formatted()).monospacedDigit()
+                    } label: {
+                        RowLabel(title: "Older photos to check", symbol: "clock.arrow.circlepath",
+                                 hint: "Checked while the app is open")
+                    }
+                }
+            }
+            if failed > 0 {
                 Section("What failed") {
                     ForEach(Array(model.status.failures.enumerated()), id: \.offset) { _, e in
-                        VStack(alignment: .leading) {
-                            Text(e.name ?? e.asset ?? "?").font(.body)
-                            Text([e.outcome, e.detail].compactMap { $0 }.joined(separator: " · "))
-                                .font(.caption).foregroundStyle(Palette.muted)
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(e.name ?? e.asset ?? "?").foregroundStyle(Palette.ink)
+                                Text([e.outcome, e.detail].compactMap { $0 }.joined(separator: " · "))
+                                    .scaledFont(13).foregroundStyle(Palette.muted)
+                            }
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle").foregroundStyle(Palette.danger)
                         }
                     }
                 }
             }
         }
+        .listSectionSpacing(.compact)
         .scrollContentBackground(.hidden)
         .background(Palette.bg)
         .navigationTitle("Not sent")

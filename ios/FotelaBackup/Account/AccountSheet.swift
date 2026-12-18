@@ -2,13 +2,16 @@ import Combine
 import Photos
 import SwiftUI
 
-/// The sheet the avatar at the top of Photos opens: the account, sync, the library viewed, the
-/// server.
+/// The sheet the avatar at the top of Photos opens: who is logged in, where sync stands and its
+/// settings, family and sharing, the library viewed, the server. Each part opens with where it
+/// stands and keeps its explanations to a short line beside the row they belong to.
 struct AccountSheet: View {
     @Bindable var model: AppModel
     let state: LibraryState
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private let tick = Timer.publish(every: 5, on: .main, in: .common).autoconnect()
     @State private var loggingInAgain = false
     @State private var askingScope = false
@@ -16,13 +19,11 @@ struct AccountSheet: View {
     @State private var askingLogOut = false
     @State private var sharedCount = 0
     @State private var sharedNew = false
-    @State private var sharedAlbums: [SharedAlbum] = []
-    @State private var editingName = false
     #if DEBUG
     /// For runs on the simulator without touching the screen: `FOTELA_DEBUG_OPEN` names a page to
-    /// open over the sheet (family, shared, devices, password, share:<library slug>, person:<account id>, invite,
-    /// review, isthisyou, link: the first named person's "Who is this?", trash, people, album: the first
-    /// album).
+    /// open over the sheet (family, shared, devices, password, notsent, name, server,
+    /// share:<library slug>, person:<account id>, invite, review, isthisyou, link: the first named
+    /// person's "Who is this?", trash, people, album: the first album).
     @State private var debugOpen = ProcessInfo.processInfo.environment["FOTELA_DEBUG_OPEN"]
     #endif
 
@@ -30,17 +31,29 @@ struct AccountSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                head
-                shownAlbums
-                links
-                backup
-                library
-                server
+            ScrollViewReader { proxy in
+                List {
+                    profile
+                    syncCard
+                    syncRows
+                    people
+                    library.id("library")
+                    server.id("server")
+                    logOut
+                    #if DEBUG
+                    events
+                    #endif
+                }
                 #if DEBUG
-                events
+                // `FOTELA_DEBUG_SCROLL` (library, server) scrolls the sheet there once it is read.
+                .task {
+                    guard let anchor = ProcessInfo.processInfo.environment["FOTELA_DEBUG_SCROLL"] else { return }
+                    try? await Task.sleep(for: .seconds(2))
+                    proxy.scrollTo(anchor, anchor: .top)
+                }
                 #endif
             }
+            .listSectionSpacing(.compact)
             .scrollContentBackground(.hidden)
             .background(Palette.bg)
             .navigationBarTitleDisplayMode(.inline)
@@ -60,7 +73,14 @@ struct AccountSheet: View {
             .onAppear { model.refresh() }
             .onReceive(tick) { _ in model.refreshIfIdle() }
             .task(id: state.generation) { await loadShared() }
-            .navigationDestination(isPresented: $editingName) { OwnNameView(state: state) }
+            .confirmationDialog("Which photos should be synced?", isPresented: $askingScope, titleVisibility: .visible) {
+                Button("Only photos taken from now on") { model.setBackground(true, scope: .fromNow) }
+                Button("Everything, older photos too") { model.setBackground(true, scope: .everything) }
+            } message: { scopeMessage }
+            .confirmationDialog("Which photos should be synced?", isPresented: $askingForegroundScope, titleVisibility: .visible) {
+                Button("Only photos taken from now on") { model.chooseScope(.fromNow) }
+                Button("Everything, older photos too") { model.chooseScope(.everything) }
+            } message: { scopeMessage }
             .sheet(isPresented: $loggingInAgain) {
                 NavigationStack { LogInAgainView(model: model) }
             }
@@ -84,6 +104,9 @@ struct AccountSheet: View {
         else if name == "shared" { SharedWithYouView(state: state) }
         else if name == "devices" { DevicesView(model: model) }
         else if name == "password" { NewPasswordView(model: model) }
+        else if name == "notsent" { NotSentView(model: model) }
+        else if name == "name" { OwnNameView(state: state) }
+        else if name == "server", let client = state.client { ServerView(client: client, host: host) }
         else if name.hasPrefix("share:") { LibraryShareView(state: state, slug: String(name.dropFirst(6))) }
         else if name.hasPrefix("person:") { FamilyPersonView(state: state, accountId: String(name.dropFirst(7))) }
         else if name == "review" { ReviewView(state: state) }
@@ -96,252 +119,341 @@ struct AccountSheet: View {
     #endif
 
     private func loadShared() async {
-        guard let client = state.client else { sharedCount = 0; sharedNew = false; sharedAlbums = []; return }
+        guard let client = state.client else { sharedCount = 0; sharedNew = false; return }
         do {
             let lists = try await client.sharedLists()
             sharedCount = lists.libraries.count + lists.albums.count
             sharedNew = anyNew(lists: lists)
-            sharedAlbums = lists.albums
         } catch {
             sharedCount = 0
             sharedNew = false
-            sharedAlbums = []
         }
     }
 
-    // MARK: Head
+    // MARK: Profile
 
-    private var head: some View {
-        VStack(spacing: 4) {
-            let name = state.accountName ?? model.settings?.login ?? ""
-            Avatar(name: name, size: 96)
-                .padding(.bottom, 10)
-            Text(name).scaledFont(28, weight: .bold).foregroundStyle(Palette.ink)
+    /// The person logged in: their initial, name, login and role. Opens the page that changes the
+    /// name.
+    @ViewBuilder private var profile: some View {
+        let name = state.accountName ?? model.settings?.login ?? ""
+        // At the accessibility sizes the initial goes above the name, as on a family row.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 14))
+        let face = layout {
+            Avatar(name: name, size: 56)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).scaledFont(20, weight: .semibold).foregroundStyle(Palette.ink)
+                Text([model.settings?.login, state.client == nil ? nil : state.administrator ? "Administrator" : "Member"]
+                    .compactMap { $0 }.joined(separator: " · "))
+                    .scaledFont(15).foregroundStyle(Palette.muted)
+            }
+        }
+        .padding(.vertical, 4)
+        Section {
             if state.client != nil {
-                // A button, not a link: a link in a list row takes the whole row and a chevron.
-                Button("Change your name") { editingName = true }
-                    .scaledFont(15).foregroundStyle(Palette.accent)
-                    .buttonStyle(.borderless)
-            }
-            if let current = state.current {
-                Text(DayHeading.items(Int(current.dated) + Int(current.undated)))
-                    .monospacedDigit().scaledFont(17, weight: .semibold).foregroundStyle(Palette.ink)
-                    .padding(.top, 8)
-            }
-            statusLine.padding(.top, 6)
-            if let problem = model.problem {
-                Text(problem).scaledFont(14).foregroundStyle(Palette.danger)
-            }
-        }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
-    }
-
-    @ViewBuilder private var statusLine: some View {
-        if model.needsLogin {
-            Text("Sync has stopped · \(model.status.waiting) waiting")
-                .scaledFont(15, weight: .semibold).foregroundStyle(Palette.danger)
-            Text("The server no longer accepts this phone. Photos taken meanwhile are kept for later.")
-                .scaledFont(14).foregroundStyle(Palette.muted)
-            Button("Log in again") { loggingInAgain = true }
-                .buttonStyle(.wideFill).padding(.top, 8)
-        } else if model.paused {
-            Text("Sync paused · \(model.status.waiting) waiting")
-                .monospacedDigit().scaledFont(15).foregroundStyle(Palette.muted)
-        } else if let down = model.status.unreachable {
-            Text("The server has not answered since \(down.t.formatted(date: .omitted, time: .shortened))")
-                .scaledFont(15).foregroundStyle(Palette.danger)
-            if let why = down.detail {
-                Text(why).scaledFont(14).foregroundStyle(Palette.muted)
-            }
-        } else if model.foregroundActive {
-            // The app sends itself, and takes back what iOS held: no "held back" while it does.
-            SyncProgress(model: model, host: host)
-        } else if let flight = model.status.inFlight, flight.heldBack > 0 {
-            let since = flight.oldestHeld.map { " since \($0.formatted(.relative(presentation: .named)))" } ?? ""
-            Text("\(flight.heldBack) held back by iOS\(since)")
-                .scaledFont(15, weight: .semibold).foregroundStyle(Palette.warnInk)
-            Text("The server answers, but iOS has not sent these for over 30 minutes.")
-                .scaledFont(14).foregroundStyle(Palette.muted)
-            Button("Send what's missing") { Task { await model.sendMissing() } }
-                .buttonStyle(.wideSoft).disabled(model.busy).padding(.top, 8)
-            if let result = model.sendResult {
-                Text(result).scaledFont(14).foregroundStyle(Palette.muted)
-            }
-        } else if model.photosLeft > 0 || model.foregroundActive || (model.status.inFlight?.sending ?? 0) > 0 {
-            SyncProgress(model: model, host: host)
-        } else {
-            if let t = model.status.lastReached {
-                Text("Synced to \(host) \(t.formatted(.relative(presentation: .named)))")
-                    .scaledFont(15).foregroundStyle(Palette.ink)
+                NavigationLink { OwnNameView(state: state) } label: { face }
+                    .accessibilityHint("Change your name")
             } else {
-                Text("Nothing synced yet").scaledFont(15).foregroundStyle(Palette.ink)
-            }
-            if model.loggedIn && !model.extensionUsable {
-                Text(model.settings?.cutoff == nil
-                     ? "Choose which photos to sync"
-                     : model.photoAccess == .limited
-                        ? "Photos are sent only while the app is open, because access is limited to selected photos"
-                        : "Photos are sent only while the app is open")
-                    .scaledFont(14).foregroundStyle(Palette.muted)
-            }
-        }
-    }
-
-    // MARK: Family and sharing
-
-    /// The albums others show to this account, the first two as covers, under a heading that opens
-    /// everything shared with it.
-    @ViewBuilder private var shownAlbums: some View {
-        if !sharedAlbums.isEmpty {
-            Section {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .top),
-                                    GridItem(.flexible(), spacing: 10, alignment: .top)], spacing: 10) {
-                    ForEach(sharedAlbums.prefix(2), id: \.albumId) { album in
-                        NavigationLink { AlbumView(state: state, albumId: album.albumId) } label: {
-                            AlbumCard(title: album.title, count: album.count, cover: album.cover, thumbnails: state.thumbnails)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.vertical, 6)
-            } header: {
-                NavigationLink { SharedWithYouView(state: state) } label: {
-                    HStack(spacing: 4) {
-                        Text("Shared with you").scaledFont(22, weight: .bold)
-                        Image(systemName: "chevron.right").scaledFont(15, weight: .semibold).foregroundStyle(Palette.muted)
-                    }
-                    .foregroundStyle(Palette.ink)
-                }
-                .textCase(nil)
-            }
-        }
-    }
-
-    @ViewBuilder private var links: some View {
-        if state.client != nil {
-            Section {
-                NavigationLink {
-                    FamilyView(state: state)
-                } label: {
-                    Label("Family & friends", systemImage: "person.2").foregroundStyle(Palette.ink)
-                }
-                NavigationLink {
-                    SharedWithYouView(state: state)
-                } label: {
-                    HStack {
-                        Label("Shared with you", systemImage: "rectangle.stack.badge.person.crop")
-                            .foregroundStyle(Palette.ink)
-                        Spacer()
-                        if sharedCount > 0 {
-                            Text("\(sharedCount)").foregroundStyle(Palette.muted).monospacedDigit()
-                        }
-                        if sharedNew {
-                            Circle().fill(Palette.accent).frame(width: 8, height: 8)
-                                .accessibilityLabel("New")
-                        }
-                    }
-                }
+                face
             }
         }
     }
 
     // MARK: Sync
 
+    /// Where sync stands, one state at a time, the most pressing first.
+    private enum SyncState {
+        case stopped, paused, unreachable(since: Date, why: String?), sending, held(Int, since: Date?)
+        case askAccess, noAccess, choose, synced(Date), nothingYet
+    }
+
+    private var syncState: SyncState {
+        #if DEBUG
+        if let forced = Self.debugSyncState { return forced }
+        #endif
+        if model.needsLogin { return .stopped }
+        if model.paused { return .paused }
+        if let down = model.status.unreachable { return .unreachable(since: down.t, why: down.detail) }
+        // The app sends itself, and takes back what iOS held: no "held back" while it does.
+        if model.foregroundActive { return .sending }
+        if let flight = model.status.inFlight, flight.heldBack > 0 { return .held(Int(flight.heldBack), since: flight.oldestHeld) }
+        if model.photosLeft > 0 || (model.status.inFlight?.sending ?? 0) > 0 { return .sending }
+        switch model.photoAccess {
+        case .notDetermined: return .askAccess
+        case .denied, .restricted: return .noAccess
+        default: break
+        }
+        if model.settings != nil && model.settings?.cutoff == nil { return .choose }
+        if let t = model.status.lastReached { return .synced(t) }
+        return .nothingYet
+    }
+
+    #if DEBUG
+    /// `FOTELA_DEBUG_SYNC` shows the card in one state whatever sync is doing: stopped, paused,
+    /// unreachable, sending, held, access, noaccess, choose, synced, nothing.
+    private static var debugSyncState: SyncState? {
+        switch ProcessInfo.processInfo.environment["FOTELA_DEBUG_SYNC"] {
+        case "stopped": .stopped
+        case "paused": .paused
+        case "unreachable": .unreachable(since: .now.addingTimeInterval(-1500), why: "Could not connect to the server.")
+        case "sending": .sending
+        case "held": .held(6, since: .now.addingTimeInterval(-7200))
+        case "access": .askAccess
+        case "noaccess": .noAccess
+        case "choose": .choose
+        case "synced": .synced(.now.addingTimeInterval(-90))
+        case "nothing": .nothingYet
+        default: nil
+        }
+    }
+    #endif
+
+    private var waiting: String {
+        model.status.waiting == 0 ? "Nothing waiting" : "\(model.status.waiting.formatted()) waiting"
+    }
+
+    private var syncCard: some View {
+        Section {
+            switch syncState {
+            case .stopped:
+                StatusCard(tone: .bad, symbol: "exclamationmark", title: "Sync has stopped",
+                           detail: "This phone was logged out · \(waiting)") {
+                    Button("Log in again") { loggingInAgain = true }.buttonStyle(.wideFill)
+                    problem
+                }
+            case .paused:
+                StatusCard(tone: .neutral, symbol: "pause.fill", title: "Sync paused", detail: waiting) {
+                    Button("Resume sync") { Task { await model.setPaused(false) } }
+                        .buttonStyle(.wideSoft).disabled(model.busy)
+                    problem
+                }
+            case .unreachable(let since, let why):
+                StatusCard(tone: .bad, symbol: "wifi.exclamationmark", title: "Server not answering",
+                           detail: "Since \(since.formatted(date: .omitted, time: .shortened)) · \(waiting)") {
+                    if let why { Text(why).scaledFont(14).foregroundStyle(Palette.muted) }
+                    problem
+                }
+            case .sending:
+                SyncProgress(model: model, host: host)
+                problem
+            case .held(let count, let since):
+                StatusCard(tone: .attention, symbol: "clock", title: "\(count.formatted()) held back by iOS",
+                           detail: since.map { "Waiting since \($0.formatted(.relative(presentation: .named)))" } ?? "Waiting over 30 minutes") {
+                    Button("Send what's missing") { Task { await model.sendMissing() } }
+                        .buttonStyle(.wideSoft).disabled(model.busy)
+                    if let result = model.sendResult {
+                        Text(result).scaledFont(14).foregroundStyle(Palette.muted)
+                    }
+                    problem
+                }
+            case .askAccess:
+                StatusCard(tone: .attention, symbol: "photo", title: "Allow access to photos",
+                           detail: "So they can sync to \(host)") {
+                    Button("Allow access") { Task { await model.askForPhotos() } }.buttonStyle(.wideFill)
+                    problem
+                }
+            case .noAccess:
+                StatusCard(tone: .bad, symbol: "lock", title: "No access to photos",
+                           detail: "Allow it in Settings to sync") {
+                    Button("Open Settings", action: openSettings).buttonStyle(.wideSoft)
+                    problem
+                }
+            case .choose:
+                StatusCard(tone: .attention, symbol: "photo.on.rectangle", title: "Choose what to sync",
+                           detail: "New photos only, or older ones too") {
+                    Button("Choose…", action: chooseScope).buttonStyle(.wideFill)
+                    problem
+                }
+            case .synced(let t):
+                StatusCard(tone: .ok, symbol: "checkmark", title: "Up to date",
+                           detail: "Last synced \(t.formatted(.relative(presentation: .named)))") { problem }
+            case .nothingYet:
+                StatusCard(tone: .neutral, symbol: "arrow.up", title: "Nothing synced yet",
+                           detail: goesTo) { problem }
+            }
+        }
+    }
+
+    private var goesTo: String? {
+        guard let name = model.settings?.libraryName else { return nil }
+        return "Photos go to \(name)"
+    }
+
+    /// What last went wrong, under the state it concerns.
+    @ViewBuilder private var problem: some View {
+        if let problem = model.problem {
+            Text(problem).scaledFont(14).foregroundStyle(Palette.danger)
+        }
+    }
+
     private var scopeMessage: some View {
-        Text("While this app is open, older photos are checked with the server first, so what it already has is not sent again. This is asked once.")
+        Text("Photos already on the server are not sent again. This is asked once.")
+    }
+
+    /// The first choice of what to sync: with the background switch on it goes through
+    /// `setBackground`, otherwise only the choice is kept.
+    private func chooseScope() {
+        if model.extensionUsable { askingScope = true } else { askingForegroundScope = true }
+    }
+
+    private func openSettings() {
+        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
     }
 
     private var whichPhotos: String {
-        guard let s = model.settings, let cutoff = s.cutoff else { return "Not chosen yet" }
+        guard let s = model.settings, let cutoff = s.cutoff else { return "Not chosen" }
         return s.scope == .everything ? "Everything" : "From \(cutoff.formatted(date: .abbreviated, time: .omitted))"
     }
 
-    private var backgroundUpload: String {
-        if model.extensionUsable { return "On" }
-        return model.photoAccess == .authorized ? "Off" : "Only while open"
-    }
-
-    private var backup: some View {
+    private var syncRows: some View {
         Section {
-            switch model.photoAccess {
-            case .authorized:
-                Toggle("Sync this phone", isOn: Binding(get: { model.backgroundOn }, set: { on in
-                    if on && model.asksScope { askingScope = true } else { model.setBackground(on) }
-                }))
-                .confirmationDialog("Which photos should be synced?", isPresented: $askingScope, titleVisibility: .visible) {
-                    Button("Only photos taken from now on") { model.setBackground(true, scope: .fromNow) }
-                    Button("Everything, older photos too") { model.setBackground(true, scope: .everything) }
-                } message: { scopeMessage }
-            case .notDetermined:
-                Button("Allow access to all photos") { Task { await model.askForPhotos() } }
-            default:
-                Text("Background sync needs access to all photos. Change it in Settings › Privacy › Photos.")
-                    .foregroundStyle(Palette.danger)
-            }
-            if model.settings?.cutoff == nil && model.settings != nil {
-                Button {
-                    if model.extensionUsable { askingScope = true } else { askingForegroundScope = true }
-                } label: {
-                    LabeledContent("Which photos", value: whichPhotos)
+            background
+            if model.settings != nil && model.settings?.cutoff == nil {
+                Button(action: chooseScope) {
+                    LabeledContent {
+                        Text("Choose").foregroundStyle(Palette.accent)
+                    } label: {
+                        RowLabel(title: "Which photos", symbol: "photo.on.rectangle")
+                    }
                 }
-                .foregroundStyle(Palette.ink)
-                .confirmationDialog("Which photos should be synced?", isPresented: $askingForegroundScope, titleVisibility: .visible) {
-                    Button("Only photos taken from now on") { model.chooseScope(.fromNow) }
-                    Button("Everything, older photos too") { model.chooseScope(.everything) }
-                } message: { scopeMessage }
             } else {
-                LabeledContent("Which photos", value: whichPhotos)
+                LabeledContent {
+                    Text(whichPhotos)
+                } label: {
+                    RowLabel(title: "Which photos", symbol: "photo.on.rectangle")
+                }
             }
-            LabeledContent("Background upload", value: backgroundUpload)
             NavigationLink {
                 NotSentView(model: model)
             } label: {
-                LabeledContent("Not sent", value: "\(model.status.waiting + model.status.failures.count)")
-                    .monospacedDigit()
+                let failed = model.status.failures.count
+                LabeledContent {
+                    Text("\(model.status.waiting + failed)").monospacedDigit()
+                } label: {
+                    RowLabel(title: "Not sent", symbol: "tray.and.arrow.up",
+                             hint: failed > 0 ? "\(failed) failed" : nil, hintTone: Palette.danger)
+                }
             }
             if model.loggedIn && model.settings?.cutoff != nil {
-                Toggle("Keep screen on while syncing", isOn: $model.keepAwake)
-                Button(model.paused ? "Resume sync" : "Pause sync") {
-                    Task { await model.setPaused(!model.paused) }
+                Toggle(isOn: $model.keepAwake) {
+                    RowLabel(title: "Keep screen on", symbol: "sun.max", hint: "While the app syncs")
                 }
-                .disabled(model.busy)
+                if !model.paused {
+                    Button { Task { await model.setPaused(true) } } label: {
+                        RowLabel(title: "Pause sync", symbol: "pause.circle")
+                    }
+                    .disabled(model.busy)
+                }
             }
         } header: {
             Text("Sync")
         }
     }
 
-    // MARK: Library
+    /// Whether iOS sends photos while the app is closed. Without access to every photo there is no
+    /// switch: photos are sent only while the app is open.
+    @ViewBuilder private var background: some View {
+        let title = "Sync in the background"
+        let symbol = "arrow.triangle.2.circlepath"
+        switch model.photoAccess {
+        case .authorized:
+            Toggle(isOn: Binding(get: { model.backgroundOn }, set: { on in
+                if on && model.asksScope { askingScope = true } else { model.setBackground(on) }
+            })) {
+                RowLabel(title: title, symbol: symbol, hint: model.backgroundOn ? nil : "Off: only while the app is open")
+            }
+        case .limited:
+            Button(action: openSettings) {
+                LabeledContent {
+                    Text("Needs all photos")
+                } label: {
+                    RowLabel(title: title, symbol: symbol, hint: "Only while the app is open")
+                }
+            }
+        default:
+            LabeledContent {
+                Text("Off")
+            } label: {
+                RowLabel(title: title, symbol: symbol)
+            }
+        }
+    }
 
-    private var library: some View {
-        Section {
-            ForEach(state.libraries, id: \.slug) { info in
-                Button { state.choose(info.slug) } label: {
-                    HStack {
-                        Text(info.name).foregroundStyle(Palette.ink)
-                        Spacer()
-                        if info.slug == state.slug {
-                            Image(systemName: "checkmark").foregroundStyle(Palette.accent)
+    // MARK: Family and sharing
+
+    @ViewBuilder private var people: some View {
+        if state.client != nil {
+            Section {
+                NavigationLink {
+                    FamilyView(state: state)
+                } label: {
+                    RowLabel(title: "Family & friends", symbol: "person.2")
+                }
+                NavigationLink {
+                    SharedWithYouView(state: state)
+                } label: {
+                    LabeledContent {
+                        HStack(spacing: 8) {
+                            if sharedCount > 0 { Text("\(sharedCount)").monospacedDigit() }
+                            if sharedNew {
+                                Circle().fill(Palette.accent).frame(width: 8, height: 8)
+                                    .accessibilityLabel("New")
+                            }
                         }
+                    } label: {
+                        RowLabel(title: "Shared with you", symbol: "rectangle.stack.badge.person.crop")
                     }
                 }
-                .accessibilityAddTraits(info.slug == state.slug ? .isSelected : [])
             }
-            if let info = state.current, mayShareLibrary(level: info.level, administrator: state.administrator) {
-                NavigationLink {
-                    LibraryShareView(state: state, slug: info.slug)
-                } label: {
-                    Label("Share \(info.name)…", systemImage: "person.badge.plus").foregroundStyle(Palette.ink)
+        }
+    }
+
+    // MARK: Library
+
+    /// The library viewed (the backup target stays the one chosen at login), where this phone
+    /// syncs, and sharing the one viewed.
+    @ViewBuilder private var library: some View {
+        if !state.libraries.isEmpty || model.settings?.libraryName != nil {
+            Section {
+                let items = state.current.map { DayHeading.items(Int($0.dated) + Int($0.undated)) }
+                let synced = model.settings?.libraryName
+                if state.libraries.count == 1, let info = state.current, synced == nil || synced == info.name {
+                    // One library, the one this phone syncs to: one row says both.
+                    RowLabel(title: info.name, symbol: "photo.stack",
+                             hint: [items, synced == nil ? nil : "this phone syncs here"].compactMap { $0 }.joined(separator: " · "))
+                } else if state.libraries.count > 1 {
+                    Picker(selection: Binding(get: { state.slug ?? "" }, set: { state.choose($0) })) {
+                        ForEach(state.libraries, id: \.slug) { info in
+                            Text(info.name).tag(info.slug)
+                        }
+                    } label: {
+                        RowLabel(title: "Showing", symbol: "photo.stack", hint: items)
+                    }
+                    .pickerStyle(.menu)
+                    .tint(Palette.muted)
+                } else if let info = state.current {
+                    LabeledContent {
+                        Text(info.name)
+                    } label: {
+                        RowLabel(title: "Showing", symbol: "photo.stack", hint: items)
+                    }
                 }
-            }
-        } header: {
-            Text("Library")
-        } footer: {
-            if let name = model.settings?.libraryName {
-                Text("This phone syncs to \(name).")
+                if let name = synced, state.libraries.count != 1 || state.current?.name != name {
+                    LabeledContent {
+                        Text(name)
+                    } label: {
+                        RowLabel(title: "This phone syncs to", symbol: "iphone")
+                    }
+                }
+                if let info = state.current, mayShareLibrary(level: info.level, administrator: state.administrator) {
+                    NavigationLink {
+                        LibraryShareView(state: state, slug: info.slug)
+                    } label: {
+                        RowLabel(title: "Share \(info.name)", symbol: "person.badge.plus")
+                    }
+                }
+            } header: {
+                Text("Library")
             }
         }
     }
@@ -350,31 +462,40 @@ struct AccountSheet: View {
 
     private var server: some View {
         Section {
-            LabeledContent(host, value: model.settings?.login ?? "")
+            let address = LabeledContent {
+                Text(host)
+            } label: {
+                RowLabel(title: "Server", symbol: "server.rack")
+            }
             if state.administrator, let client = state.client {
-                NavigationLink {
-                    ServerView(client: client, host: host)
-                } label: {
-                    Text("Server status")
-                }
+                NavigationLink { ServerView(client: client, host: host) } label: { address }
+            } else {
+                address
             }
             NavigationLink {
                 DevicesView(model: model)
             } label: {
-                Text("Devices")
+                RowLabel(title: "Devices", symbol: "laptopcomputer.and.iphone")
             }
             NavigationLink {
                 NewPasswordView(model: model)
             } label: {
-                Text("Set a new password")
+                RowLabel(title: "New password", symbol: "key")
             }
-            Button("Log out of this phone", role: .destructive) { askingLogOut = true }
-                .foregroundStyle(Palette.danger)
-                .confirmationDialog("Log out of this phone?", isPresented: $askingLogOut, titleVisibility: .visible) {
-                    Button("Log out", role: .destructive) { Task { await model.logOut() } }
-                }
         } header: {
-            Text("Server")
+            Text("Account")
+        }
+    }
+
+    private var logOut: some View {
+        Section {
+            Button(role: .destructive) { askingLogOut = true } label: {
+                Label("Log out of this phone", systemImage: "rectangle.portrait.and.arrow.right")
+                    .foregroundStyle(Palette.danger)
+            }
+            .confirmationDialog("Log out of this phone?", isPresented: $askingLogOut, titleVisibility: .visible) {
+                Button("Log out", role: .destructive) { Task { await model.logOut() } }
+            }
         }
     }
 
@@ -403,8 +524,8 @@ struct AccountSheet: View {
     #endif
 }
 
-/// Where syncing is: how many photos are left of this stretch, what is being sent now and by
-/// whom, and why it may be slow.
+/// Sync at work, as a status card: how many photos are left of this stretch, a bar, what is being
+/// sent now and by whom, and why it may be slow.
 private struct SyncProgress: View {
     let model: AppModel
     let host: String
@@ -414,38 +535,40 @@ private struct SyncProgress: View {
         let done = model.runDone
         let left = total - done
         let uploader = ForegroundUpload.shared
-        Text(left == 0 ? "Sending to \(host)" : "\(left.formatted()) photo\(left == 1 ? "" : "s") left to sync")
-            .monospacedDigit().scaledFont(15, weight: .semibold).foregroundStyle(Palette.ink)
-        Group {
-            if total > 0 {
-                ProgressView(value: Double(done), total: Double(total))
-            } else {
-                ProgressView()
+        StatusCard(tone: .busy, symbol: "arrow.up",
+                   title: left == 0 ? "Sending to \(host)" : "\(left.formatted()) photo\(left == 1 ? "" : "s") left",
+                   detail: activity(uploader)) {
+            VStack(alignment: .leading, spacing: 6) {
+                Group {
+                    if total > 0 {
+                        ProgressView(value: Double(done), total: Double(total))
+                    } else {
+                        ProgressView()
+                    }
+                }
+                .progressViewStyle(.linear).tint(Palette.accent)
+                if total > 0 {
+                    Text("\(done.formatted()) of \(total.formatted()) done")
+                        .monospacedDigit().scaledFont(13).foregroundStyle(Palette.muted)
+                }
             }
-        }
-        .progressViewStyle(.linear).tint(Palette.accent).frame(width: 240).padding(.top, 4)
-        if total > 0 {
-            Text("\(done.formatted()) of \(total.formatted()) done")
-                .monospacedDigit().scaledFont(13).foregroundStyle(Palette.muted)
-        }
-        Text(activity(uploader))
-            .monospacedDigit().scaledFont(14).foregroundStyle(Palette.muted).padding(.top, 2)
-        if uploader.cooling || model.hot {
-            Text("The phone is hot: sending waits until it cools down.")
-                .scaledFont(14).foregroundStyle(Palette.warnInk)
-        } else if model.lowPower {
-            Text("Low Power Mode is on: iOS may hold uploads back.")
-                .scaledFont(14).foregroundStyle(Palette.warnInk)
+            if uploader.cooling || model.hot {
+                Label("The phone is hot: sending waits until it cools", systemImage: "thermometer.high")
+                    .scaledFont(14).foregroundStyle(Palette.warnInk)
+            } else if model.lowPower {
+                Label("Low Power Mode: iOS may hold uploads back", systemImage: "battery.25")
+                    .scaledFont(14).foregroundStyle(Palette.warnInk)
+            }
         }
     }
 
     private func activity(_ uploader: ForegroundUpload) -> String {
         let megabytes = (Double(uploader.sentBytes) / 1_000_000).formatted(.number.precision(.fractionLength(0)))
         let sent = uploader.sentBytes > 0 ? " · \(megabytes) MB sent" : ""
-        if uploader.sending > 0 { return "Sending \(uploader.sending) at a time from the app\(sent)" }
-        if model.foregroundActive { return "Checking photos with the server\(sent)" }
+        if uploader.sending > 0 { return "Sending \(uploader.sending) at a time\(sent)" }
+        if model.foregroundActive { return "Checking with the server\(sent)" }
         let system = model.status.inFlight?.sending ?? 0
-        if system > 0 { return "iOS is sending \(system) in the background" }
+        if system > 0 { return "iOS is sending \(system)" }
         return "Waiting for iOS to send them"
     }
 }

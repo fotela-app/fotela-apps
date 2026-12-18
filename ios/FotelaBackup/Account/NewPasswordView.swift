@@ -16,9 +16,8 @@ struct NewPasswordView: View {
         Form {
             if done {
                 Section {
-                    Label("Your new password is set. Your other devices and browsers are signed out; this phone stays signed in.",
-                          systemImage: "checkmark.circle")
-                        .scaledFont(17)
+                    StatusCard(tone: .ok, symbol: "checkmark", title: "New password set",
+                               detail: "Your other devices and browsers are signed out")
                 }
             } else {
                 Section {
@@ -31,7 +30,7 @@ struct NewPasswordView: View {
                         Text(refusal).scaledFont(14).foregroundStyle(Palette.danger)
                     }
                 } footer: {
-                    Text("At least 8 characters. Your current password is not needed. Every other phone, program and browser signed in as you is signed out; this phone stays signed in.")
+                    Text("At least 8 characters.")
                 }
                 Section {
                     if let problem {
@@ -42,6 +41,9 @@ struct NewPasswordView: View {
                         .disabled(busy || refusal != nil)
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets())
+                } footer: {
+                    // The warning stays at the button it is about.
+                    Text("Signs out your other devices and browsers. This phone stays signed in.")
                 }
             }
         }

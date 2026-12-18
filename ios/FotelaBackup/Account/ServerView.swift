@@ -26,6 +26,7 @@ struct ServerView: View {
                 ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
             }
         }
+        .listSectionSpacing(.compact)
         .scrollContentBackground(.hidden)
         .background(Palette.bg)
         .navigationTitle("Server status")
@@ -63,43 +64,52 @@ struct ServerView: View {
 
     private func server(_ s: ServerState) -> some View {
         Section {
-            LabeledContent("Address", value: host)
-            LabeledContent("Version", value: s.version)
-            LabeledContent("Up for", value: Self.duration(s.uptimeSeconds))
-        } header: {
-            Text("Server")
+            StatusCard(tone: .ok, symbol: "server.rack", title: host,
+                       detail: "fotela \(s.version) · up \(Self.duration(s.uptimeSeconds, units: 1))")
         }
     }
 
     private func resources(_ r: ServerResources) -> some View {
         Section {
-            LabeledContent("Processor", value: r.cpuCores == 1 ? "1 core" : "\(r.cpuCores) cores")
-            LabeledContent("Load", value: r.loadAverage.map { $0.map { $0.formatted(.number.precision(.fractionLength(2))) }.joined(separator: " · ") } ?? Self.none)
-                .monospacedDigit()
-            LabeledContent("Processor used by fotela", value: r.processCpuPercent.map { "\($0.formatted(.number.precision(.fractionLength(1)))) %" } ?? Self.none)
-                .monospacedDigit()
-            UsageRow(title: "Memory", total: r.memoryTotal, available: r.memoryAvailable, style: .memory,
+            // Load is the average number of tasks running or waiting over 1, 5 and 15 minutes:
+            // above the number of cores, tasks wait, so the line turns to a warning.
+            let busy = (r.loadAverage?.first ?? 0) > Double(r.cpuCores)
+            let load = r.loadAverage.map { "Load " + $0.map { $0.formatted(.number.precision(.fractionLength(2))) }.joined(separator: " · ") }
+            let own = r.processCpuPercent.map { "fotela uses \($0.formatted(.number.precision(.fractionLength(1)))) %" }
+            LabeledContent {
+                Text(r.cpuCores == 1 ? "1 core" : "\(r.cpuCores) cores")
+            } label: {
+                RowLabel(title: "Processor", symbol: "cpu",
+                         hint: [load, own].compactMap { $0 }.joined(separator: "\n"),
+                         hintTone: busy ? Palette.warnInk : Palette.muted)
+            }
+            .monospacedDigit()
+            UsageRow(title: "Memory", symbol: "memorychip", total: r.memoryTotal, available: r.memoryAvailable, style: .memory,
                      note: "fotela uses \(r.processMemory.map { Self.bytes($0, .memory) } ?? Self.none)")
-            UsageRow(title: "Disk", total: r.diskTotal, available: r.diskAvailable, style: .file,
+            UsageRow(title: "Disk", symbol: "internaldrive", total: r.diskTotal, available: r.diskAvailable, style: .file,
                      note: "\(Self.bytes(r.diskAvailable, .file)) available")
         } header: {
-            Text("Resources")
-        } footer: {
-            Text("Load is the average number of tasks running or waiting over the last 1, 5 and 15 minutes. Below the number of cores, nothing waits long.")
+            Text("Computer")
         }
     }
 
     private func storage(_ r: ServerResources) -> some View {
         Section {
-            LabeledContent("Originals", value: r.originalsBytes.map { Self.bytes($0, .file) } ?? Self.none)
-            LabeledContent("Thumbnails", value: r.thumbnailsBytes.map { Self.bytes($0, .file) } ?? Self.none)
-            LabeledContent("Index", value: r.indexBytes.map { Self.bytes($0, .file) } ?? Self.none)
+            size("Originals", "photo.on.rectangle", r.originalsBytes)
+            size("Thumbnails", "square.grid.2x2", r.thumbnailsBytes)
+            size("Index", "list.bullet.rectangle", r.indexBytes)
         } header: {
-            Text("Storage")
-        } footer: {
-            Text("What fotela's data takes on the server's disk.")
+            Text("fotela's data")
         }
         .monospacedDigit()
+    }
+
+    private func size(_ title: String, _ symbol: String, _ bytes: UInt64?) -> some View {
+        LabeledContent {
+            Text(bytes.map { Self.bytes($0, .file) } ?? Self.none)
+        } label: {
+            RowLabel(title: title, symbol: symbol)
+        }
     }
 
     private func libraries(_ libraries: [LibraryCounts]) -> some View {
@@ -108,16 +118,12 @@ struct ServerView: View {
                 Text("No library yet.").foregroundStyle(Palette.muted)
             }
             ForEach(libraries, id: \.slug) { library in
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(library.name).foregroundStyle(Palette.ink)
-                        Spacer()
-                        Text(Self.bytes(library.bytes, .file)).foregroundStyle(Palette.muted)
-                    }
-                    Text(Self.counts(library)).scaledFont(13).foregroundStyle(Palette.muted)
+                LabeledContent {
+                    Text(Self.bytes(library.bytes, .file))
+                } label: {
+                    RowLabel(title: library.name, symbol: "photo.stack", hint: Self.counts(library))
                 }
                 .monospacedDigit()
-                .padding(.vertical, 2)
             }
         } header: {
             Text("Libraries")
@@ -132,10 +138,10 @@ struct ServerView: View {
         ByteCountFormatter.string(fromByteCount: Int64(clamping: n), countStyle: style)
     }
 
-    /// "3 days, 4 hours", "12 minutes, 5 seconds".
-    static func duration(_ seconds: UInt64) -> String {
+    /// "3 days, 4 hours", "12 minutes, 5 seconds"; with `units: 1`, "3 days", "12 minutes".
+    static func duration(_ seconds: UInt64, units: Int = 2) -> String {
         Duration.seconds(Int64(clamping: seconds))
-            .formatted(.units(allowed: [.days, .hours, .minutes, .seconds], width: .wide, maximumUnitCount: 2))
+            .formatted(.units(allowed: [.days, .hours, .minutes, .seconds], width: .wide, maximumUnitCount: units))
     }
 
     /// "29,151 items · 2 in the trash · 3 albums".
@@ -150,29 +156,37 @@ struct ServerView: View {
 /// A part of the computer that fills up: how much is used of how much, a bar, and a line below.
 private struct UsageRow: View {
     let title: String
+    let symbol: String
     let total: UInt64
     let available: UInt64
     let style: ByteCountFormatter.CountStyle
     let note: String
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var used: UInt64 { total - min(available, total) }
     private var fraction: Double { total > 0 ? Double(used) / Double(total) : 0 }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title).foregroundStyle(Palette.ink)
-                Spacer()
-                // A total of 0 is one the server could not read.
-                Text(total > 0 ? "\(ServerView.bytes(used, style)) of \(ServerView.bytes(total, style))" : "—")
-                    .foregroundStyle(Palette.muted)
+        Label {
+            VStack(alignment: .leading, spacing: 6) {
+                let layout = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+                layout {
+                    Text(title).foregroundStyle(Palette.ink)
+                    Spacer(minLength: 0)
+                    // A total of 0 is one the server could not read.
+                    Text(total > 0 ? "\(ServerView.bytes(used, style)) of \(ServerView.bytes(total, style))" : "—")
+                        .foregroundStyle(Palette.muted)
+                }
+                if total > 0 {
+                    ProgressView(value: fraction)
+                        .tint(fraction >= 0.9 ? Palette.danger : Palette.accent)
+                        .accessibilityHidden(true)
+                    Text(note).scaledFont(13).foregroundStyle(Palette.muted)
+                }
             }
-            if total > 0 {
-                ProgressView(value: fraction)
-                    .tint(fraction >= 0.9 ? Palette.danger : Palette.accent)
-                    .accessibilityHidden(true)
-                Text(note).scaledFont(13).foregroundStyle(Palette.muted)
-            }
+        } icon: {
+            Image(systemName: symbol).foregroundStyle(Palette.muted)
         }
         .monospacedDigit()
         .padding(.vertical, 4)
