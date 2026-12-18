@@ -22,6 +22,10 @@ struct PhotoResults: View {
     @State private var failed: String?
     /// Bumped to ask the same search again from its start (after search moved to another model).
     @State private var restart = 0
+    /// Bumped to read the state again (after a search found search off while it is being checked).
+    @State private var rewatch = 0
+    /// The library whose state `standing` is.
+    @State private var watched: String?
     @State private var opened: Opened?
 
     private struct Opened: Identifiable { let id = UUID(); let start: Int }
@@ -38,7 +42,8 @@ struct PhotoResults: View {
             Text("Photos")
         }
         // The state is read for the library viewed, and again while search is being checked.
-        .task(id: "\(state.slug ?? "") \(state.generation)") { await watchState() }
+        .task(id: "\(state.slug ?? "") \(state.generation)") { await readPeople() }
+        .task(id: "\(state.slug ?? "") \(state.generation) \(rewatch)") { await watchState() }
         .task(id: "\(state.slug ?? "") \(state.generation) \(key) \(standing?.ready ?? false) \(restart)") { await search() }
         .fullScreenCover(item: $opened) { o in
             if let viewer = ViewerView(items: items, start: o.start, state: state) { viewer }
@@ -114,16 +119,22 @@ struct PhotoResults: View {
         }
     }
 
-    /// Reads whether search can be used, and the library's named people for the Person filter.
-    /// While the model is being checked and search cannot be used yet, reads it again every five
-    /// seconds, as the page does: the answer changes without anyone asking.
-    private func watchState() async {
+    /// The library's named people, for the Person filter, when it finds faces.
+    private func readPeople() async {
         guard let client = state.client, let slug = state.slug else { return }
-        standing = nil
         people = []
         if let faces = try? await client.facesState(slug: slug), faces.enabled {
             people = (try? await client.namedPeople(slug: slug)) ?? []
         }
+    }
+
+    /// Reads whether search can be used. While the model is being checked and search cannot be used
+    /// yet, reads it again every five seconds, as the page does: the answer changes without anyone
+    /// asking.
+    private func watchState() async {
+        guard let client = state.client, let slug = state.slug else { return }
+        if watched != slug { standing = nil }
+        watched = slug
         while !Task.isCancelled {
             do {
                 let read = try await client.searchState(slug: slug)
@@ -190,11 +201,16 @@ struct PhotoResults: View {
             shown = nil
             restart += 1
         case .off:
-            if let read = try? await client.searchState(slug: slug) {
-                standing = read.ready
-                    ? SearchState(ready: false, reason: server?.message, checking: read.checking, model: read.model,
-                                  speed: read.speed, progress: read.progress, moving: read.moving)
-                    : read
+            // The state says why. If it cannot be read, or still says search can be used (it changed
+            // in between), the failure is shown as it is rather than asked again at once.
+            if let read = try? await client.searchState(slug: slug), !read.ready {
+                standing = read
+                if read.checking { rewatch += 1 }
+            } else {
+                failed = LibraryState.message(error)
+                shown = asked
+                items = []
+                next = nil
             }
         case .notFound, .refused, .other:
             failed = LibraryState.message(error)

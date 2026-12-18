@@ -200,8 +200,10 @@ Photo search (2026-12-17) was seen in the iOS 27.2 simulator against a scratch s
 `FOTELA_DEBUG_LOGIN`, `FOTELA_DEBUG_TAB=search` and `FOTELA_DEBUG_SEARCH`: "a red picture" put the
 red picture first, "一张蓝色的图片" the blue one; photos sent from the phone a moment before were
 counted as not searched yet; with the model taken away, "Search cannot be used now:" and the
-server's reason, with the administrator's note. The server's answers to the filters, a second page,
-a person it does not have (404) and a cursor of another model (410) were checked with curl; the
+server's reason, with the administrator's note; dark at the largest accessibility size ("flower"
+put the flowers first). The server's answers to the filters (a From day kept the six dated photos,
+a range before them none), a second page, a person it does not have (404) and a cursor of another
+model (410) were checked with curl; the
 core's tests cover the requests and how each answer is read. Not yet, because this machine has no
 Simulator window to tap: the Filters opened and set, a result opened in the viewer, Show more, and
 a search started again after a 410; and nothing on a phone.
