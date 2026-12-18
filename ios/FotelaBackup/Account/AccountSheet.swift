@@ -17,6 +17,7 @@ struct AccountSheet: View {
     @State private var askingScope = false
     @State private var askingForegroundScope = false
     @State private var askingLogOut = false
+    @State private var showingNotSent = false
     @State private var sharedCount = 0
     @State private var sharedNew = false
     #if DEBUG
@@ -35,7 +36,7 @@ struct AccountSheet: View {
                 List {
                     profile
                     syncCard
-                    syncRows
+                    syncRows.id("sync")
                     people
                     library.id("library")
                     server.id("server")
@@ -45,7 +46,7 @@ struct AccountSheet: View {
                     #endif
                 }
                 #if DEBUG
-                // `FOTELA_DEBUG_SCROLL` (library, server) scrolls the sheet there once it is read.
+                // `FOTELA_DEBUG_SCROLL` (sync, library, server) scrolls the sheet there once it is read.
                 .task {
                     guard let anchor = ProcessInfo.processInfo.environment["FOTELA_DEBUG_SCROLL"] else { return }
                     try? await Task.sleep(for: .seconds(2))
@@ -81,6 +82,7 @@ struct AccountSheet: View {
                 Button("Only photos taken from now on") { model.chooseScope(.fromNow) }
                 Button("Everything, older photos too") { model.chooseScope(.everything) }
             } message: { scopeMessage }
+            .navigationDestination(isPresented: $showingNotSent) { NotSentView(model: model) }
             .sheet(isPresented: $loggingInAgain) {
                 NavigationStack { LogInAgainView(model: model) }
             }
@@ -164,7 +166,7 @@ struct AccountSheet: View {
     /// Where sync stands, one state at a time, the most pressing first.
     private enum SyncState {
         case stopped, paused, unreachable(since: Date, why: String?), sending, held(Int, since: Date?)
-        case askAccess, noAccess, choose, synced(Date), nothingYet
+        case askAccess, noAccess, choose, failed(Int), synced(Date), nothingYet
     }
 
     private var syncState: SyncState {
@@ -184,13 +186,15 @@ struct AccountSheet: View {
         default: break
         }
         if model.settings != nil && model.settings?.cutoff == nil { return .choose }
+        // A failure is never hidden behind "Up to date" (S6).
+        if !model.status.failures.isEmpty { return .failed(model.status.failures.count) }
         if let t = model.status.lastReached { return .synced(t) }
         return .nothingYet
     }
 
     #if DEBUG
     /// `FOTELA_DEBUG_SYNC` shows the card in one state whatever sync is doing: stopped, paused,
-    /// unreachable, sending, held, access, noaccess, choose, synced, nothing.
+    /// unreachable, sending, held, access, noaccess, choose, failed, synced, nothing.
     private static var debugSyncState: SyncState? {
         switch ProcessInfo.processInfo.environment["FOTELA_DEBUG_SYNC"] {
         case "stopped": .stopped
@@ -201,6 +205,7 @@ struct AccountSheet: View {
         case "access": .askAccess
         case "noaccess": .noAccess
         case "choose": .choose
+        case "failed": .failed(2)
         case "synced": .synced(.now.addingTimeInterval(-90))
         case "nothing": .nothingYet
         default: nil
@@ -248,7 +253,7 @@ struct AccountSheet: View {
                 }
             case .askAccess:
                 StatusCard(tone: .attention, symbol: "photo", title: "Allow access to photos",
-                           detail: "So they can sync to \(host)") {
+                           detail: host.isEmpty ? nil : "So they can sync to \(host)") {
                     Button("Allow access") { Task { await model.askForPhotos() } }.buttonStyle(.wideFill)
                     problem
                 }
@@ -264,6 +269,12 @@ struct AccountSheet: View {
                     Button("Choose…", action: chooseScope).buttonStyle(.wideFill)
                     problem
                 }
+            case .failed(let count):
+                StatusCard(tone: .bad, symbol: "exclamationmark", title: count == 1 ? "1 photo failed" : "\(count.formatted()) photos failed",
+                           detail: lastSynced) {
+                    Button("See what failed") { showingNotSent = true }.buttonStyle(.wideSoft)
+                    problem
+                }
             case .synced(let t):
                 StatusCard(tone: .ok, symbol: "checkmark", title: "Up to date",
                            detail: "Last synced \(t.formatted(.relative(presentation: .named)))") { problem }
@@ -272,6 +283,10 @@ struct AccountSheet: View {
                            detail: goesTo) { problem }
             }
         }
+    }
+
+    private var lastSynced: String? {
+        model.status.lastReached.map { "Last synced \($0.formatted(.relative(presentation: .named)))" }
     }
 
     private var goesTo: String? {

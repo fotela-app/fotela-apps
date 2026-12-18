@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What the "Server status" row of the account sheet opens, for an administrator: the server's
+/// What the Server row of the account sheet opens, for an administrator: the server's
 /// version and uptime, what it takes of its computer, what fotela's data takes on disk, and each
 /// library's counts (`GET /api/v1/server`). Read again every 10 seconds while open, and on pull.
 struct ServerView: View {

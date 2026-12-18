@@ -12,7 +12,9 @@ struct NotSentView: View {
             Section {
                 StatusCard(tone: failed > 0 ? .bad : waiting > 0 ? .busy : .ok,
                            symbol: failed > 0 ? "exclamationmark" : waiting > 0 ? "arrow.up" : "checkmark",
-                           title: waiting == 0 ? "Nothing waiting" : "\(waiting.formatted()) not on the server yet",
+                           title: waiting > 0 ? "\(waiting.formatted()) not on the server yet"
+                               : failed > 0 ? (failed == 1 ? "1 photo failed" : "\(failed.formatted()) photos failed")
+                               : "Nothing waiting",
                            detail: model.status.lastReached.map { "Last photo reached it \($0.formatted(.relative(presentation: .named)))" }
                                ?? "No photo has reached it yet") {
                     if model.backgroundOn {

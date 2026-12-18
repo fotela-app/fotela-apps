@@ -69,22 +69,33 @@ extension StatusCard where Content == EmptyView {
 
 /// A settings row's label: a symbol, what the row is, and a short line beneath when one is needed.
 /// The row's value or control goes beside it (`LabeledContent`, `Toggle`, `Picker`).
+///
+/// Drawn as its own row of symbol and words rather than a `Label`: at the accessibility sizes a
+/// list's `Label` puts the symbol inline with the first line and wraps the rest beneath it, which
+/// breaks the hint away from its title.
 struct RowLabel: View {
     let title: String
     let symbol: String
     var hint: String? = nil
     var hintTone: Color = Palette.muted
 
+    /// The symbols' column, grown with the text so the words stay in line.
+    @ScaledMetric(relativeTo: .body) private var column: CGFloat = 28
+
     var body: some View {
-        Label {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Image(systemName: symbol)
+                .foregroundStyle(Palette.muted)
+                .frame(width: column)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).foregroundStyle(Palette.ink)
                 if let hint {
                     Text(hint).scaledFont(13).foregroundStyle(hintTone)
                 }
             }
-        } icon: {
-            Image(systemName: symbol).foregroundStyle(Palette.muted)
+            // The line between rows starts under the words, as with a Label.
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
     }
 }

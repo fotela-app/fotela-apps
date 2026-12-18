@@ -67,7 +67,7 @@ the server's answer headers are read only from 26.4). Two targets:
     Face ID, Touch ID or the passcode, and the browser is signed in as this phone's account. A
     wrong number ends the request; "Not me" refuses it. A link for another server, an ended code
     and a phone without sync set up each say so. The code is kept only in the sheet's state.
-  - **Set a new password** (account sheet, under Server): after Face ID, a new password without
+  - **New password** (account sheet, under Account): after Face ID, a new password without
     the old one, for a person who forgot it. Every other device and browser of the account is
     signed out; this phone keeps its token.
 - `UploadExtension` (`app.fotela.ios.upload`): the system calls it, also while the phone is
@@ -235,13 +235,15 @@ a value or switch. The shared albums' covers left the sheet (Shared with you kee
 dot); "Sync this phone" and "Background upload" became one switch, "Sync in the background"; with
 one library, the library shown and the one this phone syncs to are one row; Server status opens
 from the Server row. Not sent, Devices, Server status and New password lost their paragraphs: what
-matters stays as a hint or beside its button (password change, Revoke). Seen in the iOS 27.2
-simulator against a scratch server, Debug build, by screenshot only: every card state (forced with
-`FOTELA_DEBUG_SYNC`) in light, the sheet and the four pages in light and dark, and the sheet,
-Server status, Devices and Not sent at the largest accessibility size, where the card's badge, the
-person's initial, a device's badge and the memory and disk figures go above their words. Not yet:
-anything tapped (the switches, the library menu, the dialogs, Resume, Open Settings), the states
-reached for real rather than forced, more than one library, VoiceOver, and anything on a phone.
+matters stays as a hint or beside its button (password change, Revoke). Failures not yet retried
+turn the card red ("2 photos failed", See what failed) instead of "Up to date". Seen in the iOS
+27.2 simulator against a scratch server, Debug build, by screenshot only: every card state (forced
+with `FOTELA_DEBUG_SYNC`) in light, the sheet and the four pages in light and dark, the library
+menu with two libraries (closed), and at the largest accessibility size the sheet from top to
+bottom and all four pages: there the card's badge, the person's initial, a device's badge and the
+memory and disk figures go above their words, and a row's hint stays under its title. Not yet:
+anything tapped (the switches, the library menu opened, the dialogs, Resume, Open Settings), the
+states reached for real rather than forced, VoiceOver, and anything on a phone.
 
 Known gap: with access limited to selected photos and "everything", the older photos are listed
 once, from those selected then. Photos selected later, or full access granted later, do not add
