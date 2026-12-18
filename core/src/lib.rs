@@ -13,6 +13,7 @@ pub mod collections;
 pub mod ends;
 pub mod faces;
 pub mod family;
+pub mod groups;
 pub mod has;
 pub mod hash;
 pub mod layout;

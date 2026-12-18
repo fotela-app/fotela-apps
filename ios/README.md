@@ -168,7 +168,7 @@ bottom with a close button (the app's own: the tab bar's search field does not s
 Trash's restore button and an album without the tab bar, the family pages, the invite form, the
 account sheet's head, "Is one of these you?" and "Who is this?". The changed screens were seen
 again at the largest size. Debug builds open pages without taps: `FOTELA_DEBUG_TAB` (photos,
-albums, search), `FOTELA_DEBUG_SEARCH` (words already typed in Search), `FOTELA_DEBUG_ACCOUNT`, `FOTELA_DEBUG_SETUP`, and with the account sheet
+albums, search), `FOTELA_DEBUG_SEARCH` (words already typed in Search), `FOTELA_DEBUG_GROUP` (with `FOTELA_DEBUG_OPEN=family`: `new`, or a group's name to edit it), `FOTELA_DEBUG_ACCOUNT`, `FOTELA_DEBUG_SETUP`, and with the account sheet
 `FOTELA_DEBUG_OPEN` (family, shared, devices, password, `share:<slug>`, `person:<account id>`, invite, review,
 isthisyou, link, trash, people, album); `FOTELA_DEBUG_SIGN_IN=<link>` opens a sign-in link as
 the Camera would, once logged in (`simctl openurl` stops at the system's "Open in fotela?"
@@ -207,6 +207,18 @@ model (410) were checked with curl; the
 core's tests cover the requests and how each answer is read. Not yet, because this machine has no
 Simulator window to tap: the Filters opened and set, a result opened in the viewer, Show more, and
 a search started again after a 410; and nothing on a phone.
+
+Groups (2026-12-18): an administrator makes, renames, fills and removes groups of accounts from
+Family & friends, as on the web page: a "New group" chip after the group chips, the group's note
+and "Edit the group" when one is chosen, and a sheet with the name, who is in it, Make the group or
+Save, and Remove the group after a question saying what stops being shared. A name another group
+has (409) is said so. Seen in the iOS 27.2 simulator against a scratch server from fotela's `main`:
+the chips with "New group", the edit sheet with the members ticked, the new sheet in dark. The
+server's answers to the bodies the core builds (make, a taken name, change the members, remove)
+were checked with curl; the core's tests cover the bodies (only what changed is sent, nothing when
+nothing did). Not yet, because nothing could be tapped: Save, Make the group and Remove pressed in
+the app; and nothing on a phone. The Family page is now read again once the server is reached, so
+opened at launch it no longer waits for the next change.
 
 Known gap: with access limited to selected photos and "everything", the older photos are listed
 once, from those selected then. Photos selected later, or full access granted later, do not add

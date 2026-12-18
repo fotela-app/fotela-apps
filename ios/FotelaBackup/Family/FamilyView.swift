@@ -107,6 +107,10 @@ struct FamilyView: View {
     @State private var loaded = false
     @State private var inviting = false
     @State private var opened: LinkID?
+    /// The group sheet open: a group to change, or a new one.
+    @State private var editing: GroupEdit?
+
+    private struct GroupEdit: Identifiable { let id = UUID(); let group: SharingGroup? }
 
     private var viewer: Viewer { Viewer(accountId: ownId, administrator: state.administrator) }
 
@@ -128,10 +132,20 @@ struct FamilyView: View {
             if let problem {
                 Section { Text(problem).foregroundStyle(Palette.danger) }
             }
-            if !groups.isEmpty {
+            if !groups.isEmpty || state.administrator {
                 Section { chips }
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
+            }
+            if let chosenGroup {
+                Section {
+                    Text("Share a library or an album with \(chosenGroup.name) and everyone in the group gets it, also people who join later.")
+                        .scaledFont(14).foregroundStyle(Palette.muted)
+                    if state.administrator {
+                        Button("Edit the group") { editing = GroupEdit(group: chosenGroup) }
+                            .foregroundStyle(Palette.accent)
+                    }
+                }
             }
             if let list {
                 if list.rows.isEmpty && list.withoutAccount.isEmpty && !state.administrator {
@@ -167,7 +181,9 @@ struct FamilyView: View {
                 }
             }
         }
-        .task(id: state.generation) { await load() }
+        // Read again once the server is reached and the account known: opened at launch, the page
+        // comes before either.
+        .task(id: "\(state.generation) \(state.client != nil) \(state.administrator)") { await load() }
         .refreshable { await load() }
         .sheet(isPresented: $inviting) {
             InviteView(state: state, onDone: {
@@ -179,6 +195,17 @@ struct FamilyView: View {
         .sheet(item: $opened, onDismiss: { Task { await load() } }) { link in
             InvitationSheet(state: state, linkId: link.id)
         }
+        .sheet(item: $editing, onDismiss: { Task { await load() } }) { edit in
+            GroupSheet(state: state, group: edit.group, accounts: accounts) { editing = nil }
+        }
+        #if DEBUG
+        // `FOTELA_DEBUG_GROUP`: "new" opens the new group sheet, a group's name opens it to edit.
+        .task(id: loaded) {
+            guard loaded, editing == nil, let which = ProcessInfo.processInfo.environment["FOTELA_DEBUG_GROUP"] else { return }
+            if which == "new" { editing = GroupEdit(group: nil) }
+            else if let group = groups.first(where: { $0.name == which }) { chosen = group.groupId; editing = GroupEdit(group: group) }
+        }
+        #endif
     }
 
     private var chips: some View {
@@ -189,6 +216,16 @@ struct FamilyView: View {
                     chip(group.name, count: UInt32(group.members.count), on: chosen == group.groupId) {
                         chosen = group.groupId
                     }
+                }
+                if state.administrator {
+                    Button { editing = GroupEdit(group: nil) } label: {
+                        Label("New group", systemImage: "plus")
+                            .scaledFont(15)
+                            .foregroundStyle(Palette.accent)
+                            .padding(.horizontal, 14).frame(minHeight: 34)
+                            .overlay(Capsule().strokeBorder(Palette.accent.opacity(0.5)))
+                    }
+                    .buttonStyle(.plain)
                 }
             }
             .padding(.vertical, 2)
