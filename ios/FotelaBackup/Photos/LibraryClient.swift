@@ -126,6 +126,31 @@ struct LibraryClient: Sendable {
         try readFaceQueue(json: try await text(try faceQueuePath(slug: slug, limit: 50)))
     }
 
+    /// Whether the server finds photos by describing them: `GET /api/v1` lists the feature `search`.
+    func canSearch() async throws -> Bool {
+        try serverCanSearch(json: try await text(discoveryPath()))
+    }
+
+    /// `GET …/search/state`: whether search can be used in the library, and why not.
+    func searchState(slug: String) async throws -> SearchState {
+        try readSearchState(json: try await text(try searchStatePath(slug: slug)))
+    }
+
+    /// One page of the photos nearest to `words`. The words go only into the request, never a log.
+    func searchPhotos(slug: String, words: String, filters: SearchFilters, after: String?) async throws -> SearchPage {
+        var request = request(try photoSearchPath(slug: slug, words: words, filters: filters, after: after))
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        // A search waits a second for a resting helper, then for the model: longer than a page read.
+        request.timeoutInterval = 60
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else {
+            let f = try? JSONDecoder().decode(Failure.self, from: data)
+            throw ServerError(status: status, code: f?.code, message: f?.error ?? "no error text")
+        }
+        return try readSearchPage(json: String(decoding: data, as: UTF8.self))
+    }
+
     /// Who the token belongs to, from `GET /api/v1/session`: the display name, and whether the
     /// account is an administrator. Nil when the server knows no account for it.
     func account() async throws -> (name: String, administrator: Bool)? {

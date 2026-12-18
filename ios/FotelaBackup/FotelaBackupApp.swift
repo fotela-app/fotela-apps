@@ -53,7 +53,7 @@ struct FotelaBackupApp: App {
                         SearchView(state: state, query: $query) { tab = beforeSearch }
                     } else {
                         SetUpSyncPrompt(title: "Search", symbol: "magnifyingglass",
-                                        text: "Search looks through the tags, albums and months on your fotela server. Set up sync to use it.") {
+                                        text: "Search finds the photos on your fotela server by what is in them, and its tags, albums and months. Set up sync to use it.") {
                             model.setupOpen = true
                         }
                     }
@@ -81,7 +81,12 @@ struct FotelaBackupApp: App {
             .onChange(of: tab) { old, new in if new == "search" && old != "search" { beforeSearch = old } }
             #if DEBUG
             .task { await model.debugLogIn() }
-            .onAppear { if let open = ProcessInfo.processInfo.environment["FOTELA_DEBUG_TAB"] { tab = open } }
+            .onAppear {
+                let environment = ProcessInfo.processInfo.environment
+                if let open = environment["FOTELA_DEBUG_TAB"] { tab = open }
+                // `FOTELA_DEBUG_SEARCH`: words already typed in Search.
+                if let words = environment["FOTELA_DEBUG_SEARCH"] { query = words }
+            }
             // `FOTELA_DEBUG_SIGN_IN`: a sign-in link to open as the Camera would, once logged in.
             .task(id: model.loggedIn) {
                 guard model.loggedIn, signIn == nil,

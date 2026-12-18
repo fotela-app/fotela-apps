@@ -39,8 +39,13 @@ the server's answer headers are read only from 26.4). Two targets:
     the account sheet shares it with people and groups; Shared with you lists what others share
     with this account, marks what is new and leaves it. After the first login, "Is one of these
     you?" offers the people the library found, once.
-  - **Search**: the names of tags, albums and months, matched on the phone (the server has no
-    search route).
+  - **Search**: where the server lists the feature `search` (fotela 0.1.0), the photos nearest to
+    what is typed, as the web page's search panel shows them: Filters (From, To, a named person,
+    favourites only), how many were found and how many search has not looked at yet, square tiles
+    opening the viewer, Show more, and why search cannot be used when it cannot. The words are
+    searched once typing rests half a second, or at once on Search, and are never logged. The names
+    of tags, albums and months that match follow, found on the phone; a server without the
+    feature gets the names alone.
   - The avatar opens the account sheet: the backup's state and switches, the library viewed, the
     server, and logging out. Backup asks for access to all photos and switches background upload
     on, and shows what happened: when the last photo reached the server, what is being sent,
@@ -163,7 +168,7 @@ bottom with a close button (the app's own: the tab bar's search field does not s
 Trash's restore button and an album without the tab bar, the family pages, the invite form, the
 account sheet's head, "Is one of these you?" and "Who is this?". The changed screens were seen
 again at the largest size. Debug builds open pages without taps: `FOTELA_DEBUG_TAB` (photos,
-albums, search), `FOTELA_DEBUG_ACCOUNT`, `FOTELA_DEBUG_SETUP`, and with the account sheet
+albums, search), `FOTELA_DEBUG_SEARCH` (words already typed in Search), `FOTELA_DEBUG_ACCOUNT`, `FOTELA_DEBUG_SETUP`, and with the account sheet
 `FOTELA_DEBUG_OPEN` (family, shared, devices, password, `share:<slug>`, `person:<account id>`, invite, review,
 isthisyou, link, trash, people, album); `FOTELA_DEBUG_SIGN_IN=<link>` opens a sign-in link as
 the Camera would, once logged in (`simctl openurl` stops at the system's "Open in fotela?"
@@ -189,6 +194,17 @@ listening on 0.0.0.0; the core's tests cover which addresses the login takes. No
 over http by hand (the simulator window could not be driven in that session), anything on a
 phone (the local network question above all), and whether Apple's background uploads accept an
 `http://` `BackgroundUploadURLBase`.
+
+Photo search (2026-12-17) was seen in the iOS 27.2 simulator against a scratch server from fotela's
+`main` with the EmbeddingGemma 2 pack and ten synthetic pictures, over plain http, opened with
+`FOTELA_DEBUG_LOGIN`, `FOTELA_DEBUG_TAB=search` and `FOTELA_DEBUG_SEARCH`: "a red picture" put the
+red picture first, "一张蓝色的图片" the blue one; photos sent from the phone a moment before were
+counted as not searched yet; with the model taken away, "Search cannot be used now:" and the
+server's reason, with the administrator's note. The server's answers to the filters, a second page,
+a person it does not have (404) and a cursor of another model (410) were checked with curl; the
+core's tests cover the requests and how each answer is read. Not yet, because this machine has no
+Simulator window to tap: the Filters opened and set, a result opened in the viewer, Show more, and
+a search started again after a 410; and nothing on a phone.
 
 Known gap: with access limited to selected photos and "everything", the older photos are listed
 once, from those selected then. Photos selected later, or full access granted later, do not add

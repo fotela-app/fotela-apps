@@ -19,6 +19,7 @@ pub mod layout;
 pub mod ledger;
 pub mod library;
 pub mod ops;
+pub mod photo_search;
 pub mod review;
 pub mod search;
 pub mod server;

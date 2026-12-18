@@ -1,7 +1,10 @@
 import SwiftUI
 
-/// Search over the names of tags, albums and months. The server has no search route: the names are
-/// read once for the library viewed, and the core's `search(query:candidates:)` finds what matches.
+/// Search. Where the server lists the feature `search`, the photos nearest to the words come first
+/// (`PhotoResults`, as the web page's search panel); the names of tags, albums and months that match
+/// follow, found on the phone as typed: the names are read once for the library viewed, and the
+/// core's `search(query:candidates:)` finds what matches. A server without the feature gets the
+/// names alone.
 struct SearchView: View {
     let state: LibraryState
     /// Kept by the app, so that the words stay while another tab is looked at.
@@ -16,6 +19,14 @@ struct SearchView: View {
     @State private var albumCovers: [String: TimelineItem] = [:]
     @State private var found = Found(tags: [], albums: [], months: [], bestTag: nil)
     @State private var problem: String?
+    /// Whether the server finds photos by describing them; nil until it has been asked.
+    @State private var canSearch: Bool?
+    /// The words photos are searched for: what is typed once it has rested, or at once on Search.
+    @State private var words = ""
+    @State private var filters = SearchFilters(from: nil, to: nil, person: nil, favorite: false)
+
+    /// How long the words rest before photos are searched for, as on the page.
+    private static let pause = Duration.milliseconds(500)
 
     var body: some View {
         NavigationStack {
@@ -23,7 +34,12 @@ struct SearchView: View {
                 if let problem {
                     Text(problem).foregroundStyle(Palette.danger)
                 }
-                if query.trimmingCharacters(in: .whitespaces).isEmpty {
+                if canSearch == true {
+                    PhotoResults(state: state, words: words, filters: $filters)
+                    if !query.trimmingCharacters(in: .whitespaces).isEmpty {
+                        results
+                    }
+                } else if query.trimmingCharacters(in: .whitespaces).isEmpty {
                     Text("Find tags, albums and months by name.").foregroundStyle(Palette.muted)
                 } else if found.tags.isEmpty && found.albums.isEmpty && found.months.isEmpty {
                     Text("Nothing is named “\(query)”. Search looks at the names of tags, albums and months.")
@@ -41,7 +57,20 @@ struct SearchView: View {
             .safeAreaInset(edge: .bottom) { field }
         }
         .task(id: "\(state.slug ?? "") \(state.generation)") { await load() }
+        // Asked apart from the names, so that names that cannot be read leave photo search alone.
+        .task(id: "\(state.slug ?? "") \(state.generation) features") {
+            guard let client = state.client else { canSearch = false; return }
+            if let can = try? await client.canSearch() { canSearch = can } else if canSearch == nil { canSearch = false }
+        }
         .onChange(of: query) { _, new in found = search(query: new, candidates: candidates) }
+        .task(id: query) {
+            guard query != words else { return }
+            // Emptied words clear the photos at once; others wait until typing rests.
+            if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                try? await Task.sleep(for: Self.pause)
+            }
+            if !Task.isCancelled { words = query }
+        }
     }
 
     private var field: some View {
@@ -49,10 +78,12 @@ struct SearchView: View {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Palette.muted).accessibilityHidden(true)
                 // A field shrinks its words to fit: at the accessibility sizes the hint is one word.
-                TextField(dynamicTypeSize.isAccessibilitySize ? "Search" : "Search tags, albums and dates", text: $query)
+                TextField(dynamicTypeSize.isAccessibilitySize ? "Search" : (canSearch == true ? "Search photos" : "Search tags, albums and dates"),
+                          text: $query)
                     .scaledFont(17)
                     .focused($typing)
                     .submitLabel(.search)
+                    .onSubmit { words = query }
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                 if !query.isEmpty {
