@@ -217,7 +217,7 @@ Trash's restore button and an album without the tab bar, the family pages, the i
 account sheet's head, "Is one of these you?" and "Who is this?". The changed screens were seen
 again at the largest size. Debug builds open pages without taps: `FOTELA_DEBUG_TAB` (photos,
 albums, search), `FOTELA_DEBUG_SEARCH` (words already typed in Search), `FOTELA_DEBUG_GROUP` (with `FOTELA_DEBUG_OPEN=family`: `new`, or a group's name to edit it), `FOTELA_DEBUG_ACCOUNT`, `FOTELA_DEBUG_SETUP`, and with the account sheet
-`FOTELA_DEBUG_OPEN` (family, shared, devices, password, notsent, about, name, server, `share:<slug>`, `person:<account id>`, invite, review,
+`FOTELA_DEBUG_OPEN` (family, shared, devices, password, notsent, about, licences, name, server, `share:<slug>`, `person:<account id>`, invite, review,
 isthisyou, link, trash, people, album), `FOTELA_DEBUG_SCROLL` (library, server) and `FOTELA_DEBUG_SYNC` (stopped, paused,
 unreachable, sending, held, access, noaccess, choose, failed, synced, nothing: the sync card in that state); `FOTELA_DEBUG_SIGN_IN=<link>` opens a sign-in link as
 the Camera would, once logged in (`simctl openurl` stops at the system's "Open in fotela?"

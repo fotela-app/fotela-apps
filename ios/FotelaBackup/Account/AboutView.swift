@@ -48,7 +48,7 @@ struct AboutView: View {
 
 /// Licence texts from the bundle (`build-core.sh` puts them in `Generated/Licences`), a paragraph a
 /// row, since the crates' are too long for one `Text`.
-private struct LicenceView: View {
+struct LicenceView: View {
     let title: String
     let files: [String]
 
@@ -77,7 +77,9 @@ private struct LicenceView: View {
     private nonisolated static func read(_ file: String) -> [String] {
         guard let url = Bundle.main.url(forResource: file, withExtension: "txt"),
               let text = try? String(contentsOf: url, encoding: .utf8) else { return ["\(file) is missing from this build."] }
-        return text.components(separatedBy: "\n\n")
+        // The rules between the crates' texts are wider than a phone.
+        let lines = text.components(separatedBy: "\n").filter { $0.count < 60 || $0.contains { $0 != "-" } }
+        return lines.joined(separator: "\n").components(separatedBy: "\n\n")
             .map { $0.trimmingCharacters(in: .newlines) }
             .filter { !$0.isEmpty }
     }

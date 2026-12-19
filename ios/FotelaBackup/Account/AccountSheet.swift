@@ -22,7 +22,7 @@ struct AccountSheet: View {
     @State private var sharedNew = false
     #if DEBUG
     /// For runs on the simulator without touching the screen: `FOTELA_DEBUG_OPEN` names a page to
-    /// open over the sheet (family, shared, devices, password, notsent, about, name, server,
+    /// open over the sheet (family, shared, devices, password, notsent, about, licences, name, server,
     /// share:<library slug>, person:<account id>, invite, review, isthisyou, link: the first named
     /// person's "Who is this?", trash, people, album: the first album).
     @State private var debugOpen = ProcessInfo.processInfo.environment["FOTELA_DEBUG_OPEN"]
@@ -109,6 +109,7 @@ struct AccountSheet: View {
         else if name == "password" { NewPasswordView(model: model) }
         else if name == "notsent" { NotSentView(model: model) }
         else if name == "about" { AboutView() }
+        else if name == "licences" { LicenceView(title: "Open source used", files: ["rust-crates"]) }
         else if name == "name" { OwnNameView(state: state) }
         else if name == "server", let client = state.client { ServerView(client: client, host: host) }
         else if name.hasPrefix("share:") { LibraryShareView(state: state, slug: String(name.dropFirst(6))) }
