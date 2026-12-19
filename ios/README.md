@@ -148,7 +148,7 @@ browser signed in from its QR code; search, Family & friends and sharing.
 
 On iOS 26.1, in the simulator only (2026-12-18, Debug build, by screenshot): the app starts, logs in
 and shows Photos and the viewer with the phone's photos, Albums, Search, the account sheet and its
-pages. **Not on any phone with iOS 26**: the upload extension's older entry point, which the simulator
+pages, and with the app open it sent all 8 photos to a local server. **Not on any phone with iOS 26**: the upload extension's older entry point, which the simulator
 cannot run, has never run at all.
 
 Not yet for 0.1.0: background sync with `https://fotela.app` as the upload address, the redesigned

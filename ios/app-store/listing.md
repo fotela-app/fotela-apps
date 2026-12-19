@@ -102,5 +102,6 @@ Fill in the server, the login and the password in App Store Connect only, never 
 
 6.9-inch, 1320 × 2868, which App Store Connect scales to the smaller iPhones. They are taken in the
 iPhone 18 Pro Max simulator from a Debug build with the `FOTELA_DEBUG_*` variables in
-[the README](../README.md), against a local server holding free photographs from Unsplash, never
-anybody's library. In order: Photos, one photo, Albums, an album, Family & friends.
+[the README](../README.md), against a local server holding free photographs from Unsplash, never anybody's
+library, and with nobody who can be recognised: the licence covers the photograph, not the person.
+In order: Photos, one photo, Albums, an album, Family & friends.
