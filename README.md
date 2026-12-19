@@ -4,9 +4,9 @@ The iOS and Android apps of [fotela](https://github.com/fotela-app/fotela), a fi
 photo library. Their first job is automatic backup of the phone's photos to a fotela server you
 run yourself.
 
-**Status:** nothing to install yet. This repository holds the shared Rust core and the place for
-the two apps; the iOS app backs up and shows, organises and searches the server's libraries, its photos by what is in them where the server has search (plan P9 in the
-server repository), not yet tested on a phone.
+**Status:** the iPhone app is being prepared for its first release, 0.1.0, to go with fotela 0.1.0. It
+syncs the phone's photos and shows, organises and searches the server's libraries; what was tried and
+where is in [`ios/README.md`](ios/README.md). The Android app is not started.
 
 ## Layout
 
@@ -28,7 +28,7 @@ features listed there.
 
 ## Building the core
 
-Rust 1.89 or newer.
+Rust 1.91 or newer.
 
 ```sh
 cargo test

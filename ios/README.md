@@ -1,8 +1,8 @@
 # ios
 
-The iOS app, first version (plan P9): backup of the phone's photos to a fotela server, and the
-server's libraries to look at, read online. It is not a release, and it has run on no phone yet
-in this form (see "Not tested" below).
+The iOS app: sync of the phone's photos to a fotela server (0.1.0 or newer), and the server's
+libraries to look at, read online. Its first release is 0.1.0 (see "Releasing" and, for what was
+and was not tried, "Tested and not" below).
 
 Swift 6 and SwiftUI, iOS 26.1 and newer. The extension speaks both of Apple's protocols:
 `PHBackgroundResourceUploadJobExtension` on iOS 27, the deprecated
@@ -90,8 +90,12 @@ address.
 
 Background uploads need the server's resumable upload routes and its `104`; `fotela serve` sends
 the `104` itself, and a proxy in front must forward it (Caddy, Tailscale serve), not nginx (see the
-app contract). `BackgroundUploadURLBase` in the extension's `Info.plist` comes from the build setting
-`FOTELA_UPLOAD_URL_BASE` in `Local.xcconfig`.
+app contract). iOS requires a `BackgroundUploadURLBase` in the extension's `Info.plist`, fixed when
+the app is built. Nobody's server can be in an app for everyone, so it is `https://fotela.app`
+(`FOTELA_UPLOAD_URL_BASE` in `project.yml`), and each job goes to the person's own server. Apple says
+only that the key is for "network access validation"; on iOS 27.2.1 uploads went through with another
+host there (2026-12-02). It must be tried on a phone before each release and on each new iOS: if Apple
+ever holds jobs to it, background sync stops and only sync with the app open is left.
 
 ## Building
 
@@ -101,35 +105,63 @@ and XcodeGen generates the project; neither is checked in. You need the Rust tar
 
 ```sh
 brew install xcodegen
-cd ios && cp Local.example.xcconfig Local.xcconfig   # then fill in the team and the server
+cd ios && cp Local.example.xcconfig Local.xcconfig   # then fill in the team
 ./build-core.sh                                      # again after core/ changes
 xcodegen generate
-xcodebuild -project FotelaBackup.xcodeproj -scheme FotelaBackup -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO
+xcodebuild -project FotelaBackup.xcodeproj -scheme FotelaBackup -destination 'generic/platform=iOS Simulator' build CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
 ```
+
+(Signed ad hoc rather than not at all: without its entitlements the app stops at launch, having no App
+Group.)
 
 For a phone, build with `-allowProvisioningUpdates`.
 
-### TestFlight
+## Releasing
 
 `./testflight.sh` builds the core, generates the project, archives a Release build and uploads it
 to App Store Connect (`--no-upload` exports the `.ipa` into `build/export` instead). It signs as
 the Apple account in Xcode › Settings › Accounts, or as an App Store Connect API key when
 `FOTELA_ASC_KEY_ID` and `FOTELA_ASC_ISSUER` are set; the app record for `app.fotela.ios` must
-already exist in App Store Connect. The build number is the UTC time unless `FOTELA_BUILD` says
-otherwise. Builds go to internal testers only (`ExportOptions.plist`): each carries the one
-server address in `Local.xcconfig`.
+already exist in App Store Connect. The build number is the UTC time (`YYYYMMDDHHMM`) unless
+`FOTELA_BUILD` says otherwise, and must be higher than every one before. It uploads only what is
+committed. The same build goes to TestFlight and to the App Store.
 
-After the core's floor (`IPHONEOS_DEPLOYMENT_TARGET` in `build-core.sh`) changes, run
-`cargo clean --target aarch64-apple-ios` and the same for `aarch64-apple-ios-sim` first: cargo
-does not rebuild for it.
+1. The version is the same in `Cargo.toml` (`[workspace.package]`) and `project.yml`
+   (`MARKETING_VERSION`). The server's release comes first: pin `fotela-protocol` to its tag.
+2. `cargo fmt --all --check`, clippy, `cargo test` and `cargo deny check`, then `./testflight.sh`.
+3. On a phone, with that build from TestFlight: log in, sync a photo with the app closed, browse,
+   and sync again from an update of the version before.
+4. Push the commit the build was made from and tag it `ios-v<version>`: the licence asks that the
+   source of what is shipped can be had, and About fotela in the app points at this repository.
+5. In App Store Connect choose the build, fill in the page from
+   [`app-store/listing.md`](app-store/listing.md), and send it to review.
 
-## Not tested
+The licence texts in About fotela come from `build-core.sh`: `LICENSE`, `APP-STORE-PERMISSION` and, from
+`scripts/crate-licences.py`, those of the Rust crates in the app. A crate with no text stops the
+build.
 
-Built for the simulator only. Nothing has run on a phone. In the iOS 27.2 simulator, against a
+## Tested and not
+
+On the maintainer's iPhone, with TestFlight builds up to 2026-12-18 and as they reported it: new
+photos synced with the app closed; Photos, Albums, the viewer and Details against their server; a
+browser signed in from its QR code; search, Family & friends and sharing.
+
+On iOS 26.1, in the simulator only (2026-12-18, Debug build, by screenshot): the app starts, logs in
+and shows Photos and the viewer with the phone's photos, Albums, Search, the account sheet and its
+pages. **Not on any phone with iOS 26**: the upload extension's older entry point, which the simulator
+cannot run, has never run at all.
+
+Not yet for 0.1.0: background sync with `https://fotela.app` as the upload address, the redesigned
+account sheet and About fotela tapped through, and VoiceOver.
+
+The rest of this section is dated notes from building each part; "nothing on a phone" in them is
+older than the paragraph above.
+
+In the iOS 27.2 simulator, against a
 local server with synthetic pictures behind a TLS proxy, these were walked through: logging in,
 setting up, Photos, Albums, one album, the viewer, Details (a title set and recorded), Search,
 the account sheet, Trash and restoring from it, and selecting photos to favourite them. Not yet:
-the extension on iOS 27 through its new entry point, everything on iOS 26.x, the revoked-token
+the revoked-token
 path (it needs a server with `Fotela-Code`, fotela's `fotela-code-header` change), the check of
 older photos, the app's own uploads, the other selection actions, the sharing sheet, and album
 rename and delete. It is also not
@@ -185,9 +217,9 @@ Trash's restore button and an album without the tab bar, the family pages, the i
 account sheet's head, "Is one of these you?" and "Who is this?". The changed screens were seen
 again at the largest size. Debug builds open pages without taps: `FOTELA_DEBUG_TAB` (photos,
 albums, search), `FOTELA_DEBUG_SEARCH` (words already typed in Search), `FOTELA_DEBUG_GROUP` (with `FOTELA_DEBUG_OPEN=family`: `new`, or a group's name to edit it), `FOTELA_DEBUG_ACCOUNT`, `FOTELA_DEBUG_SETUP`, and with the account sheet
-`FOTELA_DEBUG_OPEN` (family, shared, devices, password, notsent, name, server, `share:<slug>`, `person:<account id>`, invite, review,
+`FOTELA_DEBUG_OPEN` (family, shared, devices, password, notsent, about, name, server, `share:<slug>`, `person:<account id>`, invite, review,
 isthisyou, link, trash, people, album), `FOTELA_DEBUG_SCROLL` (library, server) and `FOTELA_DEBUG_SYNC` (stopped, paused,
-unreachable, sending, held, access, noaccess, choose, synced, nothing: the sync card in that state); `FOTELA_DEBUG_SIGN_IN=<link>` opens a sign-in link as
+unreachable, sending, held, access, noaccess, choose, failed, synced, nothing: the sync card in that state); `FOTELA_DEBUG_SIGN_IN=<link>` opens a sign-in link as
 the Camera would, once logged in (`simctl openurl` stops at the system's "Open in fotela?"
 question); `FOTELA_DEBUG_SLOW_READ=<seconds>` makes each status read
 that slow, as on a phone with a big library. Not compared: login, the review screens with questions, the

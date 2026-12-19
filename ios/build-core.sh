@@ -9,6 +9,8 @@ cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"
 # The same floor as project.yml, for rustc and for the C that blake3 compiles.
 export IPHONEOS_DEPLOYMENT_TARGET=26.1
+# A folder per floor: cargo does not rebuild when the floor changes, and would link the old objects.
+export CARGO_TARGET_DIR="target/ios-$IPHONEOS_DEPLOYMENT_TARGET"
 
 out=ios/Generated
 rm -rf "$out"
@@ -19,7 +21,7 @@ for target in aarch64-apple-ios aarch64-apple-ios-sim; do
 done
 
 cargo run --release --locked --features bindgen --bin uniffi-bindgen -- generate \
-	--library target/aarch64-apple-ios/release/libfotela_app_core.a \
+	--library "$CARGO_TARGET_DIR"/aarch64-apple-ios/release/libfotela_app_core.a \
 	--language swift --out-dir "$out/bindgen"
 mv "$out/bindgen/fotela_app_core.swift" "$out/Swift/"
 mv "$out/bindgen/fotela_app_coreFFI.h" "$out/Headers/"
@@ -32,7 +34,7 @@ cp APP-STORE-PERMISSION "$out/Licences/APP-STORE-PERMISSION.txt"
 python3 -I scripts/crate-licences.py Cargo.toml aarch64-apple-ios fotela-app-core >"$out/Licences/rust-crates.txt"
 
 xcodebuild -create-xcframework \
-	-library target/aarch64-apple-ios/release/libfotela_app_core.a -headers "$out/Headers" \
-	-library target/aarch64-apple-ios-sim/release/libfotela_app_core.a -headers "$out/Headers" \
+	-library "$CARGO_TARGET_DIR"/aarch64-apple-ios/release/libfotela_app_core.a -headers "$out/Headers" \
+	-library "$CARGO_TARGET_DIR"/aarch64-apple-ios-sim/release/libfotela_app_core.a -headers "$out/Headers" \
 	-output "$out/FotelaCore.xcframework" >/dev/null
 echo "built $out/FotelaCore.xcframework and $out/Swift/fotela_app_core.swift"

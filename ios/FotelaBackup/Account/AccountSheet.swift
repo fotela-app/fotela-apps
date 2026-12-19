@@ -22,7 +22,7 @@ struct AccountSheet: View {
     @State private var sharedNew = false
     #if DEBUG
     /// For runs on the simulator without touching the screen: `FOTELA_DEBUG_OPEN` names a page to
-    /// open over the sheet (family, shared, devices, password, notsent, name, server,
+    /// open over the sheet (family, shared, devices, password, notsent, about, name, server,
     /// share:<library slug>, person:<account id>, invite, review, isthisyou, link: the first named
     /// person's "Who is this?", trash, people, album: the first album).
     @State private var debugOpen = ProcessInfo.processInfo.environment["FOTELA_DEBUG_OPEN"]
