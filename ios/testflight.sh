@@ -1,7 +1,8 @@
 #!/bin/sh
-# Builds a Release archive and uploads it to App Store Connect for TestFlight. It signs and
-# uploads as the Apple account in Xcode › Settings › Accounts, or, when these are set, as an
-# App Store Connect API key (Users and Access › Integrations, role App Manager or Admin):
+# Builds a Release archive and uploads it to App Store Connect, for TestFlight and the App Store: the
+# same build goes to both. It signs and uploads as the Apple account in Xcode › Settings › Accounts,
+# or, when these are set, as an App Store Connect API key (Users and Access › Integrations, role App
+# Manager or Admin):
 #   FOTELA_ASC_KEY_ID, FOTELA_ASC_ISSUER   the key's id and its issuer
 #   FOTELA_ASC_KEY                         its .p8; default ~/.private_keys/AuthKey_<id>.p8
 #   FOTELA_BUILD                           the build number; default the UTC time, which only grows
@@ -23,7 +24,14 @@ if [ -n "${FOTELA_ASC_KEY_ID:-}" ]; then
 fi
 team=$(sed -n 's/^DEVELOPMENT_TEAM *= *//p' Local.xcconfig)
 [ -n "$team" ] || { echo "DEVELOPMENT_TEAM is empty in Local.xcconfig" >&2; exit 2; }
-build=${FOTELA_BUILD:-$(date -u +%Y%m%d.%H%M)}
+build=${FOTELA_BUILD:-$(date -u +%Y%m%d%H%M)}
+
+# The licence asks that the source of what is shipped can be had: a build must be of a commit.
+if [ "$upload" = yes ] && [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+	echo "uncommitted changes: commit them first, so that the build has its source" >&2
+	exit 2
+fi
+commit=$(git rev-parse --short HEAD)
 
 out=build
 rm -rf "$out"
@@ -48,7 +56,7 @@ PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -exportArchive -archivePath "$out/
 	-exportOptionsPlist "$out/ExportOptions.plist" -exportPath "$out/export" $auth
 
 if [ "$upload" = yes ]; then
-	echo "uploaded build $build; it appears in TestFlight once App Store Connect has processed it"
+	echo "uploaded build $build of $commit; it appears in TestFlight once App Store Connect has processed it"
 else
-	echo "exported build $build to $out/export"
+	echo "exported build $build of $commit to $out/export"
 fi

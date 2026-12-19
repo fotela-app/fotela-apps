@@ -40,6 +40,7 @@ struct AccountSheet: View {
                     people
                     library.id("library")
                     server.id("server")
+                    about
                     logOut
                     #if DEBUG
                     events
@@ -107,6 +108,7 @@ struct AccountSheet: View {
         else if name == "devices" { DevicesView(model: model) }
         else if name == "password" { NewPasswordView(model: model) }
         else if name == "notsent" { NotSentView(model: model) }
+        else if name == "about" { AboutView() }
         else if name == "name" { OwnNameView(state: state) }
         else if name == "server", let client = state.client { ServerView(client: client, host: host) }
         else if name.hasPrefix("share:") { LibraryShareView(state: state, slug: String(name.dropFirst(6))) }
@@ -499,6 +501,18 @@ struct AccountSheet: View {
             }
         } header: {
             Text("Account")
+        }
+    }
+
+    private var about: some View {
+        Section {
+            NavigationLink { AboutView() } label: {
+                LabeledContent {
+                    Text(AboutView.version).monospacedDigit()
+                } label: {
+                    RowLabel(title: "About fotela", symbol: "info.circle")
+                }
+            }
         }
     }
 

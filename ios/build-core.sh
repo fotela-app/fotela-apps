@@ -2,6 +2,7 @@
 # Builds the Rust core (core/) for iOS into ios/Generated/, which is not checked in:
 #   FotelaCore.xcframework   the static library for the phone and the simulator, with its C header
 #   Swift/fotela_app_core.swift   the Swift bindings UniFFI writes, compiled into both targets
+#   Licences/   what About fotela shows: LICENSE, APP-STORE-PERMISSION and the crates' licence texts
 # Run it before `xcodegen generate`, and again after the core changes.
 set -eu
 cd "$(dirname "$0")/.."
@@ -11,7 +12,7 @@ export IPHONEOS_DEPLOYMENT_TARGET=26.1
 
 out=ios/Generated
 rm -rf "$out"
-mkdir -p "$out/Swift" "$out/Headers"
+mkdir -p "$out/Swift" "$out/Headers" "$out/Licences"
 
 for target in aarch64-apple-ios aarch64-apple-ios-sim; do
 	cargo build --release --locked -p fotela-app-core --lib --target "$target"
@@ -24,6 +25,11 @@ mv "$out/bindgen/fotela_app_core.swift" "$out/Swift/"
 mv "$out/bindgen/fotela_app_coreFFI.h" "$out/Headers/"
 mv "$out/bindgen/fotela_app_coreFFI.modulemap" "$out/Headers/module.modulemap"
 rm -rf "$out/bindgen"
+
+cp LICENSE "$out/Licences/LICENSE.txt"
+cp APP-STORE-PERMISSION "$out/Licences/APP-STORE-PERMISSION.txt"
+# Stops the build when a crate has no licence text.
+python3 -I scripts/crate-licences.py Cargo.toml aarch64-apple-ios fotela-app-core >"$out/Licences/rust-crates.txt"
 
 xcodebuild -create-xcframework \
 	-library target/aarch64-apple-ios/release/libfotela_app_core.a -headers "$out/Headers" \

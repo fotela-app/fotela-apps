@@ -6,8 +6,8 @@ options:
   deploymentTarget:
     iOS: "26.1"
   createIntermediateGroups: true
-# Local.xcconfig (not checked in; copy Local.example.xcconfig) holds DEVELOPMENT_TEAM and
-# FOTELA_UPLOAD_URL_BASE, the values that belong to one person's account and server.
+# Local.xcconfig (not checked in; copy Local.example.xcconfig) holds DEVELOPMENT_TEAM, the one
+# value that belongs to a person's account.
 configFiles:
   Debug: Local.xcconfig
   Release: Local.xcconfig
@@ -24,7 +24,12 @@ targets:
   FotelaBackup:
     type: application
     platform: iOS
-    sources: [FotelaBackup, Shared, Generated/Swift]
+    sources:
+      - FotelaBackup
+      - Shared
+      - Generated/Swift
+      - path: Generated/Licences
+        buildPhase: resources
     # The rest of the Info.plist is generated from the INFOPLIST_KEY_ settings below.
     info:
       path: FotelaBackup/Info.plist
@@ -75,6 +80,11 @@ targets:
         INFOPLIST_FILE: UploadExtension/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: fotela sync
         CODE_SIGN_ENTITLEMENTS: UploadExtension/UploadExtension.entitlements
+        # BackgroundUploadURLBase in the extension's Info.plist, which iOS requires. It is fixed
+        # when the app is built, while each person's server is their own, so it cannot be the
+        # server: the uploads go to the address each job carries (seen on iOS 27.2.1 with another
+        # host here). Nothing is sent to this one by the app.
+        FOTELA_UPLOAD_URL_BASE: https://fotela.app
     dependencies:
       - framework: Generated/FotelaCore.xcframework
         embed: false

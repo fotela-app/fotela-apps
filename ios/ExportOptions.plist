@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- testflight.sh exports with this; it fills in teamID. Internal testing only: the build
-     carries one server's address (FOTELA_UPLOAD_URL_BASE), so it is not for other people. -->
+<!-- testflight.sh exports with this; it fills in teamID. The build may go to TestFlight's testers
+     and to App Review alike (no testFlightInternalTestingOnly). -->
 <plist version="1.0">
 <dict>
 	<key>method</key>
@@ -12,8 +12,6 @@
 	<string>automatic</string>
 	<key>teamID</key>
 	<string></string>
-	<key>testFlightInternalTestingOnly</key>
-	<true/>
 	<key>manageAppVersionAndBuildNumber</key>
 	<false/>
 	<key>uploadSymbols</key>

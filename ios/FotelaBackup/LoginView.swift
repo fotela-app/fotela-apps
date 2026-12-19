@@ -77,6 +77,8 @@ struct LoginView: View {
                     Text("fotela talks to this server only.")
                         .scaledFont(13)
                         .foregroundStyle(Palette.muted)
+                    NavigationLink("About fotela") { AboutView() }
+                        .scaledFont(13)
                         .padding(.bottom, 24)
                 }
                 .frame(maxWidth: .infinity, minHeight: proxy.size.height)
