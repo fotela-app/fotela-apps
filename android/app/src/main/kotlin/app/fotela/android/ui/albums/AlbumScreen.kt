@@ -17,14 +17,15 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +54,7 @@ import app.fotela.android.ui.photos.PhotoSection
 import app.fotela.android.ui.photos.SelectionTopBar
 import app.fotela.android.ui.photos.takenAt
 import app.fotela.android.ui.rememberReading
+import app.fotela.android.ui.share.AlbumShareSheet
 import app.fotela.server.ServerException
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -77,9 +79,14 @@ fun AlbumScreen(
     onOpen: (List<TimelineItem>, TimelineItem, Album?) -> Unit,
     onBack: () -> Unit,
     imageLoader: ImageLoader = SingletonImageLoader.get(LocalContext.current),
+    /** For an album that is not of this library but shown to this account. */
+    onOpenShown: (List<TimelineItem>, TimelineItem) -> Unit = { all, one -> onOpen(all, one, null) },
+    onShownTo: () -> Unit = {},
+    onWaiting: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var sharing by rememberSaveable { mutableStateOf(false) }
     val reading = rememberReading(library, "album/$albumId") { client ->
         AlbumRead(client.album(albumId), client.albumItems(albumId), client.albums(library.slug).any { it.albumId == albumId })
     }
@@ -118,6 +125,7 @@ fun AlbumScreen(
         onBack = onBack,
         actions = {
             if (editable && !gone) {
+                IconButton({ sharing = true }) { Icon(Icons.Share, stringResource(R.string.share_album)) }
                 MenuButton { close ->
                     DropdownMenuItem(
                         { Text(stringResource(R.string.select)) },
@@ -158,7 +166,7 @@ fun AlbumScreen(
                 Read(reading, { context.app.libraries.refresh() }) { read ->
                     Pulling({ context.app.libraries.refresh() }) {
                         Photos(read, library, imageLoader, if (editable) selection else null) { one ->
-                            onOpen(read.items, one, if (editable) read.album else null)
+                            if (read.belongs) onOpen(read.items, one, if (editable) read.album else null) else onOpenShown(read.items, one)
                         }
                     }
                 }
@@ -166,6 +174,12 @@ fun AlbumScreen(
         }
     }
 
+    if (sharing && editable && !gone) {
+        // Closed first: the sheet would lie over the screen that opens.
+        AlbumShareSheet(
+            library, albumId, value.items, onShownTo = { sharing = false; onShownTo() }, onWaiting = { sharing = false; onWaiting() }, onClose = { sharing = false },
+        )
+    }
     if (renaming && value != null) {
         TitleDialog(
             stringResource(R.string.album_rename_title), stringResource(R.string.album_rename), value.album.title,

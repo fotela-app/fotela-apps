@@ -73,6 +73,7 @@ dependencies {
     implementation(libs.media3.ui.compose)
     implementation(libs.media3.okhttp)
     implementation(libs.exifinterface)
+    implementation(libs.zxing.core)
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.test)

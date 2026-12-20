@@ -52,6 +52,9 @@ object Icons {
     val Lock = icon("lock", "M6 9h8a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 14 17H6a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 6 9zM7 9V6.5a3 3 0 0 1 6 0V9")
     val Hot = icon("hot", "M8 11.5V5a2 2 0 1 1 4 0v6.5a3.5 3.5 0 1 1-4 0zM10 8v6")
     val Battery = icon("battery", "M4.5 6h9A1.5 1.5 0 0 1 15 7.5v5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 3 12.5v-5A1.5 1.5 0 0 1 4.5 6zM17.2 9v2M6 8.5v3")
+    val People = icon("people", circle(7.5, 7.0, 2.8), "M2 16.5c.8-3 2.8-4.5 5.5-4.5s4.7 1.5 5.5 4.5M13 4.5a2.8 2.8 0 0 1 0 5M15 12.3c1.6.7 2.6 2.1 3 4.2")
+    val Copy = icon("copy", rect(7.0, 7.0, 10.0, 10.0, 2.0), "M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2")
+    val Large = icon("large", "M12 3.5h4.5V8M8 16.5H3.5V12M16.5 3.5l-5 5M3.5 16.5l5-5")
     val CloudBad = icon("cloud bad", CLOUD, "M10 8.5v3M10 13.3v.01")
 
     private const val HEART = "M10 16.8S3.2 12.7 3.2 8.1A3.6 3.6 0 0 1 10 6.4a3.6 3.6 0 0 1 6.8 1.7c0 4.6-6.8 8.7-6.8 8.7z"

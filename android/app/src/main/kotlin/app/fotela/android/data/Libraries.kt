@@ -32,12 +32,17 @@ class Library(
     /** Goes up when something may have changed on the server: a screen reads again for each. */
     val round: Int,
     private val scope: CoroutineScope,
+    /** The photos are of somebody else's album, and not of this library: they are only looked at. */
+    val shownOnly: Boolean = false,
     private val onChanged: suspend () -> Unit,
 ) {
     val slug: String get() = info.slug
 
     /** Whether this account may change the library: favourites, tags, albums, the trash. */
-    val canWrite: Boolean get() = info.level == "writer" || info.level == "owner"
+    val canWrite: Boolean get() = !shownOnly && (info.level == "writer" || info.level == "owner")
+
+    /** For the photos of an album that is shown to this account and belongs to another library. */
+    fun shownOnly() = Library(client, info, round, scope, shownOnly = true, onChanged)
 
     /**
      * Makes a change and has every screen read again, also when only a part of it was made. Gives
@@ -75,6 +80,34 @@ class Library(
 }
 
 private val FACE_SIZES = listOf(96, 160, 320)
+
+/** The server as this account sees it, for the screens that are about people and not about one library. */
+class ServerAccount(
+    val client: LibraryClient,
+    val libraries: List<LibraryInfo>,
+    /** Null until it was read. */
+    val account: DeviceAccount?,
+    /** Goes up when something may have changed on the server: a screen reads again for each. */
+    val round: Int,
+    private val scope: CoroutineScope,
+    private val onChanged: suspend () -> Unit,
+) {
+    val administrator: Boolean get() = account?.role == "administrator"
+
+    fun library(slug: String): Library? = libraries.find { it.slug == slug }?.let { Library(client, it, round, scope, onChanged = onChanged) }
+
+    /**
+     * Asks for a change and has every screen read again, also when it was refused. It goes on when
+     * the screen that asked closes.
+     */
+    suspend fun <T> change(ask: suspend (LibraryClient) -> T): T = scope.async {
+        try {
+            ask(client)
+        } finally {
+            scope.launch { onChanged() }
+        }
+    }.await()
+}
 
 /** What is known of the server's libraries, and which photos the Photos tab shows. */
 data class LibrariesState(
@@ -132,8 +165,12 @@ class Libraries(
     fun library(slug: String? = null, of: LibrariesState = state.value): Library? {
         val client = of.client ?: return null
         val info = (if (slug == null) of.shown else of.all.find { it.slug == slug }) ?: return null
-        return Library(client, info, of.round, scope, ::refresh)
+        return Library(client, info, of.round, scope, onChanged = ::refresh)
     }
+
+    /** Null while logged out. */
+    fun account(of: LibrariesState = state.value): ServerAccount? =
+        of.client?.let { ServerAccount(it, of.all, of.account, of.round, scope, ::refresh) }
 
     /** Reads the libraries again, with their counts, and has the screens read again. */
     suspend fun refresh() {

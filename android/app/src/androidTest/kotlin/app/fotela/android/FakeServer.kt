@@ -3,6 +3,7 @@ package app.fotela.android
 import android.graphics.Bitmap
 import android.graphics.Color
 import app.fotela.android.data.Library
+import app.fotela.android.data.ServerAccount
 import app.fotela.library.LibraryClient
 import app.fotela.server.Server
 import coil3.ImageLoader
@@ -15,6 +16,7 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import okio.Buffer
+import uniffi.fotela_app_core.DeviceAccount
 import uniffi.fotela_app_core.LibraryInfo
 
 /**
@@ -27,6 +29,9 @@ class FakeServer : AutoCloseable {
 
     /** The bodies of the changes asked for. */
     val changes = CopyOnWriteArrayList<String>()
+
+    /** Everything that was posted, as path and body: changes, and what goes by a route of its own. */
+    val posted = CopyOnWriteArrayList<Pair<String, String>>()
 
     /** What a change answers; `left_out` are the ids no longer in the library. */
     @Volatile var made = 200 to """{"op_id":"01MA9C7S2NSHG29DE94EJRMZNX","seq":1,"left_out":[]}"""
@@ -56,11 +61,21 @@ class FakeServer : AutoCloseable {
         answers[path to query] = answer
     }
 
+    /** `POST path` answers [body]; without this it is taken for a change. */
+    fun onPost(path: String, body: String = "{}", status: Int = 200) = on("POST $path", body, status)
+
+    /** The server as the account `me` sees it, with the library `family` and those in [more]. */
+    fun account(role: String = "administrator", level: String = "owner", more: List<LibraryInfo> = emptyList(), round: Int = 0, onChanged: suspend () -> Unit = {}) =
+        ServerAccount(
+            LibraryClient(server), listOf(LibraryInfo("L1", "family", "Family", level, level != "reader", 10uL, 0uL, 0uL)) + more,
+            DeviceAccount("me", "me", "Me", role), round, scope, onChanged,
+        )
+
     /** The library, as a screen is given it. A change goes to [changes], and then [onChanged] is called. */
     fun library(level: String = "owner", dated: Int = 10, undated: Int = 0, trashed: Int = 0, round: Int = 0, onChanged: suspend () -> Unit = {}) = Library(
         LibraryClient(server),
         LibraryInfo("L1", "family", "Family", level, level != "reader", dated.toULong(), undated.toULong(), trashed.toULong()),
-        round, scope, onChanged,
+        round, scope, onChanged = onChanged,
     )
 
     private fun answer(request: RecordedRequest): MockResponse {
@@ -69,7 +84,10 @@ class FakeServer : AutoCloseable {
         if (path.startsWith("/t/")) return picture
         asked += "${request.method} ${request.target}"
         if (request.method == "POST") {
-            changes += request.body?.utf8().orEmpty()
+            val body = request.body?.utf8().orEmpty()
+            posted += path to body
+            synchronized(answers) { answers["POST $path" to null] }?.let { return it(request) }
+            changes += body
             return MockResponse(made.first, body = made.second)
         }
         val found = synchronized(answers) { answers.entries.lastOrNull { (key, _) -> key.first == path && key.second.let { it == null || it in request.target } }?.value }

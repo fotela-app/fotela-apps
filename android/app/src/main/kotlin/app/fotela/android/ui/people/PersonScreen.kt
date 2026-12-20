@@ -74,6 +74,8 @@ fun PersonScreen(
     onOpen: (List<TimelineItem>, TimelineItem) -> Unit,
     onBack: () -> Unit,
     imageLoader: ImageLoader = SingletonImageLoader.get(LocalContext.current),
+    /** To the screen that says who of the family this is: after a merge, the person kept. */
+    onWho: (String) -> Unit = {},
 ) {
     val model = viewModel(key = "person/${library.slug}/$personId") { PersonChanges(personId) }
     // A new reading begins with the person kept after a merge: a reading's own effect would not.

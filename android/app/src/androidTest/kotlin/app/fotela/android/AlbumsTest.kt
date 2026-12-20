@@ -126,6 +126,22 @@ class AlbumsTest {
         AlbumScreen(library, "A1", { all, one, album -> opened += Triple(all.map(TimelineItem::id), one.id, album) }, back, images)
     }
 
+    @Test
+    fun a_photo_of_an_album_shown_by_somebody_else_is_opened_to_be_looked_at_only() {
+        answerAlbum(mine = false)
+        val own = ArrayList<String>()
+        val shown = ArrayList<String>()
+        show {
+            AlbumScreen(server.library(), "A1", { _, one, _ -> own += one.id }, {}, images, onOpenShown = { all, one -> shown += "${one.id} of ${all.size}" })
+        }
+        shown("Trip")
+        photo(1).performClick()
+        rule.waitForIdle()
+        assertEquals(emptyList<String>(), own)
+        assertEquals(listOf("p2 of 3"), shown)
+        assertEquals(false, server.library().shownOnly().canWrite)
+    }
+
     private fun photo(at: Int) = rule.onAllNodesWithContentDescription(text(R.string.timeline_photo), substring = true)[at]
 
     private fun openMenu() {

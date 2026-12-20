@@ -10,6 +10,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,8 +45,20 @@ enum class Place(@StringRes val title: Int, val icon: ImageVector) {
 
 /** The four places over their bar. [open] goes to one of the [Full] screens. */
 @Composable
-fun Home(open: (String) -> Unit, openPhoto: (List<PhonePhoto>, PhonePhoto) -> Unit, openItem: (List<TimelineItem>, TimelineItem, Album?) -> Unit) {
+fun Home(
+    open: (String) -> Unit,
+    openPhoto: (List<PhonePhoto>, PhonePhoto) -> Unit,
+    openItem: (List<TimelineItem>, TimelineItem, Album?) -> Unit,
+    /** Where a screen that lay over the places sends the person; [onThere] once they are. */
+    goTo: Place? = null,
+    onThere: () -> Unit = {},
+) {
     val nav = rememberNavController()
+    fun go(place: Place) = nav.navigate(place.route) {
+        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
     val entry by nav.currentBackStackEntryAsState()
     // What stands in place of the tabs while photos are being selected.
     var instead by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
@@ -60,13 +73,7 @@ fun Home(open: (String) -> Unit, openPhoto: (List<PhonePhoto>, PhonePhoto) -> Un
                 for (place in Place.entries) {
                     NavigationBarItem(
                         selected = entry?.destination?.hierarchy?.any { it.route == place.route } == true,
-                        onClick = {
-                            nav.navigate(place.route) {
-                                popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
+                        onClick = { go(place) },
                         icon = { Icon(place.icon, contentDescription = null) },
                         label = { Text(stringResource(place.title)) },
                         colors = NavigationBarItemDefaults.colors(
@@ -97,6 +104,12 @@ fun Home(open: (String) -> Unit, openPhoto: (List<PhonePhoto>, PhonePhoto) -> Un
                         }
                     }
                 }
+            }
+        }
+        LaunchedEffect(goTo) {
+            if (goTo != null) {
+                go(goTo)
+                onThere()
             }
         }
     }

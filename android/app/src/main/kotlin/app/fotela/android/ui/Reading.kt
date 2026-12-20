@@ -21,6 +21,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.fotela.android.R
 import app.fotela.android.data.Library
+import app.fotela.android.data.ServerAccount
 import app.fotela.android.ui.photos.Banner
 import app.fotela.android.ui.photos.Explain
 import app.fotela.android.ui.photos.Selection
@@ -58,6 +59,14 @@ class Reading<T : Any> : ViewModel() {
 fun <T : Any> rememberReading(library: Library, name: String, how: suspend (LibraryClient) -> T): Reading<T> {
     val reading = viewModel(key = "$name/${library.slug}") { Reading<T>() }
     LaunchedEffect(library.client, library.round) { reading.read { how(library.client) } }
+    return reading
+}
+
+/** The same for a screen that is about the server and its people, not about one library. */
+@Composable
+fun <T : Any> rememberReading(account: ServerAccount, name: String, how: suspend (LibraryClient) -> T): Reading<T> {
+    val reading = viewModel(key = name) { Reading<T>() }
+    LaunchedEffect(account.client, account.round) { reading.read { how(account.client) } }
     return reading
 }
 

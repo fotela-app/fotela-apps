@@ -175,14 +175,21 @@ class LibraryClient(
         return all
     }
 
-    private suspend fun <T> read(path: () -> String, client: OkHttpClient? = null, how: (String) -> T): T {
+    /** A change that goes by a route of its own. Sent once: made twice, some of them would count twice. */
+    internal suspend fun <T> ask(path: () -> String, body: () -> String = { "{}" }, how: (String) -> T): T {
+        val (where, what) = core { path() to body() }
+        val answer = asking { server.post(where, what) }
+        return core { how(answer) }
+    }
+
+    internal suspend fun <T> read(path: () -> String, client: OkHttpClient? = null, how: (String) -> T): T {
         val where = core(path)
         val answer = asking { if (client == null) server.get(where) else server.get(where, client) }
         return core { how(answer) }
     }
 
     /** Off the main thread: an answer, or a list of photos to change, can be long. */
-    private suspend fun <T> core(work: () -> T): T = withContext(Dispatchers.Default) {
+    internal suspend fun <T> core(work: () -> T): T = withContext(Dispatchers.Default) {
         try {
             work()
         } catch (e: CoreException) {

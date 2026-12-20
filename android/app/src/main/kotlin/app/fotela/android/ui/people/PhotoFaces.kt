@@ -50,6 +50,8 @@ internal class PhotoFaces : ViewModel() {
      * later reading that fails leaves what an earlier one found.
      */
     suspend fun read(library: Library, id: String) {
+        // The faces of somebody else's library are not for this account.
+        if (library.shownOnly) return
         val client = library.client
         if (stateFor !== client) {
             // Another login or server: nothing read for the last one is for this.
