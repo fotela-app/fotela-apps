@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -70,6 +71,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import app.fotela.android.R
 import app.fotela.android.ui.Icons
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
@@ -264,6 +267,8 @@ fun ZoomableImage(
     onPulledDown: () -> Unit,
     modifier: Modifier = Modifier,
     onShown: () -> Unit = {},
+    /** Null: the app's own. */
+    imageLoader: ImageLoader? = null,
 ) {
     var failed by remember(data) { mutableStateOf(false) }
     Zoomable(state, aspect, onTap, onPulledDown, modifier) {
@@ -276,6 +281,7 @@ fun ZoomableImage(
         } else {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val context = LocalPlatformContext.current
+                val loader = imageLoader ?: SingletonImageLoader.get(context)
                 val full = remember(data, constraints.maxWidth, constraints.maxHeight) {
                     ImageRequest.Builder(context).data(data).size(CoilSize(constraints.maxWidth, constraints.maxHeight)).build()
                 }
@@ -283,8 +289,9 @@ fun ZoomableImage(
                 AsyncImage(
                     model = full,
                     contentDescription = description,
+                    imageLoader = loader,
                     modifier = Modifier.fillMaxSize(),
-                    placeholder = rememberAsyncImagePainter(small),
+                    placeholder = rememberAsyncImagePainter(small, imageLoader = loader),
                     contentScale = ContentScale.Fit,
                     onSuccess = { onShown() },
                     onError = { failed = true },
@@ -304,21 +311,28 @@ fun ViewerPager(state: PagerState, key: (Int) -> Any, modifier: Modifier = Modif
         pageSpacing = 12.dp, beyondViewportPageCount = 1, key = key,
     ) { page(it) }
 
-/** A name and a line under it, on a gradient from the top, with the way back. */
+/** A name and a line under it (none when [subtitle] is null), on a gradient from the top, with the way back. [end] stands after them. */
 @Composable
-fun ViewerTopBar(title: String, subtitle: String, onBack: () -> Unit, modifier: Modifier = Modifier) = Row(
+fun ViewerTopBar(
+    title: String,
+    subtitle: String?,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    end: (@Composable RowScope.() -> Unit)? = null,
+) = Row(
     modifier.fillMaxWidth()
         .background(Brush.verticalGradient(listOf(Stage.copy(alpha = 0.7f), Color.Transparent)))
         .windowInsetsPadding(WindowInsets.statusBars)
-        .padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
+        .padding(start = 4.dp, end = if (end == null) 16.dp else 4.dp, top = 4.dp, bottom = 16.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(4.dp),
 ) {
     IconButton(onBack) { Icon(Icons.Back, stringResource(R.string.back), tint = OnStage) }
-    Column {
+    Column(if (end == null) Modifier else Modifier.weight(1f)) {
         Text(title, color = OnStage, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium))
-        Text(subtitle, color = OnStageMuted, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp))
+        if (subtitle != null) Text(subtitle, color = OnStageMuted, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp))
     }
+    end?.invoke(this)
 }
 
 class ViewerAction(val icon: ImageVector, val label: String, val onClick: () -> Unit)
@@ -332,13 +346,19 @@ fun ViewerBottomBar(actions: List<ViewerAction>, modifier: Modifier = Modifier) 
         .padding(top = 16.dp, bottom = 4.dp),
     horizontalArrangement = Arrangement.SpaceEvenly,
 ) {
+    // Four actions share the width, so that none is squeezed out when the text is large; two keep their room.
+    val shared = actions.size > 2
     for (action in actions) {
         Column(
-            Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = action.onClick).padding(horizontal = 24.dp, vertical = 4.dp),
+            (if (shared) Modifier.weight(1f) else Modifier).heightIn(min = 48.dp)
+                .clickable(role = Role.Button, onClick = action.onClick).padding(horizontal = if (shared) 4.dp else 24.dp, vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(action.icon, contentDescription = null, tint = OnStage)
-            Text(action.label, color = OnStage, style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium))
+            Text(
+                action.label, color = OnStage, textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+            )
         }
     }
 }

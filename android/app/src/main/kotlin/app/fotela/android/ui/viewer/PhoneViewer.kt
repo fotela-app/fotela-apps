@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -337,27 +338,31 @@ private fun PhotoPage(
         clip?.let { PlayingVideo(it, aspectOf(photo), mute = true, controls = false, onEnded = { clip = null }) }
         val length = motion
         if (length != null && clip == null) {
-            val label = stringResource(R.string.viewer_motion)
-            val description = stringResource(R.string.viewer_motion_description)
-            Box(
-                Modifier.align(Alignment.BottomStart)
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(start = 8.dp, bottom = if (bars) 88.dp else 8.dp)
-                    .defaultMinSize(48.dp, 48.dp)
-                    .clickable(onClickLabel = description, role = Role.Button) {
-                        scope.launch { clip = MotionPhoto.extract(context, source, photo, length) }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Row(
-                    Modifier.heightIn(min = 28.dp).background(Stage.copy(alpha = 0.6f), RoundedCornerShape(14.dp)).padding(horizontal = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Motion, contentDescription = null, Modifier.size(16.dp), tint = OnStage)
-                    Text(label, color = OnStage, style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium))
-                }
-            }
+            MotionPill(bars) { scope.launch { clip = MotionPhoto.extract(context, source, photo, length) } }
+        }
+    }
+}
+
+/** The "Motion" button at the foot of a Live Photo, above the bottom bar while there is one. */
+@Composable
+fun BoxScope.MotionPill(bars: Boolean, onClick: () -> Unit) {
+    val label = stringResource(R.string.viewer_motion)
+    val description = stringResource(R.string.viewer_motion_description)
+    Box(
+        Modifier.align(Alignment.BottomStart)
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(start = 8.dp, bottom = if (bars) 88.dp else 8.dp)
+            .defaultMinSize(48.dp, 48.dp)
+            .clickable(onClickLabel = description, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            Modifier.heightIn(min = 28.dp).background(Stage.copy(alpha = 0.6f), RoundedCornerShape(14.dp)).padding(horizontal = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Motion, contentDescription = null, Modifier.size(16.dp), tint = OnStage)
+            Text(label, color = OnStage, style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium))
         }
     }
 }
@@ -442,18 +447,24 @@ private fun DetailRows(photo: PhonePhoto, facts: PhoneFacts) {
         photo.durationMs?.let { add(clock(it)) }
     }
     ListRow(photo.file.name, icon = Icons.File, detail = parts.joinToString(" · "))
-    facts.place?.let { place ->
-        val north = stringResource(if (place.latitude < 0) R.string.viewer_south else R.string.viewer_north)
-        val east = stringResource(if (place.longitude < 0) R.string.viewer_west else R.string.viewer_east)
-        val text = stringResource(
-            R.string.viewer_place,
-            stringResource(R.string.viewer_degrees, String.format(Locale.ROOT, "%.4f", abs(place.latitude)), north),
-            stringResource(R.string.viewer_degrees, String.format(Locale.ROOT, "%.4f", abs(place.longitude)), east),
-        )
-        val maps = remember(place) { mapsIntent(place) }
-        val takesIt = remember(place) { context.packageManager.queryIntentActivities(maps, 0).isNotEmpty() }
-        ListRow(text, icon = Icons.Place) {
-            if (takesIt) TextButton({ context.startActivity(maps) }) { Text(stringResource(R.string.viewer_open_maps)) }
-        }
+    facts.place?.let { PlaceRow(it.latitude, it.longitude) }
+}
+
+/** Where a picture was taken as degrees, with "Open in Maps" when an app takes it. */
+@Composable
+fun PlaceRow(latitude: Double, longitude: Double) {
+    val context = LocalContext.current
+    val place = PhoneFacts.Place(latitude, longitude)
+    val north = stringResource(if (latitude < 0) R.string.viewer_south else R.string.viewer_north)
+    val east = stringResource(if (longitude < 0) R.string.viewer_west else R.string.viewer_east)
+    val text = stringResource(
+        R.string.viewer_place,
+        stringResource(R.string.viewer_degrees, String.format(Locale.ROOT, "%.4f", abs(latitude)), north),
+        stringResource(R.string.viewer_degrees, String.format(Locale.ROOT, "%.4f", abs(longitude)), east),
+    )
+    val maps = remember(latitude, longitude) { mapsIntent(place) }
+    val takesIt = remember(latitude, longitude) { context.packageManager.queryIntentActivities(maps, 0).isNotEmpty() }
+    ListRow(text, icon = Icons.Place) {
+        if (takesIt) TextButton({ context.startActivity(maps) }) { Text(stringResource(R.string.viewer_open_maps)) }
     }
 }

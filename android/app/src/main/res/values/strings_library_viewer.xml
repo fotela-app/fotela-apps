@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_viewer_no_picture">This photo cannot be shown</string>
+    <string name="library_viewer_cannot_play">This video cannot be played</string>
+
+    <string name="library_viewer_favourite">Favourite</string>
+    <string name="library_viewer_is_favourite">Marked as a favourite</string>
+    <string name="library_viewer_not_favourite">Not marked as a favourite</string>
+    <string name="library_viewer_remove_from_album">Remove from album</string>
+    <string name="library_viewer_album">Album</string>
+    <string name="library_viewer_trash">Trash</string>
+    <string name="library_viewer_dismiss">Dismiss</string>
+
+    <string name="library_viewer_trash_title">Move this photo to the trash?</string>
+    <string name="library_viewer_trash_text">It stays in the trash for at least 30 days and can be restored until then.</string>
+    <string name="library_viewer_trash_yes">Move to trash</string>
+
+    <string name="library_details_title">Details</string>
+    <string name="library_details_not_read">The details could not be read</string>
+    <string name="library_details_title_label">Title</string>
+    <string name="library_details_title_hint">Add a title</string>
+    <string name="library_details_offset_taken">%1$s, where it was taken</string>
+    <string name="library_details_zone_unknown">Time zone not known</string>
+    <string name="library_details_change">Change</string>
+    <string name="library_details_remove_tag">Remove the tag %1$s</string>
+    <string name="library_details_add_tag">Add a tag</string>
+
+    <string name="library_time_title">Change the time</string>
+    <string name="library_time_date">Date</string>
+    <string name="library_time_time">Time</string>
+    <string name="library_time_zone">Time zone</string>
+    <string name="library_time_zone_unknown">Not known</string>
+    <string name="library_time_change">Change</string>
+    <string name="library_time_ok">OK</string>
+    <string name="library_time_pick_time">Choose the time</string>
+</resources>

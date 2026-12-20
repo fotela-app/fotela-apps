@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,7 +50,9 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.compose.PlayerSurface
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import app.fotela.android.R
@@ -98,21 +101,24 @@ fun VideoStill(uri: Uri, width: Int, height: Int, description: String, onPlay: (
     val still = rememberStill(uri, width, height)
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         if (still != null) Image(still, description, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-        if (onPlay != null) {
-            Box(
-                Modifier.size(64.dp).background(Stage.copy(alpha = 0.6f), CircleShape)
-                    .clickable(role = Role.Button, onClick = onPlay),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Play, stringResource(R.string.viewer_play), Modifier.size(32.dp), tint = OnStage)
-            }
-        }
+        if (onPlay != null) PlayButton(onPlay)
     }
+}
+
+/** The round button over a video's still picture. */
+@Composable
+fun PlayButton(onPlay: () -> Unit, modifier: Modifier = Modifier) = Box(
+    modifier.size(64.dp).background(Stage.copy(alpha = 0.6f), CircleShape).clickable(role = Role.Button, onClick = onPlay),
+    contentAlignment = Alignment.Center,
+) {
+    Icon(Icons.Play, stringResource(R.string.viewer_play), Modifier.size(32.dp), tint = OnStage)
 }
 
 /**
  * Plays [uri] from the start, and releases the player when it leaves the screen. [controls] adds
  * play and pause, a slider and the time; [onEnded] is called when it has played to its end.
+ * [dataSource] reads the bytes: the phone's own files by default. [onFailed] is called when the
+ * video cannot be played, and the picture is then left bare.
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -123,11 +129,16 @@ fun PlayingVideo(
     controls: Boolean,
     modifier: Modifier = Modifier,
     onEnded: (() -> Unit)? = null,
+    dataSource: DataSource.Factory? = null,
+    onFailed: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val failedNow by rememberUpdatedState(onFailed)
     val player = remember(uri) {
         playersOpen.incrementAndGet()
-        ExoPlayer.Builder(context).build().apply {
+        val builder = ExoPlayer.Builder(context)
+        if (dataSource != null) builder.setMediaSourceFactory(DefaultMediaSourceFactory(context).setDataSourceFactory(dataSource))
+        builder.build().apply {
             setMediaItem(MediaItem.fromUri(uri))
             volume = if (mute) 0f else 1f
             playWhenReady = true
@@ -161,6 +172,7 @@ fun PlayingVideo(
 
             override fun onPlayerError(error: PlaybackException) {
                 failed = true
+                failedNow?.invoke()
             }
         }
         player.addListener(listener)
