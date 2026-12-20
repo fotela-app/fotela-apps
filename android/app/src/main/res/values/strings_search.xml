@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_unbound_title">Search is on your server</string>
+    <string name="search_unbound_detail">Search finds the photos on your fotela server by what is in them, and its tags, albums and months. Set up sync to use it.</string>
+
+    <string name="search_hint_photos">Search photos</string>
+    <string name="search_hint_names">Search tags, albums and dates</string>
+    <string name="search_clear">Clear</string>
+
+    <string name="search_from">From</string>
+    <string name="search_to">To</string>
+    <string name="search_person">Person</string>
+    <string name="search_day_chip">%1$s %2$s</string>
+    <string name="search_remove_filter">Remove the “%1$s” filter</string>
+    <string name="search_day_ok">OK</string>
+
+    <string name="search_backwards">“From” must be before “To”.</string>
+    <string name="search_not_ready_reason">Search cannot be used now: %1$s</string>
+    <string name="search_not_ready">Search cannot be used now.</string>
+    <string name="search_not_ready_admin">Settings → Search on fotela’s web page says more.</string>
+    <string name="search_describe">Describe what is in the photo: “a birthday cake”, “snow in the mountains”, “海边日落”.</string>
+    <string name="search_failed">The search failed.</string>
+    <string name="search_searching">Searching…</string>
+
+    <plurals name="search_found">
+        <item quantity="one">%,d photo</item>
+        <item quantity="other">%,d photos</item>
+    </plurals>
+    <plurals name="search_filters_on">
+        <item quantity="one">%d filter on</item>
+        <item quantity="other">%d filters on</item>
+    </plurals>
+    <string name="search_found_filtered">%1$s · %2$s</string>
+    <string name="search_no_close">No close matches.</string>
+    <string name="search_no_match">No photos match.</string>
+    <string name="search_less_likely">Less likely matches</string>
+    <string name="search_show_more">Show more</string>
+    <string name="search_show_less_likely">Show less likely matches</string>
+    <plurals name="search_not_searched">
+        <item quantity="one">%,d photo is not searched: search has not looked at it yet, or could not read it.</item>
+        <item quantity="other">%,d photos are not searched: search has not looked at them yet, or could not read them.</item>
+    </plurals>
+
+    <string name="search_months">Months</string>
+    <string name="search_tagged">Tagged “%1$s”</string>
+    <string name="search_see_all">See all</string>
+    <string name="search_names_hint">Find tags, albums and months by name.</string>
+    <string name="search_nothing_named">Nothing is named “%1$s”. Search looks at the names of tags, albums and months.</string>
+</resources>
