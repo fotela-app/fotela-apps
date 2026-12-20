@@ -61,8 +61,11 @@ class Background(private val app: App) {
         settings.mobileData,
     )
 
-    /** For a job that ends because the person paused or logged out: it must not begin anything again. */
-    private val wantedNow get() = app.session.who.value?.let { wanted(it, app.store.settings.value).send } == true
+    /**
+     * For a job that ends because the person paused or logged out: it must not begin anything again.
+     * Null while the login is not read yet.
+     */
+    private val wantedNow get() = app.session.who.value?.let { wanted(it, app.store.settings.value).send }
 
     /** [wanted], and what Android lets the app see of the photos. */
     private val allowed: StateFlow<Boolean?> = combine(wanted, app.permission.state) { wanted, seen ->
@@ -133,12 +136,12 @@ class Background(private val app: App) {
         return how
     }
 
-    /** Has Android tell of the next photo. False when nobody wants that any more. */
-    fun watch(): Boolean = wantedNow.also { if (it) jobs.watch(app.store.settings.value.mobileData) }
+    /** Has Android tell of the next photo. False when nobody wants that any more; not known counts as wanted. */
+    fun watch(): Boolean = (wantedNow != false).also { if (it) jobs.watch(app.store.settings.value.mobileData) }
 
     /** Android ended a short job with photos left. Before Android 14 the service can go on with them. */
     fun cutOff() {
-        if (Build.VERSION.SDK_INT < 34 && wantedNow && app.sync.status.value.sends) startTransfer()
+        if (Build.VERSION.SDK_INT < 34 && wantedNow == true && app.sync.status.value.sends) startTransfer()
     }
 
     /** Sends older photos until none is left, and has the notification shown again when it changes. */
