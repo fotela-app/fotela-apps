@@ -394,6 +394,93 @@ class PeopleTest {
         assertTrue(none("Beatrix"))
     }
 
+    private fun linked(id: String, name: String, faces: Int, account: Boolean = false, relation: String? = "child", gender: String? = "female") =
+        named(
+            id, name, faces,
+            member = """{"member_id":"m2","name":"Ada","has_account":$account,"relation":${relation?.let { "\"$it\"" }},"gender":${gender?.let { "\"$it\"" }}}""",
+        )
+
+    private fun showPersonWho(library: Library, onWho: (String) -> Unit) =
+        rule.setContent { FotelaTheme { PersonScreen(library, "p1", { _, _ -> }, {}, imageLoader = loader, onWho = onWho) } }
+
+    @Test
+    fun the_line_under_a_person_says_the_member_the_relation_and_no_account() {
+        people(linked("p1", "Ada W", 214), named("p2", "Cleo", 3))
+        photosOf("p1", "a")
+        showPerson(fake.library())
+        waitFor { !none("Ada · Your daughter · No account") }
+        rule.onNodeWithText("214 photos").assertExists()
+    }
+
+    @Test
+    fun a_person_without_a_member_has_no_line_and_the_line_leaves_out_what_is_not_known() {
+        people(linked("p1", "Ada W", 214, account = true, relation = null, gender = null), named("p2", "Cleo", 3))
+        photosOf("p1", "a")
+        photosOf("p2", "b")
+        var shown by mutableStateOf("p1")
+        val library = fake.library()
+        rule.setContent { FotelaTheme { PersonScreen(library, shown, { _, _ -> }, {}, imageLoader = loader) } }
+        waitFor { !none("Ada") }
+        assertTrue(none("No account", substring = true))
+        assertTrue(none("Your", substring = true))
+        rule.runOnIdle { shown = "p2" }
+        waitFor { !none("Cleo") }
+        assertTrue(none(" · ", substring = true))
+    }
+
+    @Test
+    fun the_menu_opens_who_is_this_with_the_person_shown() {
+        people(linked("p1", "Ada W", 214), named("p2", "Cleo", 3))
+        photosOf("p1", "a")
+        var asked: String? = null
+        showPersonWho(fake.library()) { asked = it }
+        waitFor { !none("Ada W") }
+        rule.onNodeWithContentDescription(context.getString(R.string.more_actions)).performClick()
+        rule.onNodeWithText("Who is this?").performClick()
+        assertEquals("p1", asked)
+    }
+
+    @Test
+    fun a_reader_opens_who_is_this_by_pressing_the_line_and_has_no_menu() {
+        people(linked("p1", "Ada W", 214))
+        photosOf("p1", "a")
+        var asked: String? = null
+        showPersonWho(fake.library(level = "reader")) { asked = it }
+        waitFor { !none("Ada · Your daughter · No account") }
+        assertTrue(nobody(context.getString(R.string.more_actions)))
+        rule.onNodeWithText("Ada · Your daughter · No account").performClick()
+        assertEquals("p1", asked)
+    }
+
+    @Test
+    fun a_writer_reaches_who_is_this_by_the_menu_and_not_by_the_line() {
+        people(linked("p1", "Ada W", 214))
+        photosOf("p1", "a")
+        var asked: String? = null
+        showPersonWho(fake.library()) { asked = it }
+        waitFor { !none("Ada · Your daughter · No account") }
+        rule.onNodeWithText("Ada · Your daughter · No account").performClick()
+        assertEquals(null, asked)
+    }
+
+    @Test
+    fun after_a_merge_who_is_this_is_asked_for_the_person_kept() {
+        people(linked("p1", "Ada W", 214), named("p2", "Cleo", 4))
+        photosOf("p1", "a")
+        photosOf("p2", "x")
+        var asked: String? = null
+        showPersonWho(fake.library()) { asked = it }
+        waitFor { !none("Ada W") }
+        menu("Merge into…")
+        rule.onNodeWithText("Cleo").performClick()
+        rule.onNodeWithText(context.getString(R.string.person_merge_action)).performClick()
+        waitFor { fake.changes.isNotEmpty() }
+        waitFor { none("Merge Ada W into…") }
+        waitFor { !none("4 photos") }
+        menu("Who is this?")
+        assertEquals("p2", asked)
+    }
+
     @Test
     fun a_merge_that_failed_is_said_and_the_sheet_stays() {
         people(named("p1", "Beatrix", 1), named("p2", "Cleo", 4))

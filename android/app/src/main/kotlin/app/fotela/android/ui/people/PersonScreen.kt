@@ -79,7 +79,7 @@ fun PersonScreen(
 ) {
     val model = viewModel(key = "person/${library.slug}/$personId") { PersonChanges(personId) }
     // A new reading begins with the person kept after a merge: a reading's own effect would not.
-    key(model.shown) { Person(library, model, onOpen, onBack, imageLoader) }
+    key(model.shown) { Person(library, model, onOpen, onBack, imageLoader, onWho) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -90,6 +90,7 @@ private fun Person(
     onOpen: (List<TimelineItem>, TimelineItem) -> Unit,
     onBack: () -> Unit,
     imageLoader: ImageLoader,
+    onWho: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val id = model.shown
@@ -125,6 +126,11 @@ private fun Person(
                             }
                             MenuButton { close ->
                                 DropdownMenuItem(
+                                    { Text(stringResource(R.string.who_is_title)) },
+                                    { close(); onWho(id) },
+                                    leadingIcon = { Icon(Icons.WhoIsThis, contentDescription = null) },
+                                )
+                                DropdownMenuItem(
                                     { Text(stringResource(R.string.person_rename)) },
                                     { close(); model.startRename(person.name) },
                                     leadingIcon = { Icon(Icons.Pencil, contentDescription = null) },
@@ -154,7 +160,9 @@ private fun Person(
     ) { inner ->
         Box(Modifier.padding(inner)) {
             Read(reading, again) { read ->
-                Photos(model.frozen ?: read, id, library, selection = if (canWrite) selection else null, onOpen, onBack, imageLoader)
+                // A reader has no menu: the line that says who the person is opens the screen instead.
+                val opensWho = if (canWrite) null else ({ onWho(id) })
+                Photos(model.frozen ?: read, id, library, selection = if (canWrite) selection else null, onOpen, onBack, imageLoader, opensWho)
             }
         }
     }
@@ -195,6 +203,7 @@ private fun Photos(
     onOpen: (List<TimelineItem>, TimelineItem) -> Unit,
     onBack: () -> Unit,
     imageLoader: ImageLoader,
+    opensWho: (() -> Unit)?,
 ) {
     val person = value.person(id)
     if (person == null) {
@@ -210,7 +219,7 @@ private fun Photos(
         selection = selection,
         imageLoader = imageLoader,
         before = {
-            item("header") { Header(person, library, imageLoader) }
+            item("header") { Header(person, library, imageLoader, opensWho) }
             if (value.items.isEmpty()) {
                 item("none") {
                     Text(
@@ -223,14 +232,15 @@ private fun Photos(
     )
 }
 
-/** The face, the whole name however long, and how many photos. The face stands above the name at large text sizes. */
+/** The face, the whole name however long, how many photos, and who they are of the family. The face stands above the name at large text sizes. */
 @Composable
-private fun Header(person: NamedPerson, library: Library, imageLoader: ImageLoader) {
+private fun Header(person: NamedPerson, library: Library, imageLoader: ImageLoader, opensWho: (() -> Unit)?) {
     val face = @Composable { FaceCrop(library, person.cover, 72.dp, imageLoader = imageLoader) }
     val words = @Composable { modifier: Modifier ->
         Column(modifier) {
             Text(person.name, color = colours.ink, style = MaterialTheme.typography.headlineMedium)
             Text(photosText(person.faces), color = colours.muted, style = MaterialTheme.typography.bodyMedium)
+            person.member?.let { MemberLine(it, opensWho) }
         }
     }
     val margins = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp)
