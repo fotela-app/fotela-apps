@@ -72,6 +72,7 @@ dependencies {
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.test)
+    androidTestImplementation(libs.okhttp.mockwebserver)
     androidTestImplementation(libs.test.junit)
     androidTestImplementation(libs.test.runner)
     debugImplementation(platform(libs.compose.bom))
