@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="timeline_source">This phone</string>
+    <string name="timeline_not_shown_yet">Not shown yet</string>
+    <string name="timeline_no_access">No access</string>
+    <string name="timeline_no_items">No items</string>
+    <plurals name="timeline_items">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <string name="timeline_source_description">%1$s, %2$s. Choose which photos to show</string>
+
+    <string name="timeline_sync_up_to_date">Sync: up to date</string>
+    <string name="timeline_sync_nothing_yet">Sync: nothing synced yet</string>
+    <string name="timeline_sync">Sync</string>
+    <plurals name="timeline_sync_sending">
+        <item quantity="one">Sync: %d photo left</item>
+        <item quantity="other">Sync: %d photos left</item>
+    </plurals>
+    <string name="timeline_sync_waiting">Sync is waiting</string>
+    <string name="timeline_sync_stopped">Sync has stopped</string>
+    <string name="timeline_sync_failed">Some photos failed</string>
+
+    <string name="timeline_photo">Photo</string>
+    <string name="timeline_video">Video, %1$s</string>
+    <string name="timeline_not_on_server">Not on the server yet</string>
+    <plurals name="timeline_spoken_hours">
+        <item quantity="one">%d hour</item>
+        <item quantity="other">%d hours</item>
+    </plurals>
+    <plurals name="timeline_spoken_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <plurals name="timeline_spoken_seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+
+    <string name="timeline_month">Month</string>
+
+    <string name="timeline_ask_title">Your photos, here</string>
+    <string name="timeline_ask_detail">fotela shows the photos and videos on this phone. They are copied only to a fotela server you set up, and only once you do.</string>
+    <string name="timeline_ask_action">Show my photos</string>
+    <string name="timeline_refused_title">fotela cannot see your photos</string>
+    <string name="timeline_refused_detail">Allow photos and videos for fotela in Android’s settings.</string>
+    <string name="timeline_refused_action">Open Settings</string>
+    <string name="timeline_empty_title">No photos on this phone</string>
+    <string name="timeline_empty_detail">Photos you take appear here.</string>
+    <string name="timeline_some">fotela sees only the photos you chose for it.</string>
+    <string name="timeline_some_action">Choose more</string>
+</resources>

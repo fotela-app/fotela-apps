@@ -4,13 +4,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import app.fotela.android.data.PhonePhoto
 import app.fotela.android.ui.sync.FoldersScreen
 import app.fotela.android.ui.sync.NotSentScreen
 import app.fotela.android.ui.sync.SetupScreen
 import app.fotela.android.ui.sync.SyncScreen
+import app.fotela.android.ui.viewer.PhoneViewerScreen
 
 /** The screens that cover the whole window, the four places' bar included. */
 object Full {
@@ -21,6 +25,13 @@ object Full {
     const val SYNC = "sync"
     const val FOLDERS = "folders"
     const val NOT_SENT = "not-sent"
+    const val PHONE_PHOTO = "phone-photo"
+}
+
+/** The phone's photos the viewer goes through, and the one it begins with. Empty after Android ended the app. */
+private class OpenedPhotos : ViewModel() {
+    var all = emptyList<PhonePhoto>()
+    var first = ""
 }
 
 /**
@@ -30,13 +41,22 @@ object Full {
 @Composable
 fun Screens() {
     val nav = rememberNavController()
+    // Of the activity, not of a screen: the list is too long for a route's arguments.
+    val opened = viewModel { OpenedPhotos() }
     NavHost(nav, startDestination = Full.HOME, Modifier.fillMaxSize().background(colours.bg)) {
         fun open(route: String) = nav.navigate(route) { launchSingleTop = true }
         // By name: a second press while the screen leaves would otherwise close the one under it.
         fun close(route: String) {
             nav.popBackStack(route, inclusive = true)
         }
-        composable(Full.HOME) { Home(open = ::open) }
+        composable(Full.HOME) {
+            Home(open = ::open, openPhoto = { all, photo ->
+                opened.all = all
+                opened.first = photo.file.asset
+                open(Full.PHONE_PHOTO)
+            })
+        }
+        composable(Full.PHONE_PHOTO) { PhoneViewerScreen(opened.all, opened.first, onClose = { close(Full.PHONE_PHOTO) }) }
         composable(Full.LOGIN) {
             LoginScreen(
                 onClose = { close(Full.LOGIN) },

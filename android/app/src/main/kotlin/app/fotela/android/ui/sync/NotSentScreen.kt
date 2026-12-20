@@ -1,6 +1,5 @@
 package app.fotela.android.ui.sync
 
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fotela.android.R
 import app.fotela.android.app
+import app.fotela.android.data.PhonePhoto
 import app.fotela.android.ui.Heading
 import app.fotela.android.ui.Icons
 import app.fotela.android.ui.Page
@@ -45,7 +45,7 @@ import kotlinx.coroutines.withContext
 private const val SHOWN = 100
 
 /** A photo that was not sent, with what the log says of it; [photo] is null when it is not on the phone any more. */
-data class NotSent(val name: String, val detail: String?, val photo: Uri?)
+data class NotSent(val name: String, val detail: String?, val photo: PhonePhoto?)
 
 @Composable
 private fun NotSent.reason(): String = when {
@@ -94,7 +94,7 @@ fun NotSentPage(
 }
 
 @Composable
-private fun Thumbnail(photo: Uri?) {
+private fun Thumbnail(photo: PhonePhoto?) {
     val shape = RoundedCornerShape(8.dp)
     Box(Modifier.size(48.dp).clip(shape).background(colours.tile), contentAlignment = Alignment.Center) {
         if (photo == null) Icon(Icons.File, contentDescription = null, tint = colours.muted)
@@ -107,11 +107,11 @@ fun NotSentScreen(onBack: () -> Unit, onLogInAgain: () -> Unit, onChoose: () -> 
     val app = LocalContext.current.app
     val status by app.sync.status.collectAsStateWithLifecycle()
     val settings by app.store.settings.collectAsStateWithLifecycle()
-    val on by produceState<Map<String, Uri>>(emptyMap(), status.failures) {
+    val on by produceState<Map<String, PhonePhoto>>(emptyMap(), status.failures) {
         value = withContext(Dispatchers.Default) {
             try {
                 val wanted = status.failures.mapNotNull { it.asset }.toSet()
-                app.photos.photos().filter { it.file.asset in wanted }.associate { it.file.asset to it.uri }
+                app.photos.photos().filter { it.file.asset in wanted }.associateBy { it.file.asset }
             } catch (_: IOException) {
                 emptyMap()
             }

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="viewer_photo_description">Photo, %1$s</string>
+    <string name="viewer_video_description">Video, %1$s</string>
+    <string name="viewer_cannot_show">This photo cannot be shown</string>
+    <string name="viewer_zoomed_in">Zoomed in</string>
+    <string name="viewer_fits_screen">Fits the screen</string>
+
+    <string name="viewer_play">Play</string>
+    <string name="viewer_pause">Pause</string>
+    <string name="viewer_position">Position in the video</string>
+    <string name="viewer_playing">Playing</string>
+    <string name="viewer_paused">Paused</string>
+    <string name="viewer_stopped">Not playing</string>
+    <string name="viewer_motion">Motion</string>
+    <string name="viewer_motion_description">Play the motion in this photo</string>
+
+    <string name="viewer_share">Share</string>
+    <string name="viewer_details">Details</string>
+
+    <string name="viewer_note_sync_off">On this phone only. Set up sync to send it to fotela.</string>
+    <string name="viewer_note_folder">On this phone only. Sync does not send the folder %1$s.</string>
+    <string name="viewer_note_before">On this phone only. Sync sends the photos taken from %1$s on, so this one stays here.</string>
+    <string name="viewer_note_waiting">On this phone only, not sent to fotela yet. Who is in it, its title, albums and tags come once it has been sent.</string>
+
+    <string name="viewer_offset_taken">%1$s, where it was taken</string>
+    <string name="viewer_phone_zone">In this phone’s time zone</string>
+    <string name="viewer_size">%1$d × %2$d</string>
+    <string name="viewer_place">%1$s, %2$s</string>
+    <string name="viewer_degrees">%1$s° %2$s</string>
+    <string name="viewer_north">N</string>
+    <string name="viewer_south">S</string>
+    <string name="viewer_east">E</string>
+    <string name="viewer_west">W</string>
+    <string name="viewer_open_maps">Open in Maps</string>
+</resources>

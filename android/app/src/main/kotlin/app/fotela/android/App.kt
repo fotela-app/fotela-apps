@@ -9,6 +9,8 @@ import app.fotela.android.data.PhonePhotos
 import app.fotela.android.data.PhoneStore
 import app.fotela.android.data.PhotoPermission
 import app.fotela.android.data.Session
+import app.fotela.android.ui.photos.PhoneThumbnailFetcher
+import app.fotela.android.ui.photos.PhoneThumbnailKeyer
 import app.fotela.sync.Sync
 import app.fotela.sync.Unfinished
 import app.fotela.sync.eventLogs
@@ -69,7 +71,11 @@ class App : Application(), SingletonImageLoader.Factory {
         val calls = Call.Factory { request ->
             (session.who.value?.server ?: throw IOException("not logged in")).calls.newCall(request)
         }
-        return ImageLoader.Builder(context).components { add(OkHttpNetworkFetcherFactory(callFactory = { calls })) }.build()
+        return ImageLoader.Builder(context).components {
+            add(OkHttpNetworkFetcherFactory(callFactory = { calls }))
+            add(PhoneThumbnailKeyer)
+            add(PhoneThumbnailFetcher.Factory())
+        }.build()
     }
 }
 

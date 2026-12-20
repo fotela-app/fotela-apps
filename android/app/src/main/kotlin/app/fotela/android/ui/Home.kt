@@ -25,6 +25,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import app.fotela.android.R
+import app.fotela.android.data.PhonePhoto
+import app.fotela.android.ui.photos.PhoneTimelineScreen
 
 /** The four places of the app. Each keeps what was opened in it while the person is in another. */
 enum class Place(@StringRes val title: Int, val icon: ImageVector) {
@@ -38,7 +40,7 @@ enum class Place(@StringRes val title: Int, val icon: ImageVector) {
 
 /** The four places over their bar. [open] goes to one of the [Full] screens. */
 @Composable
-fun Home(open: (String) -> Unit) {
+fun Home(open: (String) -> Unit, openPhoto: (List<PhonePhoto>, PhonePhoto) -> Unit) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     Scaffold(
@@ -71,6 +73,10 @@ fun Home(open: (String) -> Unit) {
                 navigation(startDestination = "${place.route}/start", route = place.route) {
                     composable("${place.route}/start") {
                         when (place) {
+                            Place.Photos -> PhoneTimelineScreen(
+                                onOpen = openPhoto, onSource = null,
+                                onSetUp = { open(Full.LOGIN) }, onSync = { open(Full.SYNC) },
+                            )
                             Place.More -> More(open)
                             else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(place.title)) }
                         }

@@ -14,6 +14,14 @@
     <!-- Without it Android gives out photos with their location taken out, which are never sent. -->
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
 
+    <!-- To know whether a map app is there before offering to open one. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
+        </intent>
+    </queries>
+
     <!-- Nothing of the app's goes into a backup or to a new phone: the token is this phone's own. -->
     <application
         android:name=".App"
