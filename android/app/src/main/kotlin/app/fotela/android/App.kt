@@ -3,6 +3,7 @@ package app.fotela.android
 import android.app.Application
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import app.fotela.account.Accounts
 import app.fotela.android.data.Holds
 import app.fotela.android.data.Libraries
@@ -12,6 +13,8 @@ import app.fotela.android.data.PhotoPermission
 import app.fotela.android.data.Session
 import app.fotela.android.ui.photos.PhoneThumbnailFetcher
 import app.fotela.android.ui.photos.PhoneThumbnailKeyer
+import app.fotela.faces.FaceOutbox
+import app.fotela.faces.NotLoggedIn
 import app.fotela.sync.Sync
 import app.fotela.sync.Unfinished
 import app.fotela.sync.eventLogs
@@ -59,19 +62,33 @@ class App : Application(), SingletonImageLoader.Factory {
         )
     }
     val libraries by lazy { Libraries(session.who, store, scope, session::refused) }
+
+    /** Counts on when the phone's clock is set. What was read, and answers sent, are compared by it. */
+    val clock: () -> Long = SystemClock::elapsedRealtime
+    val faceAnswers by lazy {
+        FaceOutbox(
+            scope,
+            ask = { slug, change, id -> (libraries.state.value.client ?: throw NotLoggedIn()).send(slug, change, id) },
+            now = clock,
+            onDrained = libraries::refresh,
+        )
+    }
     private var open: Job? = null
 
     override fun onCreate() {
         super.onCreate()
         scope.launch {
-            // Pictures of a library are not left on the phone of somebody who logged out.
+            // Nothing of a library is left for the next person when somebody logs out.
             session.who.filterNotNull().map { it.account == null }.distinctUntilChanged().filter { it }.collect {
+                faceAnswers.clear()
                 SingletonImageLoader.get(this@App).run {
                     memoryCache?.clear()
                     diskCache?.clear()
                 }
             }
         }
+        // What waited for a new login goes on with it.
+        scope.launch { libraries.state.map { it.client }.distinctUntilChanged().filterNotNull().collect { faceAnswers.tryAgain() } }
     }
 
     /** The app is on the screen: what is waiting is sent. */

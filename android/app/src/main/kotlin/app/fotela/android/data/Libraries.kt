@@ -17,8 +17,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uniffi.fotela_app_core.Change
 import uniffi.fotela_app_core.DeviceAccount
+import uniffi.fotela_app_core.Face
 import uniffi.fotela_app_core.LibraryInfo
 import uniffi.fotela_app_core.TimelineItem
+import uniffi.fotela_app_core.faceCropPath
 import uniffi.fotela_app_core.originalPath
 import uniffi.fotela_app_core.thumbnailPath
 import uniffi.fotela_app_core.trashThumbnailPath
@@ -62,8 +64,17 @@ class Library(
     /** The address of the file itself, or of a Live Photo's video. */
     fun original(item: TimelineItem, liveVideo: Boolean = false): String = address(originalPath(item.id, liveVideo))
 
+    /** The address of [face] cut from its photo, at least [pixels] wide where the server cuts that large. */
+    fun face(face: Face, pixels: Int): String {
+        // Few sizes, so that one picture serves several screens.
+        val size = FACE_SIZES.firstOrNull { it >= pixels } ?: FACE_SIZES.last()
+        return address(faceCropPath(face.asset, face.faceBox, size.toUInt()))
+    }
+
     private fun address(path: String) = client.server.url(path).toString()
 }
+
+private val FACE_SIZES = listOf(96, 160, 320)
 
 /** What is known of the server's libraries, and which photos the Photos tab shows. */
 data class LibrariesState(

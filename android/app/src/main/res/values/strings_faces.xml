@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the screens about people, the review and the viewer share. -->
+<resources>
+    <string name="people">People</string>
+    <string name="review_faces">Review faces</string>
+    <string name="face_number">Face %1$,d</string>
+    <string name="person_name">Name</string>
+    <string name="new_person">New person: %1$s</string>
+    <string name="is_this">Is this %1$s?</string>
+    <string name="who_is_this">Who is this?</string>
+    <plurals name="finding_faces">
+        <item quantity="one">Finding faces: %1$,d of %2$,d photo</item>
+        <item quantity="other">Finding faces: %1$,d of %2$,d photos</item>
+    </plurals>
+    <plurals name="face_photos">
+        <item quantity="one">%,d photo</item>
+        <item quantity="other">%,d photos</item>
+    </plurals>
+    <plurals name="face_questions">
+        <item quantity="one">%,d question</item>
+        <item quantity="other">%,d questions</item>
+    </plurals>
+    <plurals name="answers_not_saved">
+        <item quantity="one">%,d answer is not saved yet.</item>
+        <item quantity="other">%,d answers are not saved yet.</item>
+    </plurals>
+    <string name="answer_refused">An answer was refused.</string>
+</resources>

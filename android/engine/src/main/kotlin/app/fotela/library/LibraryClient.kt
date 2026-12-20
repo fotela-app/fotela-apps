@@ -13,6 +13,7 @@ import uniffi.fotela_app_core.AssetDetail
 import uniffi.fotela_app_core.Change
 import uniffi.fotela_app_core.CoreException
 import uniffi.fotela_app_core.DeviceAccount
+import uniffi.fotela_app_core.FaceQueue
 import uniffi.fotela_app_core.FacesState
 import uniffi.fotela_app_core.Filter
 import uniffi.fotela_app_core.LibraryInfo
@@ -33,6 +34,7 @@ import uniffi.fotela_app_core.changePath
 import uniffi.fotela_app_core.collectionIdsPath
 import uniffi.fotela_app_core.collectionPath
 import uniffi.fotela_app_core.discoveryPath
+import uniffi.fotela_app_core.faceQueuePath
 import uniffi.fotela_app_core.facesPath
 import uniffi.fotela_app_core.librariesPath
 import uniffi.fotela_app_core.libraryPeoplePath
@@ -44,6 +46,7 @@ import uniffi.fotela_app_core.readAlbum
 import uniffi.fotela_app_core.readAlbums
 import uniffi.fotela_app_core.readAsset
 import uniffi.fotela_app_core.readChangeAnswer
+import uniffi.fotela_app_core.readFaceQueue
 import uniffi.fotela_app_core.readFacesState
 import uniffi.fotela_app_core.readIds
 import uniffi.fotela_app_core.readLibraries
@@ -145,6 +148,15 @@ class LibraryClient(
             leftOut += answer
         }
         return leftOut
+    }
+
+    /** The questions about faces to ask next. */
+    suspend fun faceQueue(slug: String): FaceQueue = read({ faceQueuePath(slug, null) }, how = ::readFaceQueue)
+
+    /** Asks for [change] once, under an id the caller keeps: asked again under it, it is made once only. */
+    suspend fun send(slug: String, change: Change, id: String) {
+        val (path, body) = core { changePath(slug, change) to changeBody(id, change) }
+        send(path, body)
     }
 
     private suspend fun send(path: String, body: String): List<String> {

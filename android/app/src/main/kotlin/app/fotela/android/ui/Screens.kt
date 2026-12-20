@@ -9,8 +9,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.compose.NavHost
@@ -23,6 +23,9 @@ import app.fotela.android.ui.albums.AlbumScreen
 import app.fotela.android.ui.albums.Collected
 import app.fotela.android.ui.albums.CollectionScreen
 import app.fotela.android.ui.albums.TagsScreen
+import app.fotela.android.ui.people.PeopleScreen
+import app.fotela.android.ui.people.PersonScreen
+import app.fotela.android.ui.review.ReviewScreen
 import app.fotela.android.ui.sync.FoldersScreen
 import app.fotela.android.ui.sync.NotSentScreen
 import app.fotela.android.ui.sync.SetupScreen
@@ -56,8 +59,12 @@ object Full {
     const val COLLECTION = "collection/{of}"
     const val TAGS = "tags"
     const val TRASH = "trash"
+    const val PEOPLE = "people"
+    const val PERSON = "person/{person}"
+    const val REVIEW = "review"
 
     fun album(id: String) = "album/${Uri.encode(id)}"
+    fun person(id: String) = "person/${Uri.encode(id)}"
     fun collection(of: Collected) = "collection/${of.code()}"
 }
 
@@ -121,6 +128,13 @@ fun Screens() {
         }
         ofLibrary(Full.TAGS) { library, _ -> TagsScreen(library, onTag = { open(Full.collection(Collected.Tag(it))) }, onBack = { close(Full.TAGS) }) }
         ofLibrary(Full.TRASH) { library, _ -> TrashScreen(library, onBack = { close(Full.TRASH) }) }
+        ofLibrary(Full.PEOPLE) { library, _ ->
+            PeopleScreen(library, onPerson = { open(Full.person(it)) }, onReview = { open(Full.REVIEW) }, onBack = { close(Full.PEOPLE) })
+        }
+        ofLibrary(Full.PERSON) { library, entry ->
+            PersonScreen(library, entry.arguments?.getString("person").orEmpty(), onOpen = { all, one -> openItem(all, one, null) }, onBack = { close(Full.PERSON) })
+        }
+        ofLibrary(Full.REVIEW) { library, _ -> ReviewScreen(library, onPhoto = { openItem(listOf(it), it, null) }, onBack = { close(Full.REVIEW) }) }
         composable(Full.LOGIN) {
             LoginScreen(
                 onClose = { close(Full.LOGIN) },
