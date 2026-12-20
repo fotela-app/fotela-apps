@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="albums_no_server_title">Albums are on your server</string>
+    <string name="albums_no_server_detail">Albums, people, favourites and the trash are kept on your fotela server. Set up sync to see them here.</string>
+    <string name="albums_empty_title">No albums yet</string>
+    <string name="albums_empty_detail">Put photos together in an album, for a trip or a person.</string>
+    <string name="albums_new">New album</string>
+    <string name="albums_create">Create</string>
+    <string name="albums_title_label">Title</string>
+    <plurals name="albums_items">
+        <item quantity="one">%,d item</item>
+        <item quantity="other">%,d items</item>
+    </plurals>
+
+    <string name="album_summary">%1$s · %2$s</string>
+    <string name="album_span">%1$s – %2$s</string>
+    <string name="album_rename">Rename</string>
+    <string name="album_rename_title">Rename album</string>
+    <string name="album_delete">Delete album</string>
+    <string name="album_delete_title">Delete this album?</string>
+    <string name="album_delete_detail">The photos stay in the library.</string>
+    <string name="album_remove">Remove from album</string>
+    <string name="album_empty_title">No photos in this album yet</string>
+    <string name="album_empty_detail">Select photos on the Photos tab and press Album.</string>
+    <string name="album_gone">This album is no longer there.</string>
+
+    <string name="collection_favourites_empty_title">No favourites yet</string>
+    <string name="collection_favourites_empty_detail">Press the heart on a photo to find it here.</string>
+    <string name="collection_undated_empty_title">Every photo has a date</string>
+    <string name="collection_tag_empty_title">No photos with this tag</string>
+    <string name="collection_month_empty_title">No photos in this month</string>
+
+    <string name="tags_empty_title">No tags yet</string>
+    <string name="tags_empty_detail">Select photos on the Photos tab and press Tag.</string>
+</resources>
