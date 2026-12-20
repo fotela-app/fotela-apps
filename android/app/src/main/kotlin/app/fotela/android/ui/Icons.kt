@@ -55,6 +55,11 @@ object Icons {
     val People = icon("people", circle(7.5, 7.0, 2.8), "M2 16.5c.8-3 2.8-4.5 5.5-4.5s4.7 1.5 5.5 4.5M13 4.5a2.8 2.8 0 0 1 0 5M15 12.3c1.6.7 2.6 2.1 3 4.2")
     val Copy = icon("copy", rect(7.0, 7.0, 10.0, 10.0, 2.0), "M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2")
     val Large = icon("large", "M12 3.5h4.5V8M8 16.5H3.5V12M16.5 3.5l-5 5M3.5 16.5l5-5")
+    val Server = icon("server", rect(3.0, 3.5, 14.0, 5.5, 1.5), rect(3.0, 11.0, 14.0, 5.5, 1.5), "M6 6.2v.01M6 13.7v.01")
+    val Devices = icon("devices", "M12 14.5H2.5M4 12V5.5A1.5 1.5 0 0 1 5.5 4h8A1.5 1.5 0 0 1 15 5.5M14 8h3a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z")
+    val Key = icon("key", circle(6.5, 13.5, 3.5), "M9 11l7.5-7.5M13.5 6.5l2.5 2.5")
+    val LogOut = icon("log out", "M8 3.5H5A1.5 1.5 0 0 0 3.5 5v10A1.5 1.5 0 0 0 5 16.5h3M8.5 10H17M13.5 6.5L17 10l-3.5 3.5", mirrored = true)
+    val Processor = icon("processor", rect(5.5, 5.5, 9.0, 9.0, 1.5), "M8 5.5V3M12 5.5V3M8 17v-2.5M12 17v-2.5M5.5 8H3M5.5 12H3M17 8h-2.5M17 12h-2.5")
     val CloudBad = icon("cloud bad", CLOUD, "M10 8.5v3M10 13.3v.01")
 
     private const val HEART = "M10 16.8S3.2 12.7 3.2 8.1A3.6 3.6 0 0 1 10 6.4a3.6 3.6 0 0 1 6.8 1.7c0 4.6-6.8 8.7-6.8 8.7z"

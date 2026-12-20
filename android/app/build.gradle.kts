@@ -89,6 +89,8 @@ dependencies {
 abstract class LibraryLicences @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
     @get:Input abstract val root: Property<ResolvedComponentResult>
     @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY) abstract val script: ConfigurableFileCollection
+    /** The app's own licence, and the permission added to it. */
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY) abstract val own: ConfigurableFileCollection
     @get:Internal abstract val gradleHome: DirectoryProperty
     @get:OutputDirectory abstract val assets: DirectoryProperty
 
@@ -107,6 +109,7 @@ abstract class LibraryLicences @Inject constructor(private val exec: ExecOperati
         )
         val file = assets.file("licences/android-libraries.txt").get().asFile
         file.parentFile.mkdirs()
+        own.forEach { it.copyTo(file.resolveSibling("${it.name}.txt"), overwrite = true) }
         file.outputStream().use { out ->
             exec.exec {
                 commandLine("python3", "-I", script.files.first().path, list.path, gradleHome.get().asFile.path)
@@ -119,6 +122,7 @@ abstract class LibraryLicences @Inject constructor(private val exec: ExecOperati
 val libraryLicences = tasks.register<LibraryLicences>("libraryLicences") {
     root = configurations.named("releaseRuntimeClasspath").flatMap { it.incoming.resolutionResult.rootComponent }
     script.from(rootProject.file("../scripts/android-licences.py"), rootProject.file("../scripts/libffi.txt"), rootProject.file("../deny.toml"))
+    own.from(rootProject.file("../LICENSE"), rootProject.file("../APP-STORE-PERMISSION"))
     gradleHome = gradle.gradleUserHomeDir
 }
 

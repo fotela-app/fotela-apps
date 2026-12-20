@@ -36,10 +36,20 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- fotela://sign-in#…, the QR code a browser shows to be signed in by this phone. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="sign-in"
+                    android:scheme="fotela" />
             </intent-filter>
         </activity>
         <!-- Originals fetched from the server to be given to another app, and nothing else. -->

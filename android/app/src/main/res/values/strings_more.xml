@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- More: who is logged in, the library shown, the server, and logging out. -->
+<resources>
+    <string name="administrator">Administrator</string>
+    <string name="member">Member</string>
+    <string name="change_your_name">Change your name</string>
+    <string name="showing">Showing</string>
+    <string name="account">Account</string>
+    <string name="server">Server</string>
+    <string name="devices">Devices</string>
+    <string name="new_password">New password</string>
+    <string name="about">About fotela</string>
+    <string name="log_out">Log out of this phone</string>
+    <string name="log_out_question">Log out of this phone?</string>
+    <string name="log_out_detail">Nothing more is sent to the server. The photos on this phone and on the server stay.</string>
+    <string name="log_out_yes">Log out</string>
+</resources>

@@ -19,10 +19,21 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import app.fotela.account.Account
 import app.fotela.android.app
 import app.fotela.android.data.Library
 import app.fotela.android.data.PhonePhoto
 import app.fotela.android.data.ServerAccount
+import app.fotela.android.ui.account.AboutScreen
+import app.fotela.android.ui.account.DevicesScreen
+import app.fotela.android.ui.account.Licence
+import app.fotela.android.ui.account.LicenceScreen
+import app.fotela.android.ui.account.NewPasswordScreen
+import app.fotela.android.ui.account.OpenedLink
+import app.fotela.android.ui.account.OwnNameScreen
+import app.fotela.android.ui.account.ServerScreen
+import app.fotela.android.ui.account.SignInScreen
+import app.fotela.android.ui.account.Signer
 import app.fotela.android.ui.albums.AlbumScreen
 import app.fotela.android.ui.albums.Collected
 import app.fotela.android.ui.albums.CollectionScreen
@@ -70,9 +81,36 @@ fun rememberServerAccount(): ServerAccount? {
     return remember(state) { libraries.account(state) }
 }
 
+/** The login of this phone, as the phone keeps it; null while logged out. */
+@Composable
+private fun rememberThisPhone(): Account? {
+    val who by LocalContext.current.app.session.who.collectAsStateWithLifecycle()
+    return who?.account
+}
+
+/** Whom a browser is signed in as from this phone; null until it was read. */
+@Composable
+private fun rememberSigner(): Signer? {
+    val app = LocalContext.current.app
+    val who by app.session.who.collectAsStateWithLifecycle()
+    val state by app.libraries.state.collectAsStateWithLifecycle()
+    val now = who ?: return null
+    val account = now.account ?: return Signer.Nobody
+    if (now.needsLogin) return Signer.NeedsLogin
+    val client = state.client ?: return null
+    return remember(client, account) { Signer.Person(client, account.login) }
+}
+
 /** The screens that cover the whole window, the four places' bar included. */
 object Full {
     const val HOME = "home"
+    const val SIGN_IN = "sign-in"
+    const val OWN_NAME = "own-name"
+    const val PASSWORD = "password"
+    const val DEVICES = "devices"
+    const val SERVER = "server"
+    const val ABOUT = "about"
+    const val LICENCE = "licence/{which}"
     const val LOGIN = "login"
     const val LOGIN_AGAIN = "login-again"
     const val SETUP = "setup"
@@ -103,6 +141,7 @@ object Full {
     const val SHOWN_TO = "album/{album}/shown-to"
     const val WAITING = "album/{album}/waiting"
 
+    fun licence(which: Licence) = "licence/${which.name}"
     fun album(id: String) = "album/${Uri.encode(id)}"
     fun person(id: String) = "person/${Uri.encode(id)}"
     fun whoIs(person: String) = "${person(person)}/who"
@@ -136,7 +175,7 @@ private class OpenedPhotos : ViewModel() {
  * opens inside a place, under the bar, belongs to [Home].
  */
 @Composable
-fun Screens() {
+fun Screens(link: OpenedLink) {
     val nav = rememberNavController()
     // Of the activity, not of a screen: the list is too long for a route's arguments.
     val opened = viewModel { OpenedPhotos() }
@@ -256,6 +295,19 @@ fun Screens() {
         ofAccount(Full.ACCESS) { account, entry ->
             LibraryAccessScreen(account, entry.arguments?.getString("library").orEmpty(), onAlbum = { open(Full.album(it)) }, onBack = { close(Full.ACCESS) })
         }
+        composable(Full.SIGN_IN) {
+            val opened = link.opened
+            // Gone after Android ended the app: the code is in no saved state.
+            if (opened == null) LaunchedEffect(Unit) { close(Full.SIGN_IN) } else SignInScreen(opened, rememberSigner(), onClose = { link.close(); close(Full.SIGN_IN) })
+        }
+        ofAccount(Full.OWN_NAME) { account, _ -> OwnNameScreen(account, onDone = { close(Full.OWN_NAME) }) }
+        ofAccount(Full.PASSWORD) { account, _ -> NewPasswordScreen(account, rememberThisPhone()?.login.orEmpty(), onDone = { close(Full.PASSWORD) }) }
+        ofAccount(Full.DEVICES) { account, _ -> DevicesScreen(account, rememberThisPhone()?.deviceId.orEmpty(), onBack = { close(Full.DEVICES) }) }
+        ofAccount(Full.SERVER) { account, _ -> ServerScreen(account, onBack = { close(Full.SERVER) }) }
+        composable(Full.ABOUT) { AboutScreen(onLicence = { open(Full.licence(it)) }, onBack = { close(Full.ABOUT) }) }
+        composable(Full.LICENCE) { entry ->
+            LicenceScreen(Licence.entries.find { it.name == entry.arguments?.getString("which") } ?: Licence.App, onBack = { close(Full.LICENCE) })
+        }
         composable(Full.LOGIN) {
             LoginScreen(
                 onClose = { close(Full.LOGIN) },
@@ -275,4 +327,5 @@ fun Screens() {
             NotSentScreen(onBack = { close(Full.NOT_SENT) }, onLogInAgain = { open(Full.LOGIN_AGAIN) }, onChoose = { open(Full.SETUP) })
         }
     }
+    LaunchedEffect(link.opened) { if (link.opened != null) nav.navigate(Full.SIGN_IN) { launchSingleTop = true } }
 }

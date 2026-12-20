@@ -197,7 +197,7 @@ class LibraryClient(
         }
     }
 
-    private suspend fun <T> asking(ask: suspend () -> T): T = try {
+    internal suspend fun <T> asking(ask: suspend () -> T): T = try {
         ask()
     } catch (e: ServerException) {
         if (e.needsLogin) onRefused(e.code)

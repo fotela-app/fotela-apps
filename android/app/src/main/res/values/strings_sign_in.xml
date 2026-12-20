@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Signing a browser in from this phone, and the screen lock before it. -->
+<resources>
+    <string name="owner_not_confirmed">Not confirmed.</string>
+    <string name="owner_no_screen_lock">This phone has no screen lock. Set one in Android’s settings first: it guards what this phone can do on your server.</string>
+
+    <string name="sign_in_title">Sign in on a browser</string>
+    <string name="sign_in_lock_title">Sign in on the browser</string>
+    <!-- The browser, its address, the login and the time. Keep the marks around the bold words. -->
+    <string name="sign_in_question">&lt;b>%1$s&lt;/b> at %2$s asks to sign in as &lt;b>%3$s&lt;/b>, at %4$s.</string>
+    <string name="sign_in_only_you">Only if you are signing in on that browser yourself. Never for someone who sent you a code.</string>
+    <string name="sign_in_which_number">Which number does the browser show?</string>
+    <string name="sign_in_number">The browser shows %1$d</string>
+    <string name="sign_in_not_me">Not me</string>
+
+    <string name="sign_in_finish">Done</string>
+    <string name="sign_in_done">Signed in</string>
+    <string name="sign_in_done_detail">You can go back to the browser.</string>
+    <string name="sign_in_refused">Refused</string>
+    <string name="sign_in_refused_detail">The browser was not signed in.</string>
+    <string name="sign_in_refused_late">This sign-in had already ended. The browser was not signed in.</string>
+    <string name="sign_in_wrong_number">That was not the number</string>
+    <string name="sign_in_start_again">The browser has to start again.</string>
+    <string name="sign_in_ended">This sign-in has ended</string>
+    <string name="sign_in_other_server">This code is for another server</string>
+    <string name="sign_in_other_server_detail">It is for %1$s. This phone signs in to %2$s.</string>
+    <string name="sign_in_no_link">Not a sign-in link</string>
+    <string name="sign_in_no_link_detail">This link is not one that a fotela page shows.</string>
+    <string name="sign_in_nobody">Set up sync on this phone first. A browser is signed in as the account this phone uses.</string>
+    <string name="sign_in_not_now">Not signed in</string>
+</resources>
