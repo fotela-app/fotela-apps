@@ -608,6 +608,9 @@ class FacesInPlaceTest {
         photo("b")
         show(listOf(item("a"), item("b")))
         until("the photo") { has("heart-a") }
+        // Turned away from before the answer is read, the photo leaves the question to the next one.
+        until("the state was asked for") { fake.asked.isNotEmpty() }
+        Thread.sleep(500)
         turnToNext()
         until("the next photo") { has("heart-b") }
         rule.waitForIdle()
