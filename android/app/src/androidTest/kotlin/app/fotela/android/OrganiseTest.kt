@@ -333,7 +333,7 @@ class OrganiseTest {
     }
 
     private fun shell(command: String) =
-        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use { it.copyTo(java.io.OutputStream.nullOutputStream()) }
+        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
 
     /** Windows of their own, such as a sheet, take the phone's setting and nothing given to the screen under them. */
     private fun looks(dark: Boolean, scale: Float, suffix: String) {

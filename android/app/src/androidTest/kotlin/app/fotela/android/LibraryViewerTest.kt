@@ -564,7 +564,7 @@ class LibraryViewerTest {
     // A run with the argument `night` (yes or no) has the phone in that mode first.
 
     private fun shell(command: String) {
-        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command).use { java.io.FileInputStream(it.fileDescriptor).copyTo(java.io.OutputStream.nullOutputStream()) }
+        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command).use { java.io.FileInputStream(it.fileDescriptor).readBytes() }
     }
 
     /** The phone's own font size, which dialogs and sheets follow; put back after. The screen is made again by it. */

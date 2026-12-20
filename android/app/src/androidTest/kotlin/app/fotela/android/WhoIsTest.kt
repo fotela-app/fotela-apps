@@ -24,6 +24,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -234,7 +235,7 @@ class WhoIsTest {
         people(PEOPLE_GARDEN, person("t1", "Beatrix T", 31, theMember("01J000000000000000000000M3", "Beatrix")), person("t2", "Cleo T", 4))
         open(fake.account(more = listOf(garden)))
         waitFor { !none("Link a person from another library") }
-        rule.onNodeWithText("Link a person from another library").performClick()
+        rule.onNodeWithText("Link a person from another library").performScrollTo().performClick()
         inDialog("Garden").performClick()
         assertTrue("those linked already are not offered", none("Beatrix T"))
         inDialog("Cleo T").performClick()
@@ -252,7 +253,7 @@ class WhoIsTest {
         people(PEOPLE_GARDEN, person("t1", "Ada T", 31, theMember("01J000000000000000000000M2", "Ada")))
         open(fake.account(more = listOf(garden)))
         waitFor { !none("Link a person from another library") }
-        rule.onNodeWithText("Link a person from another library").performClick()
+        rule.onNodeWithText("Link a person from another library").performScrollTo().performClick()
         inDialog("Garden").performClick()
         inDialog("No one there is left to link.").assertExists()
         assertTrue(fake.posted.isEmpty())
@@ -506,7 +507,7 @@ class WhoIsTest {
             which = 0; shoot("who-linked-$tag", "Ada W")
             rule.onNodeWithText("Account").performClick(); shoot("who-members-$tag", "Cleo")
             inDialog("Cancel").performClick()
-            rule.onNodeWithText("Link a person from another library").performClick(); shoot("who-library-$tag", "Library")
+            rule.onNodeWithText("Link a person from another library").performScrollTo().performClick(); shoot("who-library-$tag", "Library")
             inDialog("Garden").performClick(); shoot("who-elsewhere-$tag", "Beatrix T")
             inDialog("Cancel").performClick()
             which = 5; shoot("person-line-$tag", "Ada · Your daughter · No account")

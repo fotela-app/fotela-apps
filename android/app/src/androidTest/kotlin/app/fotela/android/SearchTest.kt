@@ -422,8 +422,11 @@ class SearchTest {
         found(results("a"))
         show()
         searchFor("cake")
+        val before = searches().size
+        rule.runOnUiThread { model.setFrom("2026-10-02") }
+        until("the first date is asked for") { searches().size == before + 1 && model.shown }
         val asked = searches().size
-        rule.runOnUiThread { model.setFrom("2026-10-02"); model.setTo("2026-10-01") }
+        rule.runOnUiThread { model.setTo("2026-10-01") }
         until("it is said") { has(string(R.string.search_backwards)) }
         node(string(R.string.search_describe)).assertDoesNotExist()
         Thread.sleep(800)

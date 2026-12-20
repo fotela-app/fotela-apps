@@ -798,7 +798,7 @@ class FacesInPlaceTest {
     // ---- the screens, as pictures for a person to look at: written to /data/local/tmp/shots-13
 
     private fun shell(command: String) {
-        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command).use { java.io.FileInputStream(it.fileDescriptor).copyTo(java.io.OutputStream.nullOutputStream()) }
+        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command).use { java.io.FileInputStream(it.fileDescriptor).readBytes() }
     }
 
     private fun shoot(name: String) {

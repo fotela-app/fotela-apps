@@ -253,6 +253,7 @@ class AlbumsTest {
         show { AlbumsScreen(server.library(), {}, { opened += it }, {}, images) }
         described(text(R.string.albums_new))
         rule.onNodeWithContentDescription(text(R.string.albums_new)).performClick()
+        keyboardUp()
         rule.onNode(hasSetTextAction()).performTextInput("Holiday")
         rule.onNodeWithText(text(R.string.albums_create)).performClick()
         shown(context.getString(R.string.server_refused, "title taken"))

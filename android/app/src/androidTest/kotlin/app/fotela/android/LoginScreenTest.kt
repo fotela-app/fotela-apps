@@ -10,6 +10,7 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -101,7 +102,7 @@ class LoginScreenTest {
     fun a_login_that_works_calls_on_done_once_and_leaves_the_account() {
         show()
         fill()
-        screen.onNodeWithText("Log in").performClick()
+        screen.onNodeWithText("Log in").performScrollTo().performClick()
         screen.waitUntil(10_000) { done.intValue > 0 }
         screen.waitForIdle()
         assertEquals(1, done.intValue)
@@ -113,7 +114,7 @@ class LoginScreenTest {
     fun a_wrong_password_shows_its_sentence_keeps_what_was_typed_and_loses_the_sentence_with_a_change() {
         show()
         fill(password = WRONG)
-        screen.onNodeWithText("Log in").performClick()
+        screen.onNodeWithText("Log in").performScrollTo().performClick()
         screen.waitUntil(10_000) { screen.onAllNodes(hasText("The login name or the password is wrong.")).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(0, done.intValue)
         assertNull(session.who.value?.account)
@@ -127,7 +128,7 @@ class LoginScreenTest {
     fun a_plain_http_address_on_the_internet_shows_the_rule_and_sends_nothing() {
         show()
         fill(address = "http://example.com")
-        screen.onNodeWithText("Log in").performClick()
+        screen.onNodeWithText("Log in").performScrollTo().performClick()
         screen.waitUntil(10_000) { screen.onAllNodes(hasText("only for an address on your own network", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(0, server.requestCount)
         assertEquals(0, done.intValue)
@@ -142,7 +143,7 @@ class LoginScreenTest {
         assertEquals(1, screen.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size)
         screen.onNodeWithText("Log in").assertIsNotEnabled()
         field("Password").performTextInput("right")
-        screen.onNodeWithText("Log in").performClick()
+        screen.onNodeWithText("Log in").performScrollTo().performClick()
         screen.waitUntil(10_000) { done.intValue > 0 }
         assertEquals(1, done.intValue)
         assertNotNull(session.who.value?.account)

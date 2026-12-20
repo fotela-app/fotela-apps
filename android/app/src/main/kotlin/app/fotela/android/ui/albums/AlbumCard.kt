@@ -192,7 +192,13 @@ internal fun TitleDialog(
         title = { Text(heading) },
         text = {
             OutlinedTextField(
-                text, { text = it; problem = null }, Modifier.fillMaxWidth().focusRequester(focus),
+                text,
+                {
+                    // A keyboard also calls when it only marks or unmarks a word, which answers nothing.
+                    if (it.text != text.text) problem = null
+                    text = it
+                },
+                Modifier.fillMaxWidth().focusRequester(focus),
                 label = { Text(stringResource(R.string.albums_title_label)) },
                 singleLine = true,
                 isError = problem != null,

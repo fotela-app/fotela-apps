@@ -8,7 +8,6 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.media.ExifInterface
 import android.net.Uri
-import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
 import android.view.InputDevice
@@ -100,6 +99,7 @@ import org.junit.runners.model.Statement
 class PhoneTimelineTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
+    private val phone = SharedPhotos("FotelaTimelineTest")
     private val zone = ZoneId.systemDefault()
     private val dates = Dates()
 
@@ -554,21 +554,14 @@ class PhoneTimelineTest {
         }
     }
 
-    /** The command line is split at spaces without quotes, so the rows are filtered here, not by a where. */
-    private fun rows() = shell("content query --uri content://media/external/file --projection _data:_size").lines().filter { "/FotelaTimelineTest/" in it }.joinToString("\n")
+    private fun rows() = phone.rows()
 
-    private fun scan() {
-        shell("content call --uri content://media --method scan_volume --arg external_primary")
-    }
+    private fun scan() = phone.scan()
+
+    private fun shell(command: String) = phone.shell(command)
 
     private fun grantPhotos() {
-        for (permission in listOf(
-            "android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VIDEO",
-            "android.permission.READ_MEDIA_VISUAL_USER_SELECTED", "android.permission.ACCESS_MEDIA_LOCATION",
-        )) instrumentation.uiAutomation.grantRuntimePermission(context.packageName, permission)
+        phone.allow()
+        phone.allowLocations()
     }
-
-    /** The command's whole output: the call returns before the command is done. */
-    private fun shell(command: String): String =
-        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use { it.readBytes().decodeToString() }
 }

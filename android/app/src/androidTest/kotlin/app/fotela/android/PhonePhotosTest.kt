@@ -2,7 +2,7 @@ package app.fotela.android
 
 import android.graphics.Bitmap
 import android.media.ExifInterface
-import android.os.ParcelFileDescriptor
+import android.os.Build
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import app.fotela.android.data.PhonePhoto
@@ -38,6 +38,7 @@ class PhonePhotosTest {
     private val photos = PhonePhotos(context)
     private val made = File(context.getExternalFilesDir(null), "photos-test").apply { mkdirs() }
     private val shared = "/sdcard/DCIM/FotelaTest"
+    private val phone = SharedPhotos("FotelaTest")
 
     @Before fun start() {
         shell("rm -rf $shared")
@@ -52,26 +53,28 @@ class PhonePhotosTest {
     @Test
     fun a_photo_is_listed_only_with_access_and_opens_only_with_the_location_permission() = runBlocking<Unit> {
         // A grant given before the test would hide what the app does without it.
-        assertFalse("the test needs the app to start without ACCESS_MEDIA_LOCATION, so uninstall the app first", photos.givesLocations())
+        // Before Android 10 there is no such permission, and every photo is given whole.
+        val asks = Build.VERSION.SDK_INT >= 29
+        assertEquals("the test needs the app to start without ACCESS_MEDIA_LOCATION, so uninstall the app first", !asks, photos.givesLocations())
         assertEquals("the test needs the app to start without access to photos, so uninstall the app first", PhotoAccess.None, photos.access())
         val first = write("a.jpg", 40, 20, "2001:02:03 12:00:00", orientation = ExifInterface.ORIENTATION_ROTATE_90)
         put("a.jpg")
         assertEquals(emptyList<PhonePhoto>(), photos.photos())
         assertEquals(emptyList<Any>(), photos.list())
 
-        grant("android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VIDEO", "android.permission.READ_MEDIA_VISUAL_USER_SELECTED")
+        phone.allow()
         assertEquals(PhotoAccess.All, photos.access())
         val listed = ours().single()
         assertEquals("a.jpg", listed.file.name)
         assertEquals("FotelaTest", listed.folderName)
 
-        try {
+        if (asks) try {
             photos.open(listed.file).close()
             fail("the photo opened without the location permission")
         } catch (_: OriginalsRefused) {
         }
 
-        grant("android.permission.ACCESS_MEDIA_LOCATION")
+        phone.allowLocations()
         assertTrue(photos.givesLocations())
         val bytes = photos.open(listed.file).use { it.readBytes() }
         assertArrayEquals("the bytes are not the file's own", first.readBytes(), bytes)
@@ -102,7 +105,7 @@ class PhonePhotosTest {
 
     @Test
     fun sizes_are_as_shown_the_date_is_the_exif_one_and_newest_is_first() = runBlocking<Unit> {
-        grant("android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VIDEO", "android.permission.READ_MEDIA_VISUAL_USER_SELECTED")
+        phone.allow()
         write("older.jpg", 40, 20, "2001:02:03 12:00:00", orientation = ExifInterface.ORIENTATION_ROTATE_90)
         write("newer.jpg", 30, 10, "2005:06:07 12:00:00")
         put("older.jpg")
@@ -170,12 +173,11 @@ class PhonePhotosTest {
         waitFor("$name to reach the MediaStore (cp said '$copied', the rows are '${rows()}')") { rows().lines().any { it.contains("/FotelaTest/$name,") && it.contains("_size=$size") } }
     }
 
-    /** The command line is split at spaces without quotes, so the rows are filtered here, not by a where. */
-    private fun rows() = shell("content query --uri content://media/external/file --projection _data:_size").lines().filter { "/FotelaTest/" in it }.joinToString("\n")
+    private fun rows() = phone.rows()
 
-    private fun scan() {
-        shell("content call --uri content://media --method scan_volume --arg external_primary")
-    }
+    private fun scan() = phone.scan()
+
+    private fun shell(command: String) = phone.shell(command)
 
     private fun waitFor(what: String, ready: suspend () -> Boolean) {
         val limit = System.currentTimeMillis() + 60_000
@@ -184,12 +186,4 @@ class PhonePhotosTest {
             Thread.sleep(250)
         }
     }
-
-    private fun grant(vararg permissions: String) {
-        for (permission in permissions) instrumentation.uiAutomation.grantRuntimePermission(context.packageName, permission)
-    }
-
-    /** The command's whole output: the call returns before the command is done. */
-    private fun shell(command: String): String =
-        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use { it.readBytes().decodeToString() }
 }

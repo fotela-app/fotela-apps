@@ -229,7 +229,7 @@ class AccountScreenTest {
         serve()
         show()
         waitFor("Account ends")
-        rule.onNodeWithText("Account ends").performClick()
+        rule.onNodeWithText("Account ends").performScrollTo().performClick()
         rule.onNodeWithText("In a week").performClick()
         until("the end is sent") { changes().size == 1 }
         val sent = changes()[0].getString("ends")
@@ -237,7 +237,7 @@ class AccountScreenTest {
         val day = Dates().short(Ends.day(sent)!!)
         until("the day is shown") { shows(day) }
 
-        rule.onNodeWithText("Account ends").performClick()
+        rule.onNodeWithText("Account ends").performScrollTo().performClick()
         inDialog("Never").performClick()
         until("never is sent") { changes().size == 2 }
         assertTrue(changes()[1].isNull("ends"))
@@ -251,7 +251,7 @@ class AccountScreenTest {
         serve()
         show()
         waitFor("Turn off account")
-        rule.onNodeWithText("Turn off account").performClick()
+        rule.onNodeWithText("Turn off account").performScrollTo().performClick()
         waitFor("Turn off Noor’s account?")
         assertTrue(shows("They are logged out everywhere and cannot log in until it is turned on again."))
         inDialog("Cancel").performClick()
@@ -259,12 +259,12 @@ class AccountScreenTest {
         assertEquals(0, changes().size)
         assertFalse(shows("Turn off Noor’s account?"))
 
-        rule.onNodeWithText("Turn off account").performClick()
+        rule.onNodeWithText("Turn off account").performScrollTo().performClick()
         inDialog("Turn off account").performClick()
         until("it is turned off") { changes().size == 1 }
         assertEquals(true, changes()[0].getBoolean("disabled"))
         waitFor("Turn on account")
-        rule.onNodeWithText("Turn on account").performClick()
+        rule.onNodeWithText("Turn on account").performScrollTo().performClick()
         until("it is turned on without a question") { changes().size == 2 }
         assertEquals(false, changes()[1].getBoolean("disabled"))
         assertFalse(shows("Turn off Noor’s account?"))
@@ -279,7 +279,7 @@ class AccountScreenTest {
         fake.onPost("$ACCOUNTS/a2/reset", """{"token":"$token","ends":"2026-12-20T18:40:00Z"}""")
         show()
         waitFor("Make a reset link")
-        rule.onNodeWithText("Make a reset link").performClick()
+        rule.onNodeWithText("Make a reset link").performScrollTo().performClick()
         waitFor("Make a reset link for Noor?")
         assertTrue(shows("It works once, for 24 hours. Their password keeps working until it is used."))
         inDialog("Make a reset link").performClick()
@@ -328,7 +328,7 @@ class AccountScreenTest {
         serve()
         show()
         waitFor("Remove Noor…")
-        rule.onNodeWithText("Remove Noor…").performClick()
+        rule.onNodeWithText("Remove Noor…").performScrollTo().performClick()
         waitFor("Who gets Attic?")
         assertTrue(shows("Me (you)"))
         rule.onNodeWithText("Cleo").performClick()
@@ -352,7 +352,7 @@ class AccountScreenTest {
         serve()
         show()
         waitFor("Remove Noor…")
-        rule.onNodeWithText("Remove Noor…").performClick()
+        rule.onNodeWithText("Remove Noor…").performScrollTo().performClick()
         waitFor("Nobody can take it.")
         rule.onNodeWithText("Continue").assertIsNotEnabled()
         assertFalse(shows("Remove Noor?"))
@@ -383,7 +383,7 @@ class AccountScreenTest {
         assertEquals("a refused removal does not leave", 0, backs.get())
 
         fake.onPost("$ACCOUNTS/a2", """{"error":"bad"}""", 400)
-        rule.onNodeWithText("Turn off account").performClick()
+        rule.onNodeWithText("Turn off account").performScrollTo().performClick()
         inDialog("Turn off account").performClick()
         waitFor("The server did not accept this change.")
     }

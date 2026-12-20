@@ -129,7 +129,10 @@ class PhonePhotos(private val context: Context) : PhoneFiles {
             }
         }
         val resolver = context.contentResolver
-        resolver.registerContentObserver(MediaStore.Files.getContentUri("external"), true, observer)
+        // Android 9 tells of a new photo under its own kind alone, the later ones under the files as well.
+        for (kind in listOf(MediaStore.Files.getContentUri("external"), MediaStore.Images.Media.EXTERNAL_CONTENT_URI, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)) {
+            resolver.registerContentObserver(kind, true, observer)
+        }
         awaitClose { resolver.unregisterContentObserver(observer) }
     }
 
