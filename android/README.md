@@ -1,7 +1,7 @@
 # android
 
 The Android app: the phone's photos, sync to a fotela server (0.1.0 or newer), and the server's
-libraries to look at. Being built; not released. It will do what the iPhone app does
+libraries to look at. Being built; not released. It does what the iPhone app does
 (`ios/README.md`), with Android's own parts.
 
 Kotlin and Jetpack Compose, Android 9 and newer. Three modules:
@@ -39,6 +39,19 @@ From an emulator this computer is `10.0.2.2`: start the server with
 
 Every build reads the licence of each library that ships (`../scripts/android-licences.py`) and
 stops at one that is not on the list in `../deny.toml`.
+
+## Sending in the background
+
+`engine`'s `Runner` sends while anybody wants it: the open app, or one of Android's jobs
+(`app/.../background/`).
+
+- **A new photo** wakes a job by itself; another looks every hour for what that one missed. Both are
+  short and show no notification.
+- **Many older photos** are a transfer that goes on after the app is closed, with a notification that
+  can pause it: a user-initiated job on Android 14 and newer, a foreground service before.
+- **After a restart of the phone** both go on without the app being opened.
+- Doze and battery saver hold new photos back until they end; a transfer goes on in Doze.
+- When nothing reached the server for a day, or the server logged the phone out, a notification says so.
 
 ## Rules the code keeps
 
