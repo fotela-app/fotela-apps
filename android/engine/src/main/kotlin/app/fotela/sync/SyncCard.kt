@@ -47,6 +47,7 @@ fun syncCard(
     val waiting = status.waiting
     val run = status.progress
     val end = status.end
+    val held = run?.hold?.takeIf { waiting > 0 && it != Hold.Hot }
     return when {
         needsLogin -> SyncCard.Stopped(waiting)
         settings.paused -> SyncCard.Paused(waiting)
@@ -55,16 +56,15 @@ fun syncCard(
         settings.choice == null -> SyncCard.Choose
         !locations || end == End.OriginalsRefused -> SyncCard.NeedsLocations(waiting)
         !status.known -> SyncCard.Reading
-        status.unreachable != null -> SyncCard.Silent(status.unreachable.t, waiting)
+        // Nobody asks the server while something holds sending up.
+        status.unreachable != null && held == null -> SyncCard.Silent(status.unreachable.t, waiting)
         end == End.NoSpace -> SyncCard.NoSpace(waiting)
         end is End.Refused -> SyncCard.Refused((end.why as? app.fotela.server.ServerException)?.error ?: end.why.message, waiting)
-        run != null && waiting > 0 -> when (run.hold) {
-            null, Hold.Hot -> SyncCard.Sending(
-                left = waiting, done = run.done, atOnce = run.sending, sentBytes = run.sentBytes,
-                checking = run.sending == 0, hot = run.hold == Hold.Hot,
-            )
-            else -> SyncCard.Held(run.hold, waiting)
-        }
+        held != null -> SyncCard.Held(held, waiting)
+        run != null && waiting > 0 -> SyncCard.Sending(
+            left = waiting, done = run.done, atOnce = run.sending, sentBytes = run.sentBytes,
+            checking = run.sending == 0, hot = run.hold == Hold.Hot,
+        )
         status.failures.isNotEmpty() -> SyncCard.Failed(status.failures.size, status.lastReached)
         status.lastReached != null -> SyncCard.UpToDate(status.lastReached)
         else -> SyncCard.NothingYet

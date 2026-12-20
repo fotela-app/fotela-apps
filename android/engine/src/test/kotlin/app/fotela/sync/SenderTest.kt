@@ -10,6 +10,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import mockwebserver3.Dispatcher
@@ -199,6 +200,24 @@ class SenderTest {
             }
         }
         assertEquals(3, uploads.size)
+    }
+
+    @Test
+    fun `a server that was silent is not called so any more once something holds sending up`() {
+        phone.add("a")
+        web.close()
+        val hold = MutableStateFlow<Hold?>(null)
+        val sender = sender(hold = hold)
+        runBlocking {
+            withTimeout(30.seconds) {
+                val going = launch { sender.run("test") }
+                sender.progress.first { it.serverSilent }
+                hold.value = Hold.WaitingForWifi
+                val held = sender.progress.first { it.hold == Hold.WaitingForWifi }
+                assertEquals(false, held.serverSilent)
+                going.cancel()
+            }
+        }
     }
 
     @Test

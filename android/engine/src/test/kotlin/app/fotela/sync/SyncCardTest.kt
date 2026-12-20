@@ -44,6 +44,15 @@ class SyncCardTest {
     }
 
     @Test
+    fun `what holds sending up comes before a server that did not answer, which nobody asks meanwhile`() {
+        fun during(hold: Hold?) = card(fine.copy(waiting = 5, unreachable = event, progress = Progress(5, hold = hold)))
+        assertEquals(SyncCard.Held(Hold.WaitingForWifi, 5), during(Hold.WaitingForWifi))
+        assertEquals(SyncCard.Held(Hold.NoNetwork, 5), during(Hold.NoNetwork))
+        assertEquals(SyncCard.Silent(t, 5), during(null))
+        assertEquals(SyncCard.NoSpace(5), card(fine.copy(waiting = 5, end = End.NoSpace, progress = Progress(5, hold = Hold.WaitingForWifi))))
+    }
+
+    @Test
     fun `a failure is never hidden behind up to date`() {
         assertEquals(SyncCard.Failed(1, t), card(fine.copy(failures = listOf(event))))
         assertEquals(SyncCard.UpToDate(t), card())

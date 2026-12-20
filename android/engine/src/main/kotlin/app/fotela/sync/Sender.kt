@@ -130,7 +130,8 @@ class Sender(
         _progress.value = Progress()
         try {
             hold.distinctUntilChanged().transformLatest { held ->
-                _progress.update { it.copy(hold = held, sending = 0) }
+                // Whether the server answers is not known any more: nobody asks it while something holds.
+                _progress.update { it.copy(hold = held, sending = 0, serverSilent = false) }
                 if (held == null) emit(withContext(Dispatchers.IO) { sendAll(run) })
             }.first()
         } finally {
