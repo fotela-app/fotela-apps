@@ -55,7 +55,7 @@ data class SyncStatus(
     val known: Boolean = false,
     /** Photos chosen and not on the server, those that failed for good left out. */
     val waiting: Int = 0,
-    /** Those of [waiting] that the phone itself does not give out; counted while nothing is sent. */
+    /** Those of [waiting] that the phone itself does not give out; counted while no run counts. */
     val unreadable: Int = 0,
     /** The run under way; null when nothing is being sent. */
     val progress: Progress? = null,
@@ -74,7 +74,7 @@ data class SyncStatus(
     val serverAssets: Map<String, String> = emptyMap(),
 ) {
     /** Photos wait and the last run did not come to an end with them: worth going on without the app. */
-    val unsent get() = waiting > 0 && (end == null || end == End.NoSpace || end is End.Broken)
+    val unsent get() = waiting > unreadable && (end == null || end == End.NoSpace || end is End.Broken)
 }
 
 /**
@@ -158,7 +158,19 @@ class Sync(
         check(server)
         val sender = Sender(files, server, choice, log, unfinished, hold)
         val show = launch {
-            launch { sender.progress.collect { now -> _status.update { it.copy(progress = now, waiting = now.waiting, unreadable = 0, end = null) } } }
+            launch {
+                var held = false
+                sender.progress.collect { now ->
+                    _status.update {
+                        if (now.counted) it.copy(progress = now, waiting = now.waiting, unreadable = 0, end = null)
+                        else it.copy(progress = now, end = null)
+                    }
+                    if (now.hold != null && !held) launch { read() }
+                    held = now.hold != null
+                }
+            }
+            // A held run looks at nothing, and may be held for days.
+            launch { changes.collect { if (_status.value.progress?.hold != null) read() } }
             // The marks on the photos follow the run, at a pace that does not slow it.
             while (true) {
                 delay(MARKS_EVERY)
@@ -273,9 +285,9 @@ class Sync(
                 val onServer = ledger.filesOnServer().toSet()
                 val assets = ledger.serverAssets()
                 _status.update {
+                    val now = left?.takeIf { _ -> it.progress?.counted != true }
                     it.copy(
-                        known = true, waiting = if (it.progress == null && left != null) left.size else it.waiting,
-                        unreadable = if (it.progress == null && left != null) shut else it.unreadable,
+                        known = true, waiting = now?.size ?: it.waiting, unreadable = if (now != null) shut else it.unreadable,
                         failures = failures, lastReached = ledger.lastReached(), unreachable = ledger.unreachable(),
                         onServer = onServer, serverAssets = assets,
                     )

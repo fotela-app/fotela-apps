@@ -71,7 +71,7 @@ sealed interface End {
 
 /** A run as it goes, for the screen and the notification. */
 data class Progress(
-    /** Files still to be sent or checked. */
+    /** Files still to be sent or checked, once [counted]. */
     val waiting: Int = 0,
     /** Uploads going now. */
     val sending: Int = 0,
@@ -81,6 +81,8 @@ data class Progress(
     val hold: Hold? = null,
     /** The server does not answer; it is asked again every half minute. */
     val serverSilent: Boolean = false,
+    /** False before the first look at the phone, and while something holds: new photos are not seen then. */
+    val counted: Boolean = false,
 )
 
 /**
@@ -140,7 +142,7 @@ class Sender(
         try {
             hold.distinctUntilChanged().transformLatest { held ->
                 // Whether the server answers is not known any more: nobody asks it while something holds.
-                _progress.update { it.copy(hold = held, sending = 0, serverSilent = false) }
+                _progress.update { it.copy(hold = held, sending = 0, serverSilent = false, counted = false) }
                 if (held == null) emit(withContext(Dispatchers.IO) { sendAll(run) })
             }.first()
         } finally {
@@ -164,7 +166,7 @@ class Sender(
         val chosen = files.list().filter(choice::wants).associateBy { it.key }
         val wanted = ledger.wantedAmong(chosen.keys.toList()).filter { it !in run.givenUp }
         unfinished.keepOnly(wanted.toSet())
-        _progress.update { it.copy(waiting = wanted.size) }
+        _progress.update { it.copy(waiting = wanted.size, counted = true) }
         if (wanted.isEmpty()) return End.Done(run.givenUp.size)
 
         // A round is short, so a photo taken meanwhile is sent in the next one.

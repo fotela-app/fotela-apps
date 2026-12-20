@@ -72,10 +72,13 @@ class SyncTroubleTest {
         assertEquals(emptyList<Throwable>(), uncaught)
     }
 
+    private val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val hold = MutableStateFlow<Hold?>(null)
+
     private fun sync(files: PhoneFiles = phone) = Sync(
-        files, MutableSharedFlow(),
+        files, changes,
         MutableStateFlow(SyncSettings(SyncChoice("family", Instant.EPOCH, true, setOf("Camera")))),
-        MutableStateFlow(Server.at("http://127.0.0.1:${web.port}", "fd1_test")), MutableStateFlow(null),
+        MutableStateFlow(Server.at("http://127.0.0.1:${web.port}", "fd1_test")), hold,
         log, Unfinished(File(folder.root, "unfinished")), onRefused = { refused.incrementAndGet() },
         lookAgain = 50.milliseconds, tryAgain = 100.milliseconds,
     ).also { app.launch { it.keepSending { "app" } } }
@@ -144,6 +147,24 @@ class SyncTroubleTest {
         runBlocking { withTimeout(10.seconds) { while (web.requestCount < before + 3) delay(20.milliseconds) } }
         assertTrue(place.delete())
         sync.until("the server is away") { it.unreachable != null }
+    }
+
+    @Test
+    fun `photos taken while sending is held up are counted, and go when it ends`() {
+        phone.add("a")
+        val sync = sync()
+        sync.until("the first arrives") { it.onServer.size == 1 && it.progress == null && it.waiting == 0 }
+        hold.value = Hold.WaitingForWifi
+        val settings = SyncSettings(SyncChoice("family", Instant.EPOCH, true, setOf("Camera")))
+        for (n in 1..2) {
+            phone.add("b$n")
+            changes.tryEmit(Unit)
+            val status = sync.until("$n wait") { it.progress?.hold != null && it.waiting == n }
+            assertEquals(SyncCard.Held(Hold.WaitingForWifi, n), syncCard(status, settings, false, PhotoAccess.All, true))
+            assertTrue("to go on with while the app is closed", status.unsent)
+        }
+        hold.value = null
+        sync.until("they arrive") { it.onServer.size == 3 && it.waiting == 0 }
     }
 
     private companion object {
