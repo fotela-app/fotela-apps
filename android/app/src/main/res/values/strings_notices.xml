@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notice_channel_sending">Sending photos</string>
+    <string name="notice_channel_attention">Sync needs you</string>
+    <plurals name="notice_sending">
+        <item quantity="one">Sending %1$s photo</item>
+        <item quantity="other">Sending %1$s photos</item>
+    </plurals>
+    <string name="notice_done_of">%1$s of %2$s done · %3$s</string>
+    <string name="notice_pause">Pause</string>
+    <string name="notice_open">Open fotela to go on sending</string>
+    <string name="notice_open_button">Open</string>
+    <string name="notice_since_yesterday">Nothing sent since yesterday.</string>
+    <string name="notice_since">Nothing sent since %1$s.</string>
+    <plurals name="notice_photos_left">
+        <item quantity="one">%1$s photo left.</item>
+        <item quantity="other">%1$s photos left.</item>
+    </plurals>
+    <string name="notice_no_access">It may no longer see your photos.</string>
+    <string name="notice_logged_out">This phone was logged out.</string>
+    <plurals name="notice_photos_waiting">
+        <item quantity="one">%1$s photo is waiting.</item>
+        <item quantity="other">%1$s photos are waiting.</item>
+    </plurals>
+
+    <string name="sync_notices_off">Notifications are off</string>
+    <string name="sync_notices_off_detail">fotela can’t tell you when sync stops.</string>
+    <string name="sync_notices_turn_on">Turn on</string>
+    <string name="sync_background">Sync in the background</string>
+    <string name="sync_background_detail">Off: only while the app is open</string>
+    <string name="sync_no_limits">No battery limits</string>
+    <string name="sync_no_limits_detail">Off: Android may hold sync back</string>
+    <string name="setup_asks_notices">Android asks next whether fotela may show a notification while it sends.</string>
+</resources>

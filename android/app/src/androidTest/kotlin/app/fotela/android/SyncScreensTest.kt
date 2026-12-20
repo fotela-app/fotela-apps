@@ -8,6 +8,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsDisplayed
+import app.fotela.android.data.PhoneSays
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -73,9 +77,9 @@ class SyncScreensTest {
         SyncCard.NothingYet -> Shown("Nothing synced yet", "Photos go to Family")
         SyncCard.Reading -> Shown("Looking at your photos", "")
         is SyncCard.Sending -> when {
-            card.hot -> Shown("1,204 photos left", "The phone is hot: sending waits until it cools")
-            card.checking -> Shown("1,204 photos left", "Checking with the server")
-            else -> Shown("1,204 photos left", "Sending 3 at a time · 42 MB sent")
+            card.hot -> Shown("340 photos left", "The phone is hot: sending waits until it cools")
+            card.checking -> Shown("340 photos left", "Checking with the server")
+            else -> Shown("340 photos left", "Sending 3 at a time · 42 MB sent")
         }
         is SyncCard.Held -> when (card.by) {
             Hold.WaitingForWifi -> Shown("Waiting for Wi-Fi", "6 waiting · mobile data is off")
@@ -86,8 +90,8 @@ class SyncScreensTest {
         is SyncCard.Silent -> Shown("Server not answering", "Since ${DateFormat.getTimeFormat(screen.activity).format(Date.from(since))} · 6 waiting")
         is SyncCard.NoSpace -> Shown("The server is full", "6 waiting · it needs more space", "Send what’s missing", "send missing")
         is SyncCard.Refused -> Shown("The server refuses photos", card.why ?: "The server did not say why.", "Send what’s missing", "send missing")
-        is SyncCard.Paused -> Shown("Sync paused", "214 waiting", "Resume sync", "resume")
-        is SyncCard.Stopped -> Shown("Sync has stopped", "This phone was logged out · 214 waiting", "Log in again", "log in again")
+        is SyncCard.Paused -> Shown("Sync paused", "57 waiting", "Resume sync", "resume")
+        is SyncCard.Stopped -> Shown("Sync has stopped", "This phone was logged out · 57 waiting", "Log in again", "log in again")
         is SyncCard.Failed -> Shown("2 photos failed", "The rest are up to date", "See what failed", "see failed")
         SyncCard.Choose -> Shown("Choose what to sync", "Everything, or only photos from now on", "Choose…", "choose")
         SyncCard.AskAccess -> Shown("Allow access to photos", "fotela needs it to copy them to your server", "Allow", "allow")
@@ -99,14 +103,16 @@ class SyncScreensTest {
     }
 
     private fun sending(checking: Boolean = false, hot: Boolean = false) =
-        SyncCard.Sending(left = 1204, done = 11276, atOnce = if (checking) 0 else 3, sentBytes = 42_000_000, checking = checking, hot = hot)
+        SyncCard.Sending(left = 340, done = 1660, atOnce = if (checking) 0 else 3, sentBytes = 42_000_000, checking = checking, hot = hot)
+
+    private val fine = PhoneSays.State(notices = true, unlimited = false)
 
     private val cards = listOf(
         SyncCard.UpToDate(long), SyncCard.NothingYet, SyncCard.Reading,
         sending(), sending(checking = true), sending(hot = true),
         SyncCard.Held(Hold.WaitingForWifi, 6), SyncCard.Held(Hold.NoNetwork, 6), SyncCard.Held(Hold.BatterySaver, 6),
         SyncCard.Silent(since, 6), SyncCard.NoSpace(6), SyncCard.Refused("The quota is used up.", 6), SyncCard.Refused(null, 6),
-        SyncCard.Paused(214), SyncCard.Stopped(214), SyncCard.Failed(2, null), SyncCard.Choose,
+        SyncCard.Paused(57), SyncCard.Stopped(57), SyncCard.Failed(2, null), SyncCard.Choose,
         SyncCard.AskAccess, SyncCard.NoAccess, SyncCard.NeedsLocations(0),
     )
 
@@ -135,7 +141,7 @@ class SyncScreensTest {
     @Test
     fun a_sending_card_shows_how_much_is_done() {
         show { SyncCardView(sending(), "Family", actions) }
-        screen.onNodeWithText("11,276 of 12,480 done").assertIsDisplayed()
+        screen.onNodeWithText("1,660 of 2,000 done").assertIsDisplayed()
     }
 
     private val camera = PhoneFolder("1", "Camera", 120)
@@ -145,7 +151,7 @@ class SyncScreensTest {
     @Test
     fun setup_keeps_from_now_on_and_one_folder_less() {
         var kept: Pair<Boolean, Set<String>>? = null
-        show { SetupPage("Family", "photos.example", listOf(camera, shots, other), PhotoAccess.All, {}, {}) { e, f -> kept = e to f } }
+        show { SetupPage("Family", "photos.example", listOf(camera, shots, other), PhotoAccess.All, false, {}, {}) { e, f -> kept = e to f } }
         screen.onNodeWithText("Start sync").assertIsEnabled()
         screen.onNodeWithText("Only photos taken from now on").performClick()
         screen.onNodeWithText("Screenshots").performClick()
@@ -156,7 +162,7 @@ class SyncScreensTest {
     @Test
     fun setup_starts_with_everything_and_the_usual_folders() {
         var kept: Pair<Boolean, Set<String>>? = null
-        show { SetupPage("Family", "photos.example", listOf(camera, shots, other), PhotoAccess.All, {}, {}) { e, f -> kept = e to f } }
+        show { SetupPage("Family", "photos.example", listOf(camera, shots, other), PhotoAccess.All, false, {}, {}) { e, f -> kept = e to f } }
         screen.onNodeWithText("Start sync").performClick()
         assertEquals(true to setOf("1", "2"), kept)
     }
@@ -164,7 +170,7 @@ class SyncScreensTest {
     @Test
     fun start_sync_waits_for_access_and_for_a_folder() {
         var access by mutableStateOf(PhotoAccess.NotAsked)
-        show { SetupPage("Family", "photos.example", if (access == PhotoAccess.All) listOf(camera) else null, access, { access = PhotoAccess.All }, {}) { _, _ -> } }
+        show { SetupPage("Family", "photos.example", if (access == PhotoAccess.All) listOf(camera) else null, access, false, { access = PhotoAccess.All }, {}) { _, _ -> } }
         screen.onNodeWithText("fotela asks for your photos first").assertIsDisplayed()
         screen.onNodeWithText("Start sync").assertIsNotEnabled()
         screen.onNodeWithText("Allow").performClick()
@@ -177,7 +183,7 @@ class SyncScreensTest {
     fun not_now_leaves_setup_without_starting() {
         var left = 0
         var started = 0
-        show { SetupPage("Family", "photos.example", listOf(camera), PhotoAccess.All, {}, { left++ }) { _, _ -> started++ } }
+        show { SetupPage("Family", "photos.example", listOf(camera), PhotoAccess.All, false, {}, { left++ }) { _, _ -> started++ } }
         screen.onNodeWithText("Not now").performClick()
         assertEquals(1, left)
         assertEquals(0, started)
@@ -189,8 +195,8 @@ class SyncScreensTest {
         show {
             val card = syncCard(SyncStatus(known = true, lastReached = long), settings, false, PhotoAccess.All, true)
             SyncPage(
-                card, settings, "family", "Family", listOf("Camera"), listOf(SendTarget("family", "Family")), 0, 0,
-                SyncCardActions({}, { settings = settings.copy(paused = false) }, {}, {}, {}, {}),
+                card, settings, "family", "Family", listOf("Camera"), listOf(SendTarget("family", "Family")), 0, 0, fine,
+                SyncCardActions({}, { settings = settings.copy(paused = false) }, {}, {}, {}, {}), {}, {},
                 { how -> settings = how(settings) }, {}, {}, {}, {},
             )
         }
@@ -205,11 +211,49 @@ class SyncScreensTest {
     }
 
     @Test
+    fun sync_warns_while_notifications_are_off_and_the_switches_show_what_android_says() {
+        var says by mutableStateOf(PhoneSays.State(notices = false, unlimited = false))
+        var settings by mutableStateOf(SyncSettings(choice = SyncChoice("family", since, true, setOf("1"))))
+        val asked = mutableListOf<Boolean>()
+        var turnedOn = 0
+        show {
+            SyncPage(
+                SyncCard.NothingYet, settings, "family", "Family", listOf("Camera"), null, 0, 0, says, actions,
+                { turnedOn++ }, { asked += it }, { how -> settings = how(settings) }, {}, {}, {}, {},
+            )
+        }
+        screen.onNodeWithText("Notifications are off").assertIsDisplayed()
+        screen.onNodeWithText("Turn on").performClick()
+        assertEquals(1, turnedOn)
+        // Refused in Android's question: the switch stays as Android has it.
+        screen.onNodeWithText("No battery limits").performClick()
+        assertEquals(listOf(true), asked)
+        screen.onNodeWithText("No battery limits").assertIsOff()
+        says = PhoneSays.State(notices = true, unlimited = true)
+        screen.waitForIdle()
+        screen.onNodeWithText("Notifications are off").assertDoesNotExist()
+        screen.onNodeWithText("No battery limits").assertIsOn()
+        screen.onNodeWithText("Sync in the background").assertIsOn().performClick()
+        assertFalse(settings.background)
+        screen.onNodeWithText("Sync in the background").assertIsOff()
+    }
+
+    @Test
+    fun setup_says_that_android_asks_about_notifications_only_where_it_does() {
+        var asks by mutableStateOf(true)
+        show { SetupPage("Family", "photos.example", listOf(camera), PhotoAccess.All, asks, {}, {}) { _, _ -> } }
+        screen.onNodeWithText("Android asks next whether fotela may show a notification while it sends.").performScrollTo().assertIsDisplayed()
+        asks = false
+        screen.waitForIdle()
+        screen.onNodeWithText("Android asks next whether fotela may show a notification while it sends.").assertDoesNotExist()
+    }
+
+    @Test
     fun choosing_from_now_on_again_moves_the_start_to_now() {
         var settings by mutableStateOf(SyncSettings(choice = SyncChoice("family", since, false, setOf("1"))))
         show {
             SyncPage(
-                SyncCard.NothingYet, settings, "family", "Family", listOf("Camera"), null, 0, 0, actions,
+                SyncCard.NothingYet, settings, "family", "Family", listOf("Camera"), null, 0, 0, fine, actions, {}, {},
                 { how -> settings = how(settings) }, {}, {}, {}, {},
             )
         }
@@ -224,7 +268,7 @@ class SyncScreensTest {
     fun the_library_row_is_disabled_while_the_server_does_not_answer() {
         val settings = SyncSettings(choice = SyncChoice("family", since, true, setOf("1")))
         show {
-            SyncPage(SyncCard.NothingYet, settings, "family", "Family", listOf("Camera"), null, 0, 2, actions, {}, {}, {}, {}, {})
+            SyncPage(SyncCard.NothingYet, settings, "family", "Family", listOf("Camera"), null, 0, 2, fine, actions, {}, {}, {}, {}, {}, {}, {})
         }
         screen.onNodeWithText("Into library").performClick()
         screen.onNodeWithText("Photos already sent stay where they are.").assertDoesNotExist()

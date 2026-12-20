@@ -56,7 +56,7 @@ class SyncTest {
         )
     }
 
-    private fun open() = app.launch { sync.keepSending("app") }
+    private fun open() = app.launch { sync.keepSending { "app" } }
 
     private suspend fun until(what: String, met: (SyncStatus) -> Boolean): SyncStatus = try {
         withTimeout(30.seconds) { sync.status.first(met) }

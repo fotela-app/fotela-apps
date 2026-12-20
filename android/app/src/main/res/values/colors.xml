@@ -2,4 +2,6 @@
 <resources>
     <!-- What is seen before the first screen is drawn: the background of the theme. -->
     <color name="background">#f6f5f2</color>
+    <!-- The mark on a notification. -->
+    <color name="notice">#2f5d50</color>
 </resources>

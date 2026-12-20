@@ -64,6 +64,8 @@ import app.fotela.android.ui.viewer.LibraryViewerScreen
 import app.fotela.android.ui.viewer.PhoneViewerScreen
 import uniffi.fotela_app_core.Album
 import uniffi.fotela_app_core.TimelineItem
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 
 /** The library [slug], or the one the Photos tab was last asked to show; null while there is none. */
 @Composable
@@ -170,12 +172,17 @@ private class OpenedPhotos : ViewModel() {
     var first = ""
 }
 
+/** Whether the notification that this phone was logged out was pressed, until that is answered. */
+class LoginNotice : ViewModel() {
+    var pressed by mutableStateOf(false)
+}
+
 /**
  * Everything the window shows: [Home] with its four places, and over it the [Full] screens. What
  * opens inside a place, under the bar, belongs to [Home].
  */
 @Composable
-fun Screens(link: OpenedLink) {
+fun Screens(link: OpenedLink, notice: LoginNotice) {
     val nav = rememberNavController()
     // Of the activity, not of a screen: the list is too long for a route's arguments.
     val opened = viewModel { OpenedPhotos() }
@@ -326,6 +333,14 @@ fun Screens(link: OpenedLink) {
         composable(Full.NOT_SENT) {
             NotSentScreen(onBack = { close(Full.NOT_SENT) }, onLogInAgain = { open(Full.LOGIN_AGAIN) }, onChoose = { open(Full.SETUP) })
         }
+    }
+    val app = LocalContext.current.app
+    LaunchedEffect(notice.pressed) {
+        if (!notice.pressed) return@LaunchedEffect
+        // The person may have logged in again before they pressed it.
+        val needed = app.session.who.filterNotNull().first().needsLogin
+        notice.pressed = false
+        if (needed) nav.navigate(Full.LOGIN_AGAIN) { launchSingleTop = true }
     }
     LaunchedEffect(link.opened) { if (link.opened != null) nav.navigate(Full.SIGN_IN) { launchSingleTop = true } }
 }

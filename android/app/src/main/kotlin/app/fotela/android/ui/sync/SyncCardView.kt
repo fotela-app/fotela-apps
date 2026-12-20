@@ -1,8 +1,10 @@
 package app.fotela.android.ui.sync
 
+import android.Manifest
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.os.Build
 import android.text.format.DateFormat
 import android.text.format.DateUtils
 import androidx.activity.ComponentActivity
@@ -31,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -229,3 +232,36 @@ internal fun rememberAllow(): () -> Unit {
         launcher.launch(PhonePhotos.toAsk())
     }
 }
+
+/**
+ * Asks for notifications where Android has a question for it, and calls [onAnswer] whatever the
+ * answer; at once where it has none. With [orSettings] the person is sent to Android's settings
+ * when it does not ask, or no longer does.
+ */
+@Composable
+internal fun rememberAskForNotices(orSettings: Boolean, onAnswer: () -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val app = context.app
+    val now = rememberUpdatedState(onAnswer)
+    val refusedBefore = remember { BooleanArray(1) }
+    fun explains() = Build.VERSION.SDK_INT >= 33 && context.activity()?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { given ->
+        app.says.read()
+        // Refused without Android having asked: it has stopped asking.
+        if (orSettings && !given && !refusedBefore[0] && !explains()) openNoticeSettings(context)
+        now.value()
+    }
+    return {
+        if (Build.VERSION.SDK_INT >= 33 && app.says.asksForNotices()) {
+            refusedBefore[0] = explains()
+            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            if (orSettings) openNoticeSettings(context)
+            now.value()
+        }
+    }
+}
+
+private fun openNoticeSettings(context: Context) = context.startActivity(
+    Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName),
+)

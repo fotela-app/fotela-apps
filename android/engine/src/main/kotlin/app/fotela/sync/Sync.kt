@@ -15,6 +15,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -54,6 +56,8 @@ data class SyncStatus(
     val progress: Progress? = null,
     /** How the last run ended, and null once another began. */
     val end: End? = null,
+    /** How many runs went to their end since the app's process began. */
+    val runs: Int = 0,
     /** The last failure of each file that has not reached the server since, newest first. */
     val failures: List<Event> = emptyList(),
     val lastReached: Instant? = null,
@@ -91,20 +95,26 @@ class Sync(
 
     /** Counts up when the person asks for a new start. */
     private val asked = MutableStateFlow(0)
+    private val looks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val reading = Mutex()
+
+    /** Has a [keepSending] that waits for something new look now. */
+    fun look() {
+        looks.tryEmit(Unit)
+    }
 
     /**
      * Sends what is waiting, and what comes after, until it is cancelled. Starts over when the
      * login or the choice changes, and does nothing while paused.
      */
-    suspend fun keepSending(who: String) {
+    suspend fun keepSending(who: () -> String) {
         val chosen = settings.map { it.choice to it.paused }.distinctUntilChanged()
         combine(server, chosen, asked) { server, (choice, paused), _ -> Triple(server, choice, paused) }
             .collectLatest { (server, choice, paused) ->
                 coroutineScope {
                     // Before the first look, or a photo taken just after it would be missed.
                     val changed = Channel<Unit>(Channel.CONFLATED)
-                    launch(start = CoroutineStart.UNDISPATCHED) { changes.collect { changed.trySend(Unit) } }
+                    launch(start = CoroutineStart.UNDISPATCHED) { merge(changes, looks).collect { changed.trySend(Unit) } }
                     read()
                     when {
                         server == null -> while (true) { changed.receive(); read() }
@@ -115,9 +125,9 @@ class Sync(
             }
     }
 
-    private suspend fun follow(who: String, server: Server, choice: SyncChoice, changed: Channel<Unit>): Nothing {
+    private suspend fun follow(who: () -> String, server: Server, choice: SyncChoice, changed: Channel<Unit>): Nothing {
         while (true) {
-            send(who, server, choice)
+            send(who(), server, choice)
             val ended = TimeSource.Monotonic.markNow()
             do {
                 val new = withTimeoutOrNull(lookAgain) { changed.receive() } != null
@@ -150,7 +160,7 @@ class Sync(
         try {
             val end = sender.run(who)
             if (end == End.LogInAgain) onRefused()
-            _status.update { it.copy(end = end) }
+            _status.update { it.copy(end = end, runs = it.runs + 1) }
             end
         } finally {
             show.cancel()

@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.os.Bundle
 import android.os.Parcel
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
@@ -49,8 +50,8 @@ class SignInTest {
 
     private fun link(origin: String = fake.server.base.toString().trimEnd('/')) = "fotela://sign-in#o=$origin&c=$code"
 
-    private fun asks(browser: String = firefox) =
-        fake.onPost(look, """{"browser":"$browser","address":"192.0.2.7","started":"2026-12-20T17:42:00Z","choices":[27,64,81]}""")
+    private fun asks(address: String = "192.0.2.7") =
+        fake.onPost(look, """{"browser":"$firefox","address":"$address","started":"2026-12-20T17:42:00Z","choices":[27,64,81]}""")
 
     private fun show(link: String = link(), signer: Signer? = Signer.Person(fake.account().client, "ada"), dark: Boolean = false, scale: Float = 1f) {
         val links = OpenedLink().apply { open(link) }
@@ -159,22 +160,33 @@ class SignInTest {
     }
 
     @Test
-    fun what_a_browser_calls_itself_is_shown_as_it_is() {
-        asks("<b>x</b> & Safari")
+    fun marks_in_what_the_server_says_are_shown_and_not_read() {
+        asks(address = "<b>192.0.2.7</b> &amp; more")
         show()
-        shown("Which number")
-        rule.onNodeWithText("<b>", substring = true).assertDoesNotExist()
+        shown("at <b>192.0.2.7</b> &amp; more asks to sign in")
     }
 
     @Test
-    fun turning_the_phone_keeps_the_answer_and_the_code_is_in_no_saved_state() {
+    fun turning_the_phone_asks_the_server_nothing_again_and_the_code_is_in_no_saved_state() {
+        // The activity's own content, since a rule's does not come back with a new activity.
+        val links = OpenedLink().apply { open(link()) }
+        val signer = Signer.Person(fake.account().client, "ada")
+        owner = Owner.NotConfirmed
         asks()
-        fake.onPost(approve)
-        show()
+        fun content(activity: ComponentActivity) = activity.setContent {
+            FotelaTheme { SignInScreen(links.opened!!, signer, onClose = {}, ownerCheck = { answer -> { asked++; answer(owner) } }) }
+        }
+        rule.activityRule.scenario.onActivity(::content)
         shown("Which number")
-        val saved = Bundle().also { out -> rule.runOnUiThread { InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(rule.activity, out) } }
+        rule.onNodeWithContentDescription("The browser shows 27").performClick()
+        shown("Not confirmed.")
+        val saved = Bundle()
+        rule.activityRule.scenario.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(it, saved) }
         val bytes = Parcel.obtain().run { writeBundle(saved); marshall().also { recycle() } }
         assertFalse(String(bytes, Charsets.UTF_16LE).contains(code) || String(bytes, Charsets.ISO_8859_1).contains(code))
+        rule.activityRule.scenario.recreate()
+        rule.activityRule.scenario.onActivity(::content)
+        shown("Not confirmed.")
         assertEquals(1, fake.posted.count { it.first == look })
     }
 

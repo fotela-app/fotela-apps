@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -63,6 +64,8 @@ fun SetupPage(
     host: String,
     folders: List<PhoneFolder>?,
     access: PhotoAccess,
+    /** Whether Android asks about notifications after "Start sync". */
+    asksForNotices: Boolean,
     onAllow: () -> Unit,
     onNotNow: () -> Unit,
     onStart: (everything: Boolean, folders: Set<String>) -> Unit,
@@ -116,6 +119,10 @@ fun SetupPage(
             if (!access.sees()) AsksForPhotos(onAllow) else FolderRows(all, picked, keepOne = false) { id ->
                 changed = if (id in picked) picked - id else picked + id
             }
+            if (asksForNotices) Text(
+                stringResource(R.string.setup_asks_notices), Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+                color = colours.muted, style = MaterialTheme.typography.bodyMedium,
+            )
         }
     }
 }
@@ -129,18 +136,21 @@ fun SetupScreen(onDone: () -> Unit, onNotNow: () -> Unit) {
     val folders = rememberFolders()
     val allow = rememberAllow()
     val scope = rememberCoroutineScope()
+    // Without notifications all of it works as well; Sync says that they are off.
+    val asks = remember { app.says.asksForNotices() }
+    val ask = rememberAskForNotices(orSettings = false, onDone)
     val account = who?.account
     SetupPage(
         library = account?.libraryName.orEmpty(),
         host = account?.server?.toUri()?.host.orEmpty(),
-        folders = folders, access = permission.access, onAllow = allow, onNotNow = onNotNow,
+        folders = folders, access = permission.access, asksForNotices = asks, onAllow = allow, onNotNow = onNotNow,
         onStart = { everything, picked ->
             val slug = account?.library ?: return@SetupPage
             scope.launch {
                 withContext(Dispatchers.IO) {
                     app.store.change { it.copy(choice = SyncChoice(slug, Instant.now(), everything, picked)) }
                 }
-                onDone()
+                ask()
             }
         },
     )

@@ -1,11 +1,15 @@
 package app.fotela.android.data
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.PowerManager
+import androidx.core.content.ContextCompat
 import app.fotela.sync.Hold
 import app.fotela.sync.SyncSettings
 import kotlinx.coroutines.channels.awaitClose
@@ -18,16 +22,30 @@ import kotlinx.coroutines.flow.map
 
 /** What the phone says against sending just now. */
 class Holds(private val context: Context) {
-    /** While the app is open: battery saver does not count, the person is looking. */
-    fun whileOpen(settings: Flow<SyncSettings>): Flow<Hold?> =
-        combine(network(), hot(), settings.map { it.mobileData }.distinctUntilChanged()) { network, hot, mobileData ->
+    /**
+     * Battery saver counts only while the app is closed, and not when Android sets the app no
+     * battery limits: with it [open] the person is looking.
+     */
+    fun now(settings: Flow<SyncSettings>, open: Flow<Boolean>, phone: Flow<PhoneSays.State>): Flow<Hold?> {
+        val saving = combine(saver(), open, phone) { saver, isOpen, says -> saver && !isOpen && !says.unlimited }
+        val mobileData = settings.map { it.mobileData }.distinctUntilChanged()
+        return combine(network(), hot(), mobileData, saving) { free, hot, mobile, saver ->
             when {
-                network == null -> Hold.NoNetwork
-                !network && !mobileData -> Hold.WaitingForWifi
+                free == null -> Hold.NoNetwork
+                !free && !mobile -> Hold.WaitingForWifi
                 hot -> Hold.Hot
+                saver -> Hold.BatterySaver
                 else -> null
             }
         }.distinctUntilChanged()
+    }
+
+    /** Whether photos would wait for Wi-Fi now. */
+    fun waitsForWifi(settings: SyncSettings): Boolean {
+        val manager = context.getSystemService(ConnectivityManager::class.java)
+        val has = manager.getNetworkCapabilities(manager.activeNetwork)
+        return !settings.mobileData && has?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) != true
+    }
 
     /**
      * Whether the network in use costs nothing by the amount; null with none. Whether it reaches
@@ -49,6 +67,22 @@ class Holds(private val context: Context) {
         manager.registerDefaultNetworkCallback(callback)
         awaitClose { manager.unregisterNetworkCallback(callback) }
     }.distinctUntilChanged()
+
+    private fun saver(): Flow<Boolean> {
+        val power = context.getSystemService(PowerManager::class.java)
+        return callbackFlow {
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    trySend(power.isPowerSaveMode)
+                }
+            }
+            ContextCompat.registerReceiver(
+                context, receiver, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+            trySend(power.isPowerSaveMode)
+            awaitClose { context.unregisterReceiver(receiver) }
+        }.distinctUntilChanged()
+    }
 
     /** Android 9 does not say how hot the phone is. */
     private fun hot(): Flow<Boolean> {

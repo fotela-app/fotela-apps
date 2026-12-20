@@ -5,9 +5,11 @@ import android.content.Context
 import android.os.Build
 import android.os.SystemClock
 import app.fotela.account.Accounts
+import app.fotela.android.background.Background
 import app.fotela.android.data.Holds
 import app.fotela.android.data.Libraries
 import app.fotela.android.data.PhonePhotos
+import app.fotela.android.data.PhoneSays
 import app.fotela.android.data.PhoneStore
 import app.fotela.android.data.PhotoPermission
 import app.fotela.android.data.Session
@@ -26,13 +28,14 @@ import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
@@ -55,12 +58,14 @@ class App : Application(), SingletonImageLoader.Factory {
             settings = store.settings,
             server = session.who.map { who -> who?.server?.takeIf { !who.needsLogin } }
                 .distinctUntilChangedBy { it?.base to it?.token },
-            hold = Holds(this).whileOpen(store.settings),
+            hold = flow { emitAll(Holds(this@App).now(store.settings, background.open, says.state)) },
             log = log,
             unfinished = Unfinished(File(filesDir, "unfinished")),
             onRefused = session::read,
         )
     }
+    val says by lazy { PhoneSays(this) }
+    val background by lazy { Background(this) }
     val libraries by lazy { Libraries(session.who, store, scope, session::refused) }
 
     /** Counts on when the phone's clock is set. What was read, and answers sent, are compared by it. */
@@ -73,10 +78,10 @@ class App : Application(), SingletonImageLoader.Factory {
             onDrained = libraries::refresh,
         )
     }
-    private var open: Job? = null
 
     override fun onCreate() {
         super.onCreate()
+        background.follow()
         scope.launch {
             // Nothing of a library is left for the next person when somebody logs out.
             session.who.filterNotNull().map { it.account == null }.distinctUntilChanged().filter { it }.collect {
@@ -93,14 +98,16 @@ class App : Application(), SingletonImageLoader.Factory {
 
     /** The app is on the screen: what is waiting is sent. */
     fun opened() {
-        permission.read()
+        read()
         // What came to the server from elsewhere while the app was away.
         scope.launch { libraries.refresh() }
-        if (open?.isActive != true) open = scope.launch { sync.keepSending("app") }
+        background.opened()
     }
 
-    fun closed() {
-        open?.cancel()
+    /** Reads what Android does not tell of when it changes. */
+    fun read() {
+        permission.read()
+        says.read()
     }
 
     /** Pictures go through the server's own client, with its token and its rules. */
