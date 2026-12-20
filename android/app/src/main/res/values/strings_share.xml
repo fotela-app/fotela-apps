@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sharing a library and an album, and what is shared with this account. -->
+<resources>
+    <plurals name="share_access_intro">
+        <item quantity="one">%,d photo. Whoever is here sees every photo, album and person in it, and what is added later.</item>
+        <item quantity="other">%,d photos. Whoever is here sees every photo, album and person in it, and what is added later.</item>
+    </plurals>
+    <string name="share_you">%1$s (you)</string>
+    <string name="share_made_library">Made this library</string>
+    <string name="share_your_relation">Your %1$s</string>
+    <string name="share_owner">Owner</string>
+    <string name="share_can_view">Can view</string>
+    <string name="share_can_add">Can add</string>
+    <string name="share_stop">Stop sharing</string>
+    <string name="share_access_for">Access for %1$s</string>
+    <string name="share_group_line">Group · %1$s</string>
+    <string name="share_names_two">%1$s and %2$s</string>
+    <string name="share_names_three">%1$s, %2$s and %3$s</string>
+    <plurals name="share_names_more">
+        <item quantity="one">%1$s, %2$s and %3$d other</item>
+        <item quantity="other">%1$s, %2$s and %3$d others</item>
+    </plurals>
+    <string name="share_access_footer">An owner or an administrator shares a library. Anyone here can leave it themselves.</string>
+    <string name="share_add">Add a person or a group</string>
+    <string name="share_with">Share with</string>
+    <string name="share_nobody_else">No one else to share with.</string>
+    <string name="share_people">People</string>
+    <string name="share_groups">Groups</string>
+    <string name="share_only_some">Only some photos?</string>
+    <string name="share_an_album">Share an album</string>
+    <string name="share_an_album_detail">They see that album and nothing else</string>
+    <string name="share_no_albums">%1$s has no albums yet.</string>
+    <string name="share_not_made">The change was not made.</string>
+    <string name="share_library_gone">This library is no longer yours to share.</string>
+
+    <string name="share_libraries">Libraries</string>
+    <string name="share_leave">Leave</string>
+    <string name="share_leave_named">Leave %1$s</string>
+    <string name="share_leave_title">Leave %1$s?</string>
+    <string name="share_leave_text">It is no longer shown to you. The person who shared it can share it again.</string>
+    <string name="share_syncs_title">This phone syncs to %1$s</string>
+    <string name="share_syncs_text">Choose another library for sync first, then leave this one.</string>
+    <string name="share_ok">OK</string>
+    <string name="share_nothing">Nothing is shared with you yet.</string>
+    <string name="share_administrator">An administrator sees every library already.</string>
+
+    <string name="share_album_title">Share this album</string>
+    <string name="share_shown_to">Shown to</string>
+    <string name="share_not_shown">Not shown to anyone</string>
+    <string name="share_copies">Send copies to another app</string>
+
+    <string name="share_shown_switch">Show it to people on this server</string>
+    <string name="share_shown_switch_detail">They see these photos, not the rest of the library</string>
+    <string name="share_no_accounts">No one else has an account on this server.</string>
+    <plurals name="share_group_size">
+        <item quantity="one">%,d person</item>
+        <item quantity="other">%,d people</item>
+    </plurals>
+</resources>
