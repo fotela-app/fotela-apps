@@ -69,6 +69,10 @@ dependencies {
     implementation(libs.navigation.compose)
     implementation(libs.coil.compose)
     implementation(libs.coil.okhttp)
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.ui.compose)
+    implementation(libs.media3.okhttp)
+    implementation(libs.exifinterface)
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.test)

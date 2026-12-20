@@ -22,6 +22,23 @@ object Icons {
     val Folder = icon("folder", "M3 5.5h5l1.5 2H17v8.5H3z")
     val CloudUp = icon("cloud up", CLOUD, "M10 13V8.6M8 10.4l2-2 2 2")
     val CloudDone = icon("cloud done", CLOUD, "M7.6 10.8l1.7 1.7 3.2-3.4")
+    val CloudOff = icon("cloud off", "M7.2 5.2a5 5 0 0 1 7.7 3.3 3.5 3.5 0 0 1 1.7 5.9M14.5 15.5h-9a3.5 3.5 0 0 1-.4-7l.2-.8M3 3l14 14")
+    val NoNetwork = icon("no network", "M3 7.5a10 10 0 0 1 14 0M5.8 10.5a6 6 0 0 1 8.4 0M8.6 13.4a2 2 0 0 1 2.8 0M3 3l14 14")
+    val Heart = icon("heart", "M10 16.8S3.2 12.7 3.2 8.1A3.6 3.6 0 0 1 10 6.4a3.6 3.6 0 0 1 6.8 1.7c0 4.6-6.8 8.7-6.8 8.7z")
+    val Check = icon("check", "M4 10.5l4 4L16 6")
+    val Phone = icon("phone", "M8 2.5h4a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2zM9 15h2")
+    val Motion = icon("motion", "M10 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM10 15a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM10 2.2v.01M15.5 4.5v.01M17.8 10v.01M15.5 15.5v.01M10 17.8v.01M4.5 15.5v.01M2.2 10v.01M4.5 4.5v.01")
+    val Share = icon("share", "M5 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM15 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM15 17a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6.8 9l6.4-3M6.8 11l6.4 3")
+    val Calendar = icon("calendar", "M5 4.5h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM3 8.5h14M7 3v3M13 3v3")
+    val Camera = icon("camera", "M4.5 6h2L8 4h4l1.5 2h2A1.5 1.5 0 0 1 17 7.5v7a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5v-7A1.5 1.5 0 0 1 4.5 6zM10 13.5a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6z")
+    val File = icon("file", "M5 2.5h6.5L15.5 6.5v11H5zM11.5 2.5v4h4")
+    val Place = icon("place", "M10 17.5s5.5-4.6 5.5-9a5.5 5.5 0 0 0-11 0c0 4.4 5.5 9 5.5 9zM10 10.2a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z")
+    val Pause = icon("pause", "M7 5v10M13 5v10")
+    val Play = icon("play", "M7 4.5l8.5 5.5L7 15.5z")
+    val Lock = icon("lock", "M6 9h8a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 14 17H6a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 6 9zM7 9V6.5a3 3 0 0 1 6 0V9")
+    val Hot = icon("hot", "M8 11.5V5a2 2 0 1 1 4 0v6.5a3.5 3.5 0 1 1-4 0zM10 8v6")
+    val Battery = icon("battery", "M4.5 6h9A1.5 1.5 0 0 1 15 7.5v5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 3 12.5v-5A1.5 1.5 0 0 1 4.5 6zM17.2 9v2M6 8.5v3")
+    val CloudBad = icon("cloud bad", CLOUD, "M10 8.5v3M10 13.3v.01")
 
     private const val CLOUD = "M5.5 15.5a3.5 3.5 0 0 1-.4-7 5 5 0 0 1 9.8 0 3.5 3.5 0 0 1-.4 7z"
 

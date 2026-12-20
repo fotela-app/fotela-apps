@@ -114,8 +114,8 @@ class Accounts(
         val account = store.account ?: return
         server()?.let { drop(it, account.deviceId) }
         withContext(NonCancellable + Dispatchers.IO) {
-            store.remove()
             log.add("app", EventKind.NOTE, "logged out")
+            store.remove()
         }
     }
 

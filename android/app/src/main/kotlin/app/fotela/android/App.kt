@@ -4,9 +4,14 @@ import android.app.Application
 import android.content.Context
 import android.os.Build
 import app.fotela.account.Accounts
+import app.fotela.android.data.Holds
+import app.fotela.android.data.PhonePhotos
 import app.fotela.android.data.PhoneStore
+import app.fotela.android.data.PhotoPermission
 import app.fotela.android.data.Session
-import app.fotela.sync.EventLog
+import app.fotela.sync.Sync
+import app.fotela.sync.Unfinished
+import app.fotela.sync.eventLogs
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -15,7 +20,13 @@ import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.launch
 import okhttp3.Call
 
 /** The app's parts, each made once. */
@@ -23,8 +34,35 @@ class App : Application(), SingletonImageLoader.Factory {
     /** For work that goes on when a screen closes. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val store by lazy { PhoneStore(this) }
-    val log by lazy { EventLog(File(filesDir, "events.jsonl")) }
+    val log by lazy { eventLogs(File(filesDir, "events")) { store.account } }
     val session by lazy { Session(Accounts(store, log, "${Build.MODEL} (fotela)"), store, log, scope) }
+    val photos by lazy { PhonePhotos(this) }
+    val permission by lazy { PhotoPermission(this, photos) }
+    val sync by lazy {
+        Sync(
+            files = photos,
+            // A permission given or taken away changes what there is to send as well.
+            changes = merge(photos.changes, permission.state.drop(1).map {}),
+            settings = store.settings,
+            server = session.who.map { who -> who?.server?.takeIf { !who.needsLogin } }
+                .distinctUntilChangedBy { it?.base to it?.token },
+            hold = Holds(this).whileOpen(store.settings),
+            log = log,
+            unfinished = Unfinished(File(filesDir, "unfinished")),
+            onRefused = session::read,
+        )
+    }
+    private var open: Job? = null
+
+    /** The app is on the screen: what is waiting is sent. */
+    fun opened() {
+        permission.read()
+        if (open?.isActive != true) open = scope.launch { sync.keepSending("app") }
+    }
+
+    fun closed() {
+        open?.cancel()
+    }
 
     /** Pictures go through the server's own client, with its token and its rules. */
     override fun newImageLoader(context: PlatformContext): ImageLoader {

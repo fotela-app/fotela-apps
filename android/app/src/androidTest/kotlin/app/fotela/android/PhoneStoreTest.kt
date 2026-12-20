@@ -4,6 +4,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.fotela.account.Account
 import app.fotela.android.data.PhoneStore
+import app.fotela.sync.SyncChoice
+import app.fotela.sync.SyncSettings
 import java.io.File
 import java.time.Instant
 import org.junit.After
@@ -36,13 +38,11 @@ class PhoneStoreTest {
     @Test
     fun logging_out_forgets_the_token_and_the_choices() {
         store().save(account, "fd1_secret")
-        store().choose(Instant.ofEpochMilli(5), everything = true, folders = setOf("Camera"))
-        store().paused = true
+        store().change { it.copy(choice = SyncChoice("family", Instant.ofEpochMilli(5), true, setOf("Camera")), paused = true, mobileData = true) }
         store().remove()
         assertNull(store().token)
         assertNull(store().account)
-        assertNull(store().choice)
-        assertFalse(store().paused)
+        assertEquals(SyncSettings(), store().settings.value)
     }
 
     @Test
@@ -57,14 +57,24 @@ class PhoneStoreTest {
     }
 
     @Test
-    fun a_choice_is_kept_through_a_new_login() {
-        store().save(account, "fd1_a")
-        assertNull(store().choice)
-        store().choose(Instant.ofEpochMilli(1_800_000_000_123), everything = false, folders = setOf("Camera", "Screenshots"))
-        store().save(account.copy(deviceId = "D2"), "fd1_b")
-        val choice = store().choice!!
-        assertEquals(Instant.ofEpochMilli(1_800_000_000_123), choice.since)
-        assertEquals(setOf("Camera", "Screenshots"), choice.folders)
-        assertEquals("family", choice.library)
+    fun a_choice_is_kept_through_a_new_login_and_follows_the_library() {
+        val store = store()
+        store.save(account, "fd1_a")
+        assertNull(store.settings.value.choice)
+        val choice = SyncChoice("family", Instant.ofEpochMilli(1_800_000_000_123), everything = false, folders = setOf("Camera", "Screenshots"))
+        store.change { it.copy(choice = choice) }
+        store.save(account.copy(deviceId = "D2"), "fd1_b")
+        assertEquals(choice, store.settings.value.choice)
+        assertEquals(choice, store().settings.value.choice)
+        store.sendTo("travel", "Trips")
+        assertEquals(choice.copy(library = "travel"), store.settings.value.choice)
+        assertEquals("Trips", store().account!!.libraryName)
+    }
+
+    @Test
+    fun every_setting_is_kept() {
+        val set = SyncSettings(paused = true, background = false, mobileData = true, keepScreenOn = true)
+        store().change { set }
+        assertEquals(set, store().settings.value)
     }
 }

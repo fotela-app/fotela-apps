@@ -5,8 +5,11 @@ import android.content.SharedPreferences
 import app.fotela.account.Account
 import app.fotela.account.AccountStore
 import app.fotela.sync.SyncChoice
+import app.fotela.sync.SyncSettings
 import java.io.IOException
 import java.time.Instant
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * What the app keeps about the person's account and their choices about sync, in one file, which
@@ -44,6 +47,7 @@ class PhoneStore(context: Context, name: String = "account") : AccountStore {
         write { putLong("checked", System.currentTimeMillis()) }
     }
 
+    @Synchronized
     override fun save(account: Account, token: String) {
         val sealed = keys.encrypt(token)
         write {
@@ -54,11 +58,14 @@ class PhoneStore(context: Context, name: String = "account") : AccountStore {
             putString("library_name", account.libraryName)
             putString("token", sealed)
         }
+        _settings.value = readSettings()
     }
 
+    @Synchronized
     override fun remove() {
         known = null
         write { clear() }
+        _settings.value = readSettings()
         try {
             keys.remove()
         } catch (_: IOException) {
@@ -66,24 +73,53 @@ class PhoneStore(context: Context, name: String = "account") : AccountStore {
         }
     }
 
-    /** What to sync; null until the person has chosen. */
-    val choice: SyncChoice?
-        get() = SyncChoice(
-            library = account?.library ?: return null,
-            since = Instant.ofEpochMilli(file.getLong("since", -1).also { if (it < 0) return null }),
-            everything = file.getBoolean("everything", false),
-            folders = file.getStringSet("folders", null)?.toSet() ?: return null,
-        )
+    private val _settings = MutableStateFlow(readSettings())
 
-    fun choose(since: Instant, everything: Boolean, folders: Set<String>) = write {
-        putLong("since", since.toEpochMilli())
-        putBoolean("everything", everything)
-        putStringSet("folders", folders)
+    /** What the person set about sync. */
+    val settings: StateFlow<SyncSettings> = _settings
+
+    /** Keeps a change of the settings. Which library is not one of them: see [sendTo]. */
+    @Synchronized
+    fun change(how: (SyncSettings) -> SyncSettings) {
+        val new = how(_settings.value)
+        write {
+            new.choice?.let {
+                putLong("since", it.since.toEpochMilli())
+                putBoolean("everything", it.everything)
+                putStringSet("folders", it.folders)
+            }
+            putBoolean("paused", new.paused)
+            putBoolean("background", new.background)
+            putBoolean("mobile_data", new.mobileData)
+            putBoolean("keep_screen_on", new.keepScreenOn)
+        }
+        _settings.value = readSettings()
     }
 
-    var paused: Boolean
-        get() = file.getBoolean("paused", false)
-        set(on) = write { putBoolean("paused", on) }
+    /** The phone's photos go to another library from now on. */
+    @Synchronized
+    fun sendTo(slug: String, name: String) {
+        write {
+            putString("library", slug)
+            putString("library_name", name)
+        }
+        _settings.value = readSettings()
+    }
+
+    private fun readSettings() = SyncSettings(
+        choice = readChoice(),
+        paused = file.getBoolean("paused", false),
+        background = file.getBoolean("background", true),
+        mobileData = file.getBoolean("mobile_data", false),
+        keepScreenOn = file.getBoolean("keep_screen_on", false),
+    )
+
+    private fun readChoice(): SyncChoice? = SyncChoice(
+        library = account?.library ?: return null,
+        since = Instant.ofEpochMilli(file.getLong("since", -1).also { if (it < 0) return null }),
+        everything = file.getBoolean("everything", false),
+        folders = file.getStringSet("folders", null)?.toSet() ?: return null,
+    )
 
     /** On the disk when this returns: a choice that is lost would be a sync that silently stops. */
     private fun write(change: SharedPreferences.Editor.() -> Unit) {
