@@ -68,7 +68,8 @@ On emulators with Android 9, 14 and 16 (the last with 16 KB pages), against a re
 and synthetic photos (2026-12-20):
 
 - Sending in the background: the app closed, its process killed, the phone started again, the network
-  or only Wi-Fi away and back, Pause. Doze on 14 and 16; battery saver, notifications refused, a day
+  or only Wi-Fi away and back, Pause. On 16 also the phone's storage full, and another library chosen
+  with a large file half sent. Doze on 14 and 16; battery saver, notifications refused, a day
   with nothing sent and a login ended by the server on 14.
 - The screens, on Android 14 or 16: an invitation made and accepted, a library shared and read by
   somebody who may only view it, a guest's photos let in and left out, a name and a password changed
