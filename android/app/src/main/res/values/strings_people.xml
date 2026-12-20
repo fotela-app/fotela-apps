@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The screen of the people of a library, and the one of a person. -->
+<resources>
+    <string name="people_no_faces">This library does not find faces.</string>
+    <string name="people_none">No one is named yet</string>
+    <string name="people_none_review">Review faces to name the people in your photos.</string>
+    <string name="people_none_wait">People appear here once faces are found and named.</string>
+    <string name="people_ok">OK</string>
+    <string name="person_description">%1$s, %2$s</string>
+    <string name="person_no_photos">No photos of this person.</string>
+    <string name="person_gone">This person is no longer there.</string>
+    <string name="person_rename">Rename</string>
+    <string name="person_rename_title">Rename person</string>
+    <string name="person_rename_action">Rename</string>
+    <string name="person_name_too_long">A name is at most 200 characters.</string>
+    <string name="person_only_can_rename">Only %1$s can rename this person.</string>
+    <string name="person_merge_into">Merge into…</string>
+    <string name="person_merge_title">Merge %1$s into…</string>
+    <string name="person_merge_field">Merge into</string>
+    <string name="person_merge_question">Merge %1$s into %2$s?</string>
+    <string name="person_merge_detail">Every face of %1$s becomes %2$s’s.</string>
+    <string name="person_merge_action">Merge</string>
+    <string name="person_remove">Remove person</string>
+    <string name="person_remove_question">Remove %1$s?</string>
+    <string name="person_remove_detail">Their photos stay in the library; their faces are no longer named.</string>
+    <string name="person_remove_action">Remove</string>
+    <string name="person_could_not_remove">This person could not be removed</string>
+</resources>
