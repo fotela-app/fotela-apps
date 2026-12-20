@@ -127,7 +127,7 @@ fun FamilyScreen(
             if (administrator) {
                 ExtendedFloatingActionButton(
                     onClick = onInvite,
-                    icon = { Icon(Icons.Plus, contentDescription = null) },
+                    icon = { Icon(Icons.Plus, stringResource(R.string.family_invite)) }, // TalkBack is not given the text.
                     text = { Text(stringResource(R.string.family_invite)) },
                 )
             }

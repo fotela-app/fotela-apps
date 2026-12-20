@@ -149,7 +149,7 @@ fun TrashScreen(
                                 if (selection.on) restore(selection.picked.map { it.id }) else asking = true
                             }
                         },
-                        icon = { Icon(Icons.Restore, contentDescription = null) },
+                        icon = { Icon(Icons.Restore, pluralStringResource(R.plurals.trash_restore, count, count)) }, // TalkBack is not given the text.
                         text = { Text(pluralStringResource(R.plurals.trash_restore, count, count)) },
                         modifier = Modifier
                             .onSizeChanged { fabHeight = it.height }

@@ -82,7 +82,7 @@ class SharingTest {
 
     private fun inDialog(text: String) = rule.onNode(hasText(text) and hasAnyAncestor(isDialog()))
 
-    private fun addButton() = rule.onNodeWithText("Add a person or a group", useUnmergedTree = true)
+    private fun addButton() = rule.onNodeWithContentDescription("Add a person or a group")
 
     private fun inMenu(text: String) = rule.onNode(hasText(text) and hasAnyAncestor(isPopup()))
 

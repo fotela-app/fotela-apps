@@ -144,14 +144,14 @@ class TrashTest {
         trash(restoreOne, restoreTwo, restoreThree)
         show(fake.library(level = "writer", trashed = 3))
         rule.waitUntil(10_000) { photos() == 3 }
-        rule.onNodeWithText("Restore 3 photos", useUnmergedTree = true).performClick()
+        rule.onNodeWithContentDescription("Restore 3 photos").performClick()
         rule.onNodeWithText("Restore 3 photos?").assertExists()
         rule.onNodeWithText("They go back to their place in the library.").assertExists()
         rule.onNodeWithText(context.getString(R.string.cancel)).performClick()
         rule.waitForIdle()
         assertTrue("nothing was sent", fake.changes.isEmpty())
 
-        rule.onNodeWithText("Restore 3 photos", useUnmergedTree = true).performClick()
+        rule.onNodeWithContentDescription("Restore 3 photos").performClick()
         rule.onNodeWithText("Restore").performClick()
         rule.waitUntil(10_000) { fake.changes.isNotEmpty() }
         assertEquals(listOf("pic-a", "pic-b", "pic-c"), assetsSent())
@@ -164,7 +164,7 @@ class TrashTest {
         rule.waitUntil(10_000) { photos() == 3 }
         tile(0).performTouchInput { longClick() }
         tile(2).performClick()
-        rule.onNodeWithText("Restore 2 photos", useUnmergedTree = true).performClick()
+        rule.onNodeWithContentDescription("Restore 2 photos").performClick()
         rule.waitUntil(10_000) { fake.changes.isNotEmpty() }
         assertEquals(setOf("pic-a", "pic-c"), assetsSent().toSet())
         rule.waitUntil(10_000) { none(context.getString(R.string.select_photos)) }
@@ -178,7 +178,7 @@ class TrashTest {
         show(fake.library(level = "writer", trashed = 2))
         rule.waitUntil(10_000) { photos() == 2 }
         tile(0).performTouchInput { longClick() }
-        rule.onNodeWithText("Restore 1 photo", useUnmergedTree = true).performClick()
+        rule.onNodeWithContentDescription("Restore 1 photo").performClick()
         rule.waitUntil(10_000) { !none("Could not restore") }
         rule.onNodeWithText("the library is being changed", substring = true).assertExists()
         rule.onNodeWithText(context.getString(R.string.trash_ok)).performClick()
@@ -226,7 +226,7 @@ class TrashTest {
         val turned = StateRestorationTester(rule)
         turned.setContent { FotelaTheme(isDark = false) { TrashScreen(library, onBack = {}, now = now, imageLoader = fake.images(context)) } }
         rule.waitUntil(10_000) { photos() == 2 }
-        rule.onNodeWithText("Restore 2 photos", useUnmergedTree = true).performClick()
+        rule.onNodeWithContentDescription("Restore 2 photos").performClick()
         turned.emulateSavedInstanceStateRestore()
         rule.onNodeWithText("Restore 2 photos?").assertExists()
         rule.onNodeWithText(context.getString(R.string.cancel)).performClick()
@@ -262,7 +262,7 @@ class TrashTest {
         tile(0).performTouchInput { longClick() }
         capture("selecting-light")
         rule.onNodeWithContentDescription(context.getString(R.string.stop_selecting)).performClick()
-        rule.onNodeWithText("Restore 3 photos", useUnmergedTree = true).performClick()
+        rule.onNodeWithContentDescription("Restore 3 photos").performClick()
         capture("question-light", rule.onNode(isDialog()))
         rule.onNodeWithText(context.getString(R.string.cancel)).performClick()
         tile(0).performClick()

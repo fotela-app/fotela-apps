@@ -16,14 +16,15 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -150,7 +151,7 @@ class FamilyTest {
         rule.onNodeWithText("Removed").assertExists()
         rule.onNodeWithText("In your photos, no account").assertExists()
         rule.onNodeWithText("Your daughter · in memory").assertExists()
-        rule.onNodeWithText("Invite", useUnmergedTree = true).assertExists()
+        rule.onNodeWithContentDescription("Invite").assertExists()
         rule.onNodeWithText("New group").assertExists()
     }
 
@@ -203,7 +204,8 @@ class FamilyTest {
         showList("member")
         waitFor { present("Ada") }
         rule.onNodeWithText("Your son").assertExists()
-        assertTrue(none("Invite") && none("New group") && none("Me (you)"))
+        rule.onNodeWithContentDescription("Invite").assertDoesNotExist()
+        assertTrue(none("New group") && none("Me (you)"))
         assertTrue(fake.asked.none { it.contains("/accounts") || it.contains("/invitations") })
         rule.onNodeWithText("Ada").performClick()
         assertEquals(listOf("member m2"), taken.toList())
@@ -226,7 +228,7 @@ class FamilyTest {
         rule.onNodeWithText("Hugo").performClick()
         rule.onNodeWithText("Ada").performClick()
         rule.onNodeWithText("Edith").performClick()
-        rule.onNodeWithText("Invite", useUnmergedTree = true).performClick()
+        rule.onNodeWithContentDescription("Invite").performClick()
         rule.onNodeWithText("New group").performClick()
         assertEquals(listOf("invitation L1", "account a2", "member m8", "invite", "group null"), taken.toList())
     }

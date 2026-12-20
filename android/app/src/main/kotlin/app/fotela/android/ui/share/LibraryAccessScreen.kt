@@ -125,7 +125,7 @@ fun LibraryAccessScreen(
             if (!gone && read != null) {
                 ExtendedFloatingActionButton(
                     onClick = { if (!busy) adding = true },
-                    icon = { Icon(Icons.Plus, contentDescription = null) },
+                    icon = { Icon(Icons.Plus, stringResource(R.string.share_add)) }, // TalkBack is not given the text.
                     text = { Text(stringResource(R.string.share_add)) },
                     modifier = Modifier.onSizeChanged { fabHeight = it.height }.alpha(if (busy) 0.38f else 1f).semantics { if (busy) disabled() },
                 )
