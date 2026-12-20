@@ -71,7 +71,7 @@ fun Home(open: (String) -> Unit) {
                 navigation(startDestination = "${place.route}/start", route = place.route) {
                     composable("${place.route}/start") {
                         when (place) {
-                            Place.More -> MoreBefore(onSetUp = { open(Full.LOGIN) })
+                            Place.More -> More(open)
                             else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(place.title)) }
                         }
                     }

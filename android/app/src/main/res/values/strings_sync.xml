@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_title">Sync</string>
+    <string name="sync_everything_into">Everything · into %1$s</string>
+    <string name="sync_new_into">New photos · into %1$s</string>
+
+    <string name="sync_up_to_date">Up to date</string>
+    <string name="sync_just_now">just now</string>
+    <string name="sync_last_synced">Last synced %1$s</string>
+    <string name="sync_nothing_yet">Nothing synced yet</string>
+    <string name="sync_photos_go_to">Photos go to %1$s</string>
+    <string name="sync_photos_go_to_server">Photos go to your server</string>
+    <string name="sync_reading">Looking at your photos</string>
+    <plurals name="sync_photos_left">
+        <item quantity="one">%1$s photo left</item>
+        <item quantity="other">%1$s photos left</item>
+    </plurals>
+    <string name="sync_sending_detail">Sending %1$s at a time · %2$s sent</string>
+    <string name="sync_checking">Checking with the server</string>
+    <string name="sync_hot">The phone is hot: sending waits until it cools</string>
+    <string name="sync_done_of">%1$s of %2$s done</string>
+    <string name="sync_waiting_wifi">Waiting for Wi-Fi</string>
+    <string name="sync_waiting_wifi_detail">%1$s · mobile data is off</string>
+    <string name="sync_waiting_network">Waiting for a network</string>
+    <string name="sync_held_back">%1$s held back by Android</string>
+    <string name="sync_battery_saver">Battery saver is on</string>
+    <string name="sync_silent">Server not answering</string>
+    <string name="sync_silent_detail">Since %1$s · %2$s</string>
+    <string name="sync_no_space">The server is full</string>
+    <string name="sync_no_space_detail">%1$s · it needs more space</string>
+    <string name="sync_refused">The server refuses photos</string>
+    <string name="sync_refused_unsaid">The server did not say why.</string>
+    <string name="sync_paused">Sync paused</string>
+    <string name="sync_stopped">Sync has stopped</string>
+    <string name="sync_stopped_detail">This phone was logged out · %1$s</string>
+    <plurals name="sync_failed">
+        <item quantity="one">%1$s photo failed</item>
+        <item quantity="other">%1$s photos failed</item>
+    </plurals>
+    <string name="sync_failed_detail">The rest are up to date</string>
+    <string name="sync_choose">Choose what to sync</string>
+    <string name="sync_choose_detail">Everything, or only photos from now on</string>
+    <string name="sync_ask_access">Allow access to photos</string>
+    <string name="sync_ask_access_detail">fotela needs it to copy them to your server</string>
+    <string name="sync_no_access">No access to photos</string>
+    <string name="sync_no_access_detail">Turned off in Android’s settings</string>
+    <string name="sync_needs_locations">Allow photo locations</string>
+    <string name="sync_needs_locations_detail">Without it Android hides where photos were taken, and fotela sends only whole originals.</string>
+
+    <string name="sync_waiting_count">%1$s waiting</string>
+    <string name="sync_nothing_waiting">Nothing waiting</string>
+
+    <string name="sync_button_send_missing">Send what’s missing</string>
+    <string name="sync_button_resume">Resume sync</string>
+    <string name="sync_button_log_in_again">Log in again</string>
+    <string name="sync_button_see_failed">See what failed</string>
+    <string name="sync_button_choose">Choose…</string>
+    <string name="sync_button_allow">Allow</string>
+    <string name="sync_button_open_settings">Open Settings</string>
+
+    <string name="setup_mark_title">Sync this phone</string>
+    <string name="setup_lead">New photos go to %1$s on %2$s while fotela is open.</string>
+    <string name="setup_which_photos">Which photos</string>
+    <string name="setup_everything">Everything, older photos too</string>
+    <string name="setup_everything_checked">Older ones are checked with the server first, so what it already has is not sent again.</string>
+    <plurals name="setup_everything_detail">
+        <item quantity="one">%1$s photo or video. Older ones are checked with the server first, so what it already has is not sent again.</item>
+        <item quantity="other">%1$s photos and videos. Older ones are checked with the server first, so what it already has is not sent again.</item>
+    </plurals>
+    <string name="setup_from_now_on">Only photos taken from now on</string>
+    <string name="setup_from_now_on_detail">Good when the server already has your older photos.</string>
+    <string name="setup_folders">Folders on this phone</string>
+    <string name="setup_asks_first">fotela asks for your photos first</string>
+    <string name="setup_no_folders">There are no photos on this phone yet. Come back when you have taken one.</string>
+    <string name="setup_not_now">Not now</string>
+    <string name="setup_start">Start sync</string>
+
+    <string name="sync_which_photos">Which photos</string>
+    <string name="sync_taken_from">Taken from %1$s on</string>
+    <string name="sync_folders">Folders on this phone</string>
+    <string name="sync_no_folders">None</string>
+    <string name="sync_into_library">Into library</string>
+    <string name="sync_stays_where_it_is">Photos already sent stay where they are.</string>
+    <string name="sync_not_sent">Not sent</string>
+    <string name="sync_not_sent_failed">%1$s failed</string>
+    <string name="sync_while_sending">While sending</string>
+    <string name="sync_mobile_data">Use mobile data</string>
+    <string name="sync_mobile_data_detail">Otherwise only on Wi-Fi</string>
+    <string name="sync_keep_screen_on">Keep the screen on</string>
+    <string name="sync_keep_screen_on_detail">While fotela is open and sending</string>
+    <string name="sync_pause">Pause sync</string>
+
+    <string name="folders_title">Folders on this phone</string>
+    <plurals name="folder_count">
+        <item quantity="one">%1$s photo or video</item>
+        <item quantity="other">%1$s photos and videos</item>
+    </plurals>
+    <string name="folders_keep_one">At least one folder stays chosen.</string>
+
+    <string name="not_sent_title">Not sent</string>
+    <string name="not_sent_what_failed">What failed</string>
+    <string name="not_sent_purged">Deleted for good on the server, so not sent again</string>
+    <string name="not_sent_unreadable">The file could not be read on this phone</string>
+    <string name="not_sent_more">And %1$s more</string>
+    <string name="not_sent_unnamed">A photo</string>
+</resources>

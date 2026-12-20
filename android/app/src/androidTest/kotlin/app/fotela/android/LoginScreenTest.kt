@@ -151,6 +151,7 @@ class LoginScreenTest {
     @Test
     fun the_screen_keeps_what_was_typed_when_the_activity_is_recreated() {
         screen.onNode(hasText("More") and isSelectable()).performClick()
+        screen.waitUntil(5_000) { screen.onAllNodes(hasText("Set up sync")).fetchSemanticsNodes().isNotEmpty() }
         screen.onNodeWithText("Set up sync").performClick()
         fill(password = "secret")
         screen.activityRule.scenario.recreate()

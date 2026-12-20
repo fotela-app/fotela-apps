@@ -7,12 +7,20 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import app.fotela.android.ui.sync.FoldersScreen
+import app.fotela.android.ui.sync.NotSentScreen
+import app.fotela.android.ui.sync.SetupScreen
+import app.fotela.android.ui.sync.SyncScreen
 
 /** The screens that cover the whole window, the four places' bar included. */
 object Full {
     const val HOME = "home"
     const val LOGIN = "login"
     const val LOGIN_AGAIN = "login-again"
+    const val SETUP = "setup"
+    const val SYNC = "sync"
+    const val FOLDERS = "folders"
+    const val NOT_SENT = "not-sent"
 }
 
 /**
@@ -23,8 +31,29 @@ object Full {
 fun Screens() {
     val nav = rememberNavController()
     NavHost(nav, startDestination = Full.HOME, Modifier.fillMaxSize().background(colours.bg)) {
-        composable(Full.HOME) { Home(open = { nav.navigate(it) { launchSingleTop = true } }) }
-        composable(Full.LOGIN) { LoginScreen(onClose = { nav.popBackStack() }, onDone = { nav.popBackStack() }) }
-        composable(Full.LOGIN_AGAIN) { LoginAgainScreen(onClose = { nav.popBackStack() }, onDone = { nav.popBackStack() }) }
+        fun open(route: String) = nav.navigate(route) { launchSingleTop = true }
+        // By name: a second press while the screen leaves would otherwise close the one under it.
+        fun close(route: String) {
+            nav.popBackStack(route, inclusive = true)
+        }
+        composable(Full.HOME) { Home(open = ::open) }
+        composable(Full.LOGIN) {
+            LoginScreen(
+                onClose = { close(Full.LOGIN) },
+                onDone = { nav.navigate(Full.SETUP) { popUpTo(Full.LOGIN) { inclusive = true } } },
+            )
+        }
+        composable(Full.LOGIN_AGAIN) { LoginAgainScreen(onClose = { close(Full.LOGIN_AGAIN) }, onDone = { close(Full.LOGIN_AGAIN) }) }
+        composable(Full.SETUP) { SetupScreen(onDone = { close(Full.SETUP) }, onNotNow = { close(Full.SETUP) }) }
+        composable(Full.SYNC) {
+            SyncScreen(
+                onBack = { close(Full.SYNC) }, onLogInAgain = { open(Full.LOGIN_AGAIN) }, onFolders = { open(Full.FOLDERS) },
+                onNotSent = { open(Full.NOT_SENT) }, onChoose = { open(Full.SETUP) },
+            )
+        }
+        composable(Full.FOLDERS) { FoldersScreen(onBack = { close(Full.FOLDERS) }) }
+        composable(Full.NOT_SENT) {
+            NotSentScreen(onBack = { close(Full.NOT_SENT) }, onLogInAgain = { open(Full.LOGIN_AGAIN) }, onChoose = { open(Full.SETUP) })
+        }
     }
 }

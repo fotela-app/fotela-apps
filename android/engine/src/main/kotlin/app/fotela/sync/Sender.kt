@@ -191,7 +191,7 @@ class Sender(
         } catch (_: OriginalsRefused) {
             throw Stop(End.OriginalsRefused)
         } catch (e: IOException) {
-            giveUp(run, file, "could not read the original: ${e.message}")
+            giveUp(run, file, "$UNREADABLE: ${e.message}")
             null
         }
     }
@@ -210,7 +210,7 @@ class Sender(
                     in purged -> {
                         log.add(
                             run.who, EventKind.FAILED, item.file, outcome = "skipped", isFinal = true,
-                            detail = "deleted for good on the server",
+                            detail = PURGED,
                         )
                         _progress.update { it.copy(waiting = it.waiting - 1) }
                     }
@@ -269,7 +269,7 @@ class Sender(
                 log.add(run.who, EventKind.CANCELLED, item.file, job = job)
                 throw Stop(End.OriginalsRefused)
             } catch (e: Unreadable) {
-                return giveUp(run, item.file, "could not read the original: ${e.cause?.message}", job)
+                return giveUp(run, item.file, "$UNREADABLE: ${e.cause?.message}", job)
             } catch (e: ServerException) {
                 if (e.needsLogin) {
                     log.add(run.who, EventKind.FAILED, item.file, isFinal = false, job = job, detail = e.message, code = e.code)
@@ -465,3 +465,9 @@ class Sender(
         }
     }
 }
+
+/** How the event log says that a photo was not sent because the server deleted it for good. */
+const val PURGED = "deleted for good on the server"
+
+/** What the event log's line begins with when the phone did not give out a photo's file. */
+const val UNREADABLE = "could not read the original"

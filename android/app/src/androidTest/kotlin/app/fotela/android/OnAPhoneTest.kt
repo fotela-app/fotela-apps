@@ -40,6 +40,7 @@ class OnAPhoneTest {
     @Test
     fun a_full_screen_covers_the_bar_and_closes_back_to_where_it_was_opened() {
         screen.onNode(hasText("More") and isSelectable()).performClick()
+        screen.waitUntil(5_000) { screen.onAllNodes(hasText("Set up sync")).fetchSemanticsNodes().isNotEmpty() }
         screen.onNodeWithText("Set up sync").performClick()
         screen.onNode(hasText("Albums") and isSelectable()).assertDoesNotExist()
         screen.onNodeWithContentDescription("Close").performClick()
