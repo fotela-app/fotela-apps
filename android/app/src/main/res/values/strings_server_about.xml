@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The server as an administrator sees it, and About: the version, the links and the licences. -->
+<resources>
+    <string name="server_only_administrator">Only an administrator can see how the server is.</string>
+    <string name="server_newer_needed">This server cannot show this yet. It needs a newer version of fotela.</string>
+    <string name="server_version">fotela %1$s</string>
+    <plurals name="server_up_days">
+        <item quantity="one">Up %,d day</item>
+        <item quantity="other">Up %,d days</item>
+    </plurals>
+    <plurals name="server_up_hours">
+        <item quantity="one">Up %,d hour</item>
+        <item quantity="other">Up %,d hours</item>
+    </plurals>
+    <plurals name="server_up_minutes">
+        <item quantity="one">Up %,d minute</item>
+        <item quantity="other">Up %,d minutes</item>
+    </plurals>
+    <plurals name="server_up_seconds">
+        <item quantity="one">Up %,d second</item>
+        <item quantity="other">Up %,d seconds</item>
+    </plurals>
+    <string name="server_computer">Computer</string>
+    <plurals name="server_cores">
+        <item quantity="one">%,d core</item>
+        <item quantity="other">%,d cores</item>
+    </plurals>
+    <string name="server_load">Load %1$s</string>
+    <string name="server_processor_uses">fotela uses %1$s%%</string>
+    <string name="server_processor">Processor</string>
+    <string name="server_memory">Memory</string>
+    <string name="server_memory_uses">fotela uses %1$s</string>
+    <string name="server_disk">Disk</string>
+    <string name="server_disk_available">%1$s available</string>
+    <string name="server_used_of">%1$s of %2$s</string>
+    <plurals name="server_percent_used">
+        <item quantity="one">%1$d percent used</item>
+        <item quantity="other">%1$d percent used</item>
+    </plurals>
+    <string name="server_nothing">—</string>
+    <string name="server_data">fotela’s data</string>
+    <string name="server_originals">Originals</string>
+    <string name="server_thumbnails">Thumbnails</string>
+    <string name="server_index">Index</string>
+    <string name="server_libraries">Libraries</string>
+    <string name="server_no_library">No library yet.</string>
+    <plurals name="server_items">
+        <item quantity="one">%,d item</item>
+        <item quantity="other">%,d items</item>
+    </plurals>
+    <string name="server_in_trash">%,d in the trash</string>
+    <plurals name="server_albums">
+        <item quantity="one">%,d album</item>
+        <item quantity="other">%,d albums</item>
+    </plurals>
+    <string name="about_title">About fotela</string>
+    <string name="about_name">fotela</string>
+    <string name="about_version">Version</string>
+    <string name="about_version_number">%1$s (%2$d)</string>
+    <string name="about_privacy">Privacy policy</string>
+    <string name="about_source">Source code</string>
+    <string name="about_source_address">github.com/fotela-app/fotela-apps</string>
+    <string name="about_no_browser">There is no browser on this phone.</string>
+    <string name="about_licence">Licence</string>
+    <string name="about_licence_detail">AGPL-3.0, with a permission for app stores</string>
+    <string name="about_open_source">Open source used</string>
+    <string name="about_copyright">Copyright © 2026 The fotela authors</string>
+    <string name="licence_missing">This text is missing from this build.</string>
+</resources>

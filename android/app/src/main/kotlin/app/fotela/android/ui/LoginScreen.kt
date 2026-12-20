@@ -194,9 +194,9 @@ private fun LoginPage(model: LoginModel) {
 
 private val TOP_BAR = 64.dp
 
-/** White in the dark too: the mark's colours are drawn for white. */
+/** The app's mark. White in the dark too: its colours are drawn for white. */
 @Composable
-private fun Mark() = Box(
+internal fun Mark() = Box(
     Modifier.size(64.dp).shadow(2.dp, CircleShape).clip(CircleShape).background(Color.White),
     contentAlignment = Alignment.Center,
 ) {
