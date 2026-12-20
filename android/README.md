@@ -62,5 +62,20 @@ stops at one that is not on the list in `../deny.toml`.
 
 ## Tested and not
 
-On the Android 16 emulator with 16 KB pages: the core answers, and the four places open. Nothing
-has run on a phone.
+On emulators with Android 9, 14 and 16 (the last with 16 KB pages), against a real `fotela serve`
+and synthetic photos (2026-12-20):
+
+- Sending in the background: the app closed, its process killed, the phone started again, the network
+  or only Wi-Fi away and back, Pause. Doze on 14 and 16; battery saver, notifications refused, a day
+  with nothing sent and a login ended by the server on 14.
+- The screens, on Android 14 or 16: an invitation made and accepted, a library shared and read by
+  somebody who may only view it, a guest's photos let in and left out, a name and a password changed
+  (the password behind the phone's screen lock), a device revoked, a browser signed in, logging out.
+- Light, dark and the largest text. Everything that can be pressed has a name for TalkBack; nobody has
+  listened to it.
+- A library of 30,000 photos with a release build: 17 to 26 ms a frame, also with the month scrubber.
+- During a walk through the screens, no connection to any address but the server's.
+
+Not tried: a real phone, Android 10 to 13 and 15, mobile data, a server that is full, a Motion Photo
+from a real camera, a Live Photo on the server, search by description with a model installed, and a
+right-to-left language.
