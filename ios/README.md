@@ -74,9 +74,18 @@ the server's answer headers are read only from 26.4). Two targets:
   locked. It retries and acknowledges finished upload jobs, reading the server's
   `Fotela-Outcome` from the response headers, and makes jobs for photos taken after background
   upload was switched on.
-- `Shared/`: compiled into both, with the core's Swift bindings. Settings and `events.jsonl`
+- `Shared/`: compiled into both, with the core's Swift bindings. Settings and the event logs
   live in the App Group `group.app.fotela.ios`; the device token in the keychain under the same
-  group.
+  group. There is one event log for each server, login and library (`events-<hash>.jsonl`), so
+  a photo sent to one is still sent to another, and logging in again to the same one finds its
+  record. The single `events.jsonl` of earlier builds goes to the account logged in when the
+  new build first runs, or is put aside (`events-before-0.1.0.jsonl`) if nobody is.
+- An upload counts as sent only when fotela's answer says so (`Fotela-Outcome`): a 2xx without
+  it came from something between, such as a hotel's login page, and the photo is sent again.
+  Before iOS 26.4 a system job's answer cannot be read, and its "succeeded" is believed. Only
+  fotela's `log_in` asks the person to log in again; a 401 without it is a server that did not
+  answer.
+- `FotelaBackupTests`: unit tests of those decisions, which run in the simulator.
 
 The server address is `https://`, or `http://` when it stays off the internet: a private or
 link-local address (10.x, 172.16–31.x, 192.168.x, 169.254.x, fc00::/7, fe80::/10), a `.local`
@@ -109,6 +118,8 @@ cd ios && cp Local.example.xcconfig Local.xcconfig   # then fill in the team
 ./build-core.sh                                      # again after core/ changes
 xcodegen generate
 xcodebuild -project FotelaBackup.xcodeproj -scheme FotelaBackup -destination 'generic/platform=iOS Simulator' build CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+# the unit tests (FotelaBackupTests), in a simulator:
+xcodebuild test -project FotelaBackup.xcodeproj -scheme FotelaBackup -destination 'platform=iOS Simulator,name=iPhone 17' CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
 ```
 
 (Signed ad hoc rather than not at all: without its entitlements the app stops at launch, having no App

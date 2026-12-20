@@ -7,9 +7,18 @@ struct ServerError: Error, LocalizedError {
     var code: String?
     var message: String
 
+    /// The server no longer takes this phone's token: the person must log in again. fotela names
+    /// a code with every 401, so a 401 without one is not fotela's and says nothing of the token.
+    var needsLogin: Bool { status == 401 && codeNeedsLogin(code: code) }
+
+    /// A 401 from something between the phone and the server, such as a proxy asking for its
+    /// own password.
+    var notFotelas401: Bool { status == 401 && code == nil }
+
     var errorDescription: String? {
         switch (status, code) {
         case (401, "wrong_login"): "The login name or the password is wrong."
+        case (401, nil): "Something between this phone and the server refused the request (401). The server itself did not answer."
         case (401, _): "The server asks to log in again."
         case (403, "wrong_host"): "The server is not set up to be reached by this address (its --origin)."
         case (409, "no_account"): "The server has no account yet. Set one up on the server first."

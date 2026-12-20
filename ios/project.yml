@@ -69,6 +69,19 @@ targets:
         embed: true
       - framework: Generated/FotelaCore.xcframework
         embed: false
+    scheme:
+      testTargets: [FotelaBackupTests]
+  # Unit tests of the app's own decisions, in the simulator: `xcodebuild test` (README).
+  FotelaBackupTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [FotelaBackupTests]
+    dependencies:
+      - target: FotelaBackup
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: app.fotela.ios.tests
   UploadExtension:
     type: extensionkit-extension
     platform: iOS
