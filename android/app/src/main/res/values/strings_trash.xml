@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trash_empty">The trash is empty</string>
+    <plurals name="trash_intro">
+        <item quantity="one">%,d item. It stays here for at least 30 days and can be restored until then; after that it is removed for good when the trash is emptied.</item>
+        <item quantity="other">%,d items. They stay here for at least 30 days and can be restored until then; after that they are removed for good when the trash is emptied.</item>
+    </plurals>
+
+    <string name="trash_moved_today">Moved today</string>
+    <string name="trash_moved_yesterday">Moved yesterday</string>
+    <string name="trash_moved_on">Moved %1$s</string>
+    <string name="trash_kept_until">kept until %1$s</string>
+    <string name="trash_photo_moved">Moved %1$s · kept until %2$s</string>
+
+    <plurals name="trash_restore">
+        <item quantity="one">Restore %,d photo</item>
+        <item quantity="other">Restore %,d photos</item>
+    </plurals>
+    <plurals name="trash_restore_question">
+        <item quantity="one">Restore %,d photo?</item>
+        <item quantity="other">Restore %,d photos?</item>
+    </plurals>
+    <plurals name="trash_restore_detail">
+        <item quantity="one">It goes back to its place in the library.</item>
+        <item quantity="other">They go back to their place in the library.</item>
+    </plurals>
+    <string name="trash_restore_action">Restore</string>
+    <string name="trash_could_not_restore">Could not restore</string>
+    <string name="trash_ok">OK</string>
+</resources>
