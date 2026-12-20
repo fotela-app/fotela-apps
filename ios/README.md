@@ -165,6 +165,16 @@ cannot run, has never run at all.
 Not yet for 0.1.0: background sync with `https://fotela.app` as the upload address, the redesigned
 account sheet and About fotela tapped through, and VoiceOver.
 
+Sync answers and one log per account (2026-12-20, iOS 27.2 simulator, Debug build, two scratch
+servers from fotela's `main` on plain http, logged in with `FOTELA_DEBUG_LOGIN`): the simulator's
+12 files went to the first server, each logged `imported` in that account's own log; with the
+settings and keychain cleared and a login to the second server, the same 12 went there too; a
+login again to the first found its log and sent nothing. A log left by an earlier build, with
+nobody logged in, was put aside. `FotelaBackupTests` pass in the 26.1 and 27.2 simulators. Not
+tried: logging out with the account sheet (the walk cleared the settings instead), a 401 or a
+2xx from a proxy, the upload extension's jobs, and whether a job's answer on a phone carries
+`Fotela-Outcome` (if iOS drops it, every background upload is sent again on each run).
+
 The rest of this section is dated notes from building each part; "nothing on a phone" in them is
 older than the paragraph above.
 
