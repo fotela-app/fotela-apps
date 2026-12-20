@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The administrator's page of one account, and its devices. -->
+<resources>
+    <string name="account_of_gone">This account is no longer there.</string>
+    <string name="account_of_member">Member</string>
+    <string name="account_of_administrator">Administrator</string>
+    <string name="account_of_joined">Joined %1$s</string>
+    <string name="account_of_relation">%1$s is your</string>
+    <string name="account_of_not_related">Not related to you yet</string>
+    <string name="account_of_in_photos">In photos</string>
+    <string name="account_of_not_in_photos">Not linked to anyone in photos</string>
+
+    <string name="account_of_can_see">Can see</string>
+    <string name="account_of_sees_all">Sees every library</string>
+    <string name="account_of_owner">Owner</string>
+    <string name="account_of_writer">Can add</string>
+    <string name="account_of_reader">Can view</string>
+    <string name="account_of_stop_sharing">Stop sharing</string>
+    <string name="account_of_add_library">Add a library…</string>
+
+    <string name="account_of_account">Account</string>
+    <string name="account_of_role">Role</string>
+    <string name="account_of_ends">Account ends</string>
+    <string name="account_of_locked">The only administrator cannot be turned off, given an end or made a member.</string>
+    <string name="account_of_devices">Devices</string>
+    <string name="account_of_reset">Make a reset link</string>
+    <string name="account_of_turn_off">Turn off account</string>
+    <string name="account_of_turn_on">Turn on account</string>
+    <string name="account_of_remove">Remove %1$s…</string>
+
+    <string name="account_of_off_title">Turn off %1$s’s account?</string>
+    <string name="account_of_off_detail">They are logged out everywhere and cannot log in until it is turned on again.</string>
+    <string name="account_of_reset_title">Make a reset link for %1$s?</string>
+    <string name="account_of_reset_detail">It works once, for 24 hours. Their password keeps working until it is used.</string>
+    <string name="account_of_remove_title">Remove %1$s?</string>
+    <string name="account_of_remove_detail">Their account goes for good. Their photos and libraries stay.</string>
+    <string name="account_of_remove_yes">Remove</string>
+
+    <string name="account_of_refused_last">The server refused: this would leave no administrator who can log in, or the account was removed.</string>
+    <string name="account_of_refused_owner">The server refused: someone must own each library first.</string>
+
+    <string name="account_of_owners_title">New owners</string>
+    <string name="account_of_owners_who">Who gets %1$s?</string>
+    <string name="account_of_owners_you">%1$s (you)</string>
+    <string name="account_of_owners_nobody">Nobody can take it.</string>
+    <string name="account_of_owners_continue">Continue</string>
+
+    <string name="account_of_reset_sheet">Reset link</string>
+    <string name="account_of_reset_for">A link for %1$s to choose a new password.</string>
+    <string name="account_of_reset_once">Works once.</string>
+    <string name="account_of_reset_until">Works once, until %1$s.</string>
+    <string name="account_of_reset_done">Done</string>
+
+    <string name="account_of_devices_title">Devices</string>
+    <string name="account_of_devices_none">No phone or program is logged in to this account.</string>
+    <string name="account_of_devices_used">Last used %1$s</string>
+    <string name="account_of_devices_just_now">just now</string>
+    <string name="account_of_devices_never">Never used since the server started</string>
+    <string name="account_of_devices_remove">Remove</string>
+    <string name="account_of_devices_remove_named">Remove %1$s</string>
+    <string name="account_of_devices_remove_title">Remove %1$s?</string>
+    <string name="account_of_devices_remove_detail">It is logged out at once.</string>
+</resources>

@@ -169,4 +169,3 @@ private fun Member(
 private const val MEMORIAL = "memorial"
 private const val REMOVE = "remove"
 private const val FORBIDDEN = 403
-private const val NOT_FOUND = 404
