@@ -80,7 +80,7 @@ class PeopleRead(val state: FacesState?, val people: List<NamedPerson>) {
     val anyQuestions: Boolean get() = open > 0u || (state?.counts?.skipped ?: 0u) > 0u
 }
 
-private suspend fun readPeople(client: LibraryClient, slug: String): PeopleRead = try {
+internal suspend fun readPeople(client: LibraryClient, slug: String): PeopleRead = try {
     val state = client.facesState(slug)
     PeopleRead(state, if (state.enabled) client.namedPeople(slug) else emptyList())
 } catch (e: ServerException) {

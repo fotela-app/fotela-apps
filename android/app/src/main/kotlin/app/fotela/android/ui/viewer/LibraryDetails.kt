@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -63,14 +64,23 @@ import app.fotela.android.ui.ListRow
 import app.fotela.android.ui.colours
 import app.fotela.android.ui.failureText
 import app.fotela.android.ui.organise.TagSheet
+import app.fotela.android.ui.people.FaceCrop
 import app.fotela.android.ui.photos.Dates
 import app.fotela.android.ui.photos.takenAt
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import uniffi.fotela_app_core.AssetDetail
+import uniffi.fotela_app_core.AssetFace
 import uniffi.fotela_app_core.Change
+import uniffi.fotela_app_core.Face
+import uniffi.fotela_app_core.FaceState
 import uniffi.fotela_app_core.TimelineItem
+import uniffi.fotela_app_core.shownFaces
 
 /** Lets the sheet ask the title field to send what was typed when the sheet is closed. */
 private class Saver {
@@ -85,13 +95,13 @@ private class Doing(typed: MutableState<String?>, changingTime: MutableState<Boo
     var tagging by tagging
 }
 
-/** What was read of one photo: itself, and the titles of the albums it is in. */
-private class Read(val detail: AssetDetail, val albums: Map<String, String>)
+/** What was read of one photo: itself, the titles of the albums it is in, and the people named on it. */
+private class Read(val detail: AssetDetail, val albums: Map<String, String>, val people: List<AssetFace>)
 
 /**
  * What is known of [item], and, for those who may change the library, a way to change its title,
  * its time and its tags. It reads again after each change, and tells [onRead]. [onAlbum] is given
- * the id of an album that was pressed. A title is sent in [scope], which outlives the sheet;
+ * the id of an album that was pressed, and [onPerson] that of a person. A title is sent in [scope], which outlives the sheet;
  * [onNotSaved] is told when that failed after the sheet was closed.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -104,6 +114,8 @@ fun LibraryDetails(
     onAlbum: (String) -> Unit,
     onNotSaved: (IOException) -> Unit,
     onClose: () -> Unit,
+    onPerson: (String) -> Unit = {},
+    imageLoader: ImageLoader = SingletonImageLoader.get(LocalContext.current),
 ) {
     var read by remember { mutableStateOf<Read?>(null) }
     var problem by remember { mutableStateOf<IOException?>(null) }
@@ -117,7 +129,10 @@ fun LibraryDetails(
         try {
             val detail = library.client.asset(item.id)
             val titles = if (detail.albums.isEmpty()) emptyMap() else library.client.albums(library.slug).associate { it.albumId to it.title }
-            read = Read(detail, titles)
+            val named = withContext(Dispatchers.Default) {
+                shownFaces(detail.faces.orEmpty(), library.canWrite && detail.trashedAt == null).filter { it.state == FaceState.ASSIGNED && it.personId != null }
+            }
+            read = Read(detail, titles, named)
             onRead(detail)
             problem = null
         } catch (e: IOException) {
@@ -142,7 +157,10 @@ fun LibraryDetails(
                 when {
                     now != null -> {
                         if (trouble != null) Text(failureText(trouble), Modifier.padding(horizontal = 16.dp), color = colours.danger, style = MaterialTheme.typography.bodyMedium)
-                        Rows(library, item.id, now, doing, saver, scope, onNotSaved, onAlbum = { onClose(); onAlbum(it) })
+                        Rows(
+                            library, item.id, now, doing, saver, scope, onNotSaved,
+                            onAlbum = { saver.save(); onClose(); onAlbum(it) }, onPerson = { saver.save(); onClose(); onPerson(it) }, imageLoader = imageLoader,
+                        )
                     }
                     trouble != null -> {
                         Text(stringResource(R.string.library_details_not_read), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyLarge)
@@ -158,13 +176,23 @@ fun LibraryDetails(
 
 @Composable
 private fun Rows(
-    library: Library, id: String, read: Read, doing: Doing, saver: Saver, scope: CoroutineScope, onNotSaved: (IOException) -> Unit, onAlbum: (String) -> Unit,
+    library: Library,
+    id: String,
+    read: Read,
+    doing: Doing,
+    saver: Saver,
+    scope: CoroutineScope,
+    onNotSaved: (IOException) -> Unit,
+    onAlbum: (String) -> Unit,
+    onPerson: (String) -> Unit,
+    imageLoader: ImageLoader,
 ) {
     val context = LocalContext.current
     val dates = remember(context) { Dates(context) }
     val detail = read.detail
     val editable = library.canWrite && detail.trashedAt == null
 
+    if (read.people.isNotEmpty()) PeopleGroup(library, id, read.people, onPerson, imageLoader)
     TitleField(library, id, detail.title.orEmpty(), editable, doing, saver, scope, onNotSaved)
 
     val taken = detail.item.takenAt
@@ -198,6 +226,27 @@ private fun Rows(
         ChangeTimeDialog(library, id, taken, detail.capturedOffsetMin) { doing.changingTime = false }
     }
     if (doing.tagging) TagSheet(library, listOf(id), onClose = { doing.tagging = false })
+}
+
+/** The people named on the photo, each opening the person. A face nobody has named is not here. */
+@Composable
+private fun PeopleGroup(library: Library, id: String, people: List<AssetFace>, onPerson: (String) -> Unit, imageLoader: ImageLoader) {
+    Text(
+        stringResource(R.string.people), Modifier.padding(horizontal = 16.dp).semantics { heading() },
+        color = colours.muted, style = MaterialTheme.typography.labelMedium,
+    )
+    for (face in people) {
+        val personId = face.personId ?: continue
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button) { onPerson(personId) }.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FaceCrop(library, Face(id, face.faceBox), 40.dp, imageLoader = imageLoader)
+            Text(face.name.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Icon(Icons.Next, contentDescription = null, Modifier.size(20.dp), tint = colours.muted)
+        }
+    }
 }
 
 /** The title: a field for those who may change it, which sends it once when it was changed and the person is done. */

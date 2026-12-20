@@ -118,7 +118,9 @@ fun Screens() {
         }
         composable(Full.PHONE_PHOTO) { PhoneViewerScreen(opened.all, opened.first, onClose = { close(Full.PHONE_PHOTO) }) }
         ofLibrary(Full.LIBRARY_PHOTO) { library, _ ->
-            LibraryViewerScreen(library, items.all, items.first, items.album, onAlbum = { open(Full.album(it)) }, onClose = { close(Full.LIBRARY_PHOTO) })
+            LibraryViewerScreen(
+                library, items.all, items.first, items.album, onAlbum = { open(Full.album(it)) }, onPerson = { open(Full.person(it)) }, onClose = { close(Full.LIBRARY_PHOTO) },
+            )
         }
         ofLibrary(Full.ALBUM) { library, entry ->
             AlbumScreen(library, entry.arguments?.getString("album").orEmpty(), onOpen = ::openItem, onBack = { close(Full.ALBUM) })

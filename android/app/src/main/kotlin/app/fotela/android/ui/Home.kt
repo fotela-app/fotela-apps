@@ -92,6 +92,7 @@ fun Home(open: (String) -> Unit, openPhoto: (List<PhonePhoto>, PhonePhoto) -> Un
                             Place.Albums -> AlbumsScreen(
                                 rememberLibrary(), onSetUp = { open(Full.LOGIN) },
                                 onAlbum = { open(Full.album(it)) }, onCollection = { open(Full.collection(it)) },
+                                onPeople = { open(Full.PEOPLE) }, onPerson = { open(Full.person(it)) }, onReview = { open(Full.REVIEW) },
                             )
                         }
                     }

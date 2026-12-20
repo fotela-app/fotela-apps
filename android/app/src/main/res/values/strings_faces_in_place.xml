@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Faces where the photos are: on a photo, in its details, and above the albums. -->
+<resources>
+    <string name="faces_show">Show faces</string>
+    <string name="faces_hide">Hide faces</string>
+    <string name="face_name_this">Name this face</string>
+    <string name="face_suggested_label">%1$s?</string>
+    <string name="face_answer_yes">Yes</string>
+    <string name="face_answer_no">No</string>
+    <string name="face_not_a_face">Not a face</string>
+    <string name="people_strip_review">Review</string>
+    <string name="people_strip_review_description">Review faces, %1$s</string>
+</resources>

@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,46 +47,71 @@ import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import app.fotela.android.R
+import app.fotela.android.app
 import app.fotela.android.data.Library
 import app.fotela.android.ui.Confirm
 import app.fotela.android.ui.FotelaTheme
 import app.fotela.android.ui.Icons
 import app.fotela.android.ui.MenuButton
 import app.fotela.android.ui.Tone
+import app.fotela.android.ui.colours
 import app.fotela.android.ui.failureText
 import app.fotela.android.ui.organise.AddToAlbumSheet
 import app.fotela.android.ui.organise.ShareOriginals
+import app.fotela.android.ui.people.FaceBoxes
+import app.fotela.android.ui.people.FaceQuestionSheet
+import app.fotela.android.ui.people.FaceTouch
+import app.fotela.android.ui.people.PhotoFaces
+import app.fotela.android.ui.people.UnsavedBanner
+import app.fotela.android.ui.people.ViewerFaces
+import app.fotela.android.ui.people.askingFaces
 import app.fotela.android.ui.photos.Banner
 import app.fotela.android.ui.photos.Dates
 import app.fotela.android.ui.photos.day
 import app.fotela.android.ui.photos.takenAt
 import app.fotela.android.ui.photos.video
+import app.fotela.faces.Outgoing
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import uniffi.fotela_app_core.Album
+import uniffi.fotela_app_core.AssetFace
 import uniffi.fotela_app_core.Change
+import uniffi.fotela_app_core.FaceBox
+import uniffi.fotela_app_core.FaceState
 import uniffi.fotela_app_core.TimelineItem
+import uniffi.fotela_app_core.answerChanges
 
 /** Photos of the server full screen, beginning with the one with the id [start]. [album]: they were opened from it. */
 @Composable
 fun LibraryViewerScreen(
-    library: Library, items: List<TimelineItem>, start: String, album: Album?, onAlbum: (String) -> Unit, onClose: () -> Unit,
+    library: Library,
+    items: List<TimelineItem>,
+    start: String,
+    album: Album?,
+    onAlbum: (String) -> Unit,
+    onPerson: (String) -> Unit,
+    onClose: () -> Unit,
 ) {
     val context = LocalContext.current
-    LibraryViewer(library, items, start, album, SingletonImageLoader.get(context), onAlbum, onClose)
+    LibraryViewer(library, items, start, album, SingletonImageLoader.get(context), onAlbum, onClose, onPerson)
 }
 
 private const val PICTURE_EDGE = 1440u
 private const val THUMBNAIL_EDGE = 256u
+
+/** What is kept of the face asked about: its photo, and the four numbers of its box. */
+private const val FACE_ASKED = 5
 
 /**
  * What was changed in the viewer, which goes through a snapshot of the photos, and the change on
@@ -133,8 +159,18 @@ fun LibraryViewer(
     imageLoader: ImageLoader,
     onAlbum: (String) -> Unit,
     onClose: () -> Unit,
+    onPerson: (String) -> Unit = {},
+    /** Sends the changes an answer about a face makes; null: the app's own queue, which no screen waits for. */
+    sendAnswers: ((String, List<Change>) -> Unit)? = null,
+    /** What became of the answers sent; null: the app's own queue's. */
+    outgoing: StateFlow<Outgoing>? = null,
+    /** Goes on sending answers that stopped; null: the app's own queue's. */
+    tryAgain: (() -> Unit)? = null,
 ) {
     val made = viewModel(key = "viewer/${library.slug}") { ViewerChanges() }
+    val faces = viewModel(key = "faces/${library.slug}") { PhotoFaces() }
+    // The face asked about: its photo and the four numbers of its box; empty when none is. Kept, so that turning the phone keeps the question.
+    var asked by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
     var chrome by rememberSaveable { mutableStateOf(true) }
     var detailsOf by rememberSaveable { mutableStateOf<String?>(null) }
     var asking by rememberSaveable { mutableStateOf<String?>(null) }
@@ -155,8 +191,15 @@ fun LibraryViewer(
         val context = LocalContext.current
         val dates = remember(context) { Dates(context) }
         val writer = library.canWrite
+        val outbox = remember { if (sendAnswers == null || outgoing == null || tryAgain == null) context.app.faceAnswers else null }
+        val unsaved by (outgoing ?: checkNotNull(outbox).state).collectAsStateWithLifecycle()
+        val here = faces.shown(current.id)
         BackHandler(onBack = onClose)
         LightBarIcons()
+        // The faces of the photo shown only: the pages beside it ask for nothing.
+        LaunchedEffect(current.id, library.client, library.round) { if (!current.video) faces.read(library, current.id) }
+        // A swipe closes the question; turning the phone does not, as the photo is then the same.
+        LaunchedEffect(current.id) { if (asked.isNotEmpty() && asked[0] != current.id) asked = emptyList() }
 
         Box(Modifier.fillMaxSize().background(Stage)) {
             ViewerPager(pager, key = { visible[it].id }) { index ->
@@ -165,7 +208,12 @@ fun LibraryViewer(
                 if (item.video) {
                     VideoPage(library, item, active, bars, index, imageLoader, dataSource, { chrome = !chrome }, onClose)
                 } else {
-                    PhotoPage(library, item, active, bars, index, imageLoader, dataSource, { chrome = !chrome }, onClose)
+                    PhotoPage(
+                        library, item, active, bars, index, imageLoader, dataSource,
+                        if (ViewerFaces.shown) faces.shown(item.id) else emptyList(), writer,
+                        onAsk = { face -> asked = listOf(item.id, face.faceBox.x.toString(), face.faceBox.y.toString(), face.faceBox.w.toString(), face.faceBox.h.toString()) },
+                        { chrome = !chrome }, onClose,
+                    )
                 }
             }
             Column(Modifier.align(Alignment.TopCenter)) {
@@ -174,13 +222,14 @@ fun LibraryViewer(
                     ViewerTopBar(
                         taken?.let { dates.day(it.toLocalDate()) } ?: stringResource(R.string.timeline_no_date),
                         taken?.let(dates::time), onClose,
-                        end = if (!writer) null else ({
-                            Heart(current.id, made.favourites[current.id] ?: current.favorite, !working) { on ->
+                        end = if (!writer && here.isEmpty()) null else ({
+                            if (here.isNotEmpty()) FacesButton(ViewerFaces.shown) { ViewerFaces.shown = !ViewerFaces.shown }
+                            if (writer) Heart(current.id, made.favourites[current.id] ?: current.favorite, !working) { on ->
                                 val was = !on
                                 made.favourites += current.id to on
                                 made.change(library, Change.FavoriteSet(listOf(current.id), on), undo = { made.favourites += current.id to was })
                             }
-                            if (album != null) {
+                            if (writer && album != null) {
                                 MenuButton(OnStage) { close ->
                                     DropdownMenuItem(
                                         { Text(stringResource(R.string.library_viewer_remove_from_album)) },
@@ -203,6 +252,11 @@ fun LibraryViewer(
                             .clickable(onClickLabel = stringResource(R.string.library_viewer_dismiss)) { made.problem = null },
                     )
                 }
+                // Also with the bars hidden: answers that were not saved are said until they are.
+                UnsavedBanner(
+                    unsaved, onTryAgain = tryAgain ?: checkNotNull(outbox)::tryAgain,
+                    Modifier.then(if (bars) Modifier else Modifier.windowInsetsPadding(WindowInsets.statusBars)).padding(start = 16.dp, end = 16.dp, top = 4.dp),
+                )
             }
             AnimatedVisibility(bars, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
                 ViewerBottomBar(
@@ -221,8 +275,23 @@ fun LibraryViewer(
             LibraryDetails(
                 library, item, made.scope,
                 onRead = { made.captured += item.id to it.item.captured },
-                onAlbum = { onClose(); onAlbum(it) }, onNotSaved = { made.problem = it }, onClose = { detailsOf = null },
+                onAlbum = { onClose(); onAlbum(it) }, onPerson = { onClose(); onPerson(it) }, imageLoader = imageLoader, onNotSaved = { made.problem = it }, onClose = { detailsOf = null },
             )
+        }
+        asked.takeIf { writer && it.size == FACE_ASKED && it[0] == current.id }?.let { at ->
+            val box = FaceBox(at[1].toUShort(), at[2].toUShort(), at[3].toUShort(), at[4].toUShort())
+            faces.face(current.id, box)?.takeIf { it.state != FaceState.ASSIGNED }?.let { face ->
+                FaceQuestionSheet(
+                    library, current.id, face, faces.people,
+                    onAnswer = { answer ->
+                        // Sent once, and not waited for: the boxes already show it.
+                        if (faces.answered(current.id, face, answer)) (sendAnswers ?: checkNotNull(outbox)::send)(library.slug, answerChanges(answer))
+                        asked = emptyList()
+                    },
+                    onClose = { asked = emptyList() },
+                    imageLoader = imageLoader,
+                )
+            }
         }
         visible.find { it.id == asking }?.let { item ->
             Confirm(
@@ -239,6 +308,14 @@ fun LibraryViewer(
                 dangerous = true,
             )
         }
+    }
+}
+
+/** Shows or hides the boxes over the faces, which TalkBack is told in the name. */
+@Composable
+private fun FacesButton(on: Boolean, onToggle: () -> Unit) {
+    IconButton(onToggle, Modifier.testTag("faces-button")) {
+        Icon(Icons.WhoIsThis, stringResource(if (on) R.string.faces_hide else R.string.faces_show), tint = if (on) colours.accent else OnStage)
     }
 }
 
@@ -266,10 +343,16 @@ private fun PhotoPage(
     index: Int,
     imageLoader: ImageLoader,
     dataSource: DataSource.Factory,
+    faces: List<AssetFace>,
+    writer: Boolean,
+    onAsk: (AssetFace) -> Unit,
     onTap: () -> Unit,
     onClose: () -> Unit,
 ) {
     val zoom = remember { ZoomState() }
+    val touch = remember { FaceTouch() }
+    // The boxes would not sit on the faces of a picture that is zoomed or pulled.
+    val fits by remember { derivedStateOf { !zoom.zoomed && zoom.pull == 0f } }
     var playing by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     LaunchedEffect(active) { if (!active) playing = false }
@@ -278,7 +361,7 @@ private fun PhotoPage(
     val picture = remember(item.id, item.version) { library.picture(item, PICTURE_EDGE) }
     val small = remember(item.id, item.version) { library.picture(item, THUMBNAIL_EDGE) }
     val aspect = item.aspect?.toFloat() ?: 0f
-    Box(Modifier.fillMaxSize().testTag("page-$index")) {
+    Box(Modifier.fillMaxSize().testTag("page-$index").askingFaces(touch)) {
         if (picture == null || small == null) {
             NoPicture(item, zoom, onTap, onClose)
         } else {
@@ -288,6 +371,7 @@ private fun PhotoPage(
                 state = zoom, onTap = onTap, onPulledDown = onClose, imageLoader = imageLoader,
             )
         }
+        if (picture != null && faces.isNotEmpty() && fits && !playing) FaceBoxes(faces, aspect, writer, touch, onAsk)
         if (playing) {
             PlayingVideo(
                 library.original(item, liveVideo = true).toUri(), aspect, mute = true, controls = false,

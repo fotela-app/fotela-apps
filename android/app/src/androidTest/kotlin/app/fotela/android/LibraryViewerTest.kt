@@ -510,6 +510,20 @@ class LibraryViewerTest {
     }
 
     @Test
+    fun a_title_typed_before_an_album_is_opened_is_sent() {
+        asset("a", title = null)
+        show(listOf(item("a")))
+        until("the photo") { has("heart-a") }
+        openDetails()
+        until("the album") { shows("Holiday") }
+        rule.onNode(hasSetTextAction()).performTextInput("Harbour")
+        rule.onNodeWithText("Holiday").performScrollTo().performClick()
+        until("the change") { server.changes.size == 1 }
+        assertEquals("Harbour", sent(0).getJSONObject("args").getString("value"))
+        until("the album opened") { albumsOpened == listOf("A1") }
+    }
+
+    @Test
     fun the_bytes_of_a_video_are_asked_for_with_the_token_and_only_when_play_is_pressed() {
         var token: String? = null
         server.on("/o/v1") { request ->
