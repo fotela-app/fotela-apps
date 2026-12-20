@@ -106,6 +106,18 @@ class PhoneStore(context: Context, name: String = "account") : AccountStore {
         _settings.value = readSettings()
     }
 
+    /** The library the Photos tab was last asked to show; null before that. */
+    val shownLibrary: String? get() = file.getString("shown_library", null)
+
+    /** Whether the Photos tab shows the phone's own photos. */
+    val showsPhone: Boolean get() = file.getBoolean("shows_phone", true)
+
+    @Synchronized
+    fun show(library: String?, phone: Boolean) = write {
+        putString("shown_library", library)
+        putBoolean("shows_phone", phone)
+    }
+
     private fun readSettings() = SyncSettings(
         choice = readChoice(),
         paused = file.getBoolean("paused", false),

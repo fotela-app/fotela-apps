@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 import app.fotela.account.Accounts
 import app.fotela.android.data.Holds
+import app.fotela.android.data.Libraries
 import app.fotela.android.data.PhonePhotos
 import app.fotela.android.data.PhoneStore
 import app.fotela.android.data.PhotoPermission
@@ -24,8 +25,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
@@ -54,11 +58,27 @@ class App : Application(), SingletonImageLoader.Factory {
             onRefused = session::read,
         )
     }
+    val libraries by lazy { Libraries(session.who, store, scope, session::refused) }
     private var open: Job? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        scope.launch {
+            // Pictures of a library are not left on the phone of somebody who logged out.
+            session.who.filterNotNull().map { it.account == null }.distinctUntilChanged().filter { it }.collect {
+                SingletonImageLoader.get(this@App).run {
+                    memoryCache?.clear()
+                    diskCache?.clear()
+                }
+            }
+        }
+    }
 
     /** The app is on the screen: what is waiting is sent. */
     fun opened() {
         permission.read()
+        // What came to the server from elsewhere while the app was away.
+        scope.launch { libraries.refresh() }
         if (open?.isActive != true) open = scope.launch { sync.keepSending("app") }
     }
 

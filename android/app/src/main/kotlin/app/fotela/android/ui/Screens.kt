@@ -3,18 +3,32 @@ package app.fotela.android.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import app.fotela.android.app
+import app.fotela.android.data.Library
 import app.fotela.android.data.PhonePhoto
 import app.fotela.android.ui.sync.FoldersScreen
 import app.fotela.android.ui.sync.NotSentScreen
 import app.fotela.android.ui.sync.SetupScreen
 import app.fotela.android.ui.sync.SyncScreen
 import app.fotela.android.ui.viewer.PhoneViewerScreen
+
+/** The library [slug], or the one the Photos tab was last asked to show; null while there is none. */
+@Composable
+fun rememberLibrary(slug: String? = null): Library? {
+    val libraries = LocalContext.current.app.libraries
+    val state by libraries.state.collectAsStateWithLifecycle()
+    return remember(state, slug) { libraries.library(slug, state) }
+}
 
 /** The screens that cover the whole window, the four places' bar included. */
 object Full {
@@ -54,7 +68,7 @@ fun Screens() {
                 opened.all = all
                 opened.first = photo.file.asset
                 open(Full.PHONE_PHOTO)
-            })
+            }, openItem = { _, _ -> })
         }
         composable(Full.PHONE_PHOTO) { PhoneViewerScreen(opened.all, opened.first, onClose = { close(Full.PHONE_PHOTO) }) }
         composable(Full.LOGIN) {

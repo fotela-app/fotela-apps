@@ -10,6 +10,22 @@
     <string name="back">Back</string>
     <string name="close">Close</string>
 
+    <string name="cancel">Cancel</string>
+    <string name="try_again">Try again</string>
+    <string name="more_actions">More actions</string>
+
+    <string name="select">Select</string>
+    <string name="stop_selecting">Stop selecting</string>
+    <string name="select_photos">Select photos</string>
+    <plurals name="selected">
+        <item quantity="one">%,d selected</item>
+        <item quantity="other">%,d selected</item>
+    </plurals>
+
+    <string name="server_unreachable">The server can’t be reached.</string>
+    <string name="server_refused">The server refused: %1$s</string>
+    <string name="server_log_in_again">The server asks this phone to log in again.</string>
+
     <string name="no_server_yet">No server yet</string>
     <string name="set_up_sync">Set up sync</string>
     <string name="set_up_sync_lead">Copy this phone’s photos to your own fotela server.</string>

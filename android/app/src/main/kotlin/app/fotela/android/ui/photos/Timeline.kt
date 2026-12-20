@@ -61,6 +61,7 @@ import app.fotela.android.R
 import app.fotela.android.ui.colours
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -70,8 +71,8 @@ import kotlin.math.roundToInt
 import uniffi.fotela_app_core.justify
 import uniffi.fotela_app_core.rowHeightFor
 
-// The parts of a timeline: days, justified rows, tiles and the month scrubber. The phone's photos
-// use them, and so will the server's.
+// The parts of a timeline: days, justified rows, tiles and the month scrubber, for the phone's
+// photos and the server's.
 
 /** Space between tiles and between rows, in dp. */
 const val TILE_GAP = 3.0
@@ -97,27 +98,47 @@ class Dates(val zone: ZoneId = ZoneId.systemDefault(), val locale: Locale = Loca
     fun short(date: LocalDate): String = shortFormat.format(date)
     fun full(at: ZonedDateTime): String = fullFormat.format(at)
     fun moment(at: Instant): String = momentFormat.format(at.atZone(zone))
+
+    /** A time as a clock showed it where the photo was taken, whatever the phone's own zone is. */
+    fun moment(at: LocalDateTime): String = momentFormat.format(at)
+    fun time(at: LocalDateTime): String = timeFormat.format(at)
+    fun full(at: LocalDateTime): String = fullFormat.format(at)
 }
 
 /** One tile of a row: which item, and where it stands in the row, in dp. */
 @Immutable
 class RowCell(val index: Int, val x: Float, val width: Float)
 
-/** A line of the timeline: a day's heading or one of its rows. */
+/** A line of the timeline: a day's heading, one of its rows, or a month not read yet. */
 sealed interface TimelineEntry {
     /** Lasts while the same photos are in the same days, so the list keeps its place. */
     val key: String
 
-    /** The day, as `2026-10-18`. */
+    /** The day, as `2026-10-18`; [UNDATED] for photos without a date. */
     val day: String
-    val month: YearMonth
+
+    /** Null for photos without a date, which come last. */
+    val month: YearMonth?
 }
 
 @Immutable
-class DayEntry(override val key: String, override val day: String, override val month: YearMonth, val title: String, val count: Int) : TimelineEntry
+class DayEntry(override val key: String, override val day: String, override val month: YearMonth?, val title: String, val count: Int) : TimelineEntry
 
 @Immutable
-class RowEntry(override val key: String, override val day: String, override val month: YearMonth, val height: Float, val cells: List<RowCell>) : TimelineEntry
+class RowEntry(override val key: String, override val day: String, override val month: YearMonth?, val height: Float, val cells: List<RowCell>) : TimelineEntry
+
+/**
+ * A month that is not read yet, as a heading over an empty block of about the height it will have.
+ * It has the key of the month's first day, which takes its place: a list that stands anywhere in the
+ * block then stands as far into the month once it is read.
+ */
+@Immutable
+class WaitingEntry(override val key: String, override val month: YearMonth?, val title: String, val count: Int, val height: Float) : TimelineEntry {
+    override val day get() = month?.toString() ?: UNDATED
+}
+
+/** Stands for the day and the month of photos without a date. */
+const val UNDATED = "undated"
 
 /** Where a month begins in [TimelineLayout.entries]. */
 @Immutable
@@ -130,31 +151,42 @@ class TimelineLayout(val width: Double, val entries: List<TimelineEntry>, val mo
     fun indexOfDay(day: String) = entries.indexOfFirst { it is DayEntry && it.day == day }
 }
 
+/** The layout of [entries], with the place each month begins at. */
+fun timelineLayout(width: Double, entries: List<TimelineEntry>, dates: Dates): TimelineLayout {
+    val months = ArrayList<MonthMark>()
+    entries.forEachIndexed { n, entry ->
+        val month = entry.month
+        if (month != null && months.lastOrNull()?.month != month) months += MonthMark(month, dates.month(month), n)
+    }
+    return TimelineLayout(width, entries, months)
+}
+
 /**
- * Groups [items], newest first, by day and justifies each day's pictures to [width] dp. The core is
- * called once per day, so this is for a thread that is not the main one.
+ * Groups [items], newest first, by [day] (null for none, named [undated]) and justifies each day's
+ * pictures to [width] dp. The cells index into [items]. The core is called once per day, so this is
+ * for a thread that is not the main one. The first heading's key is [firstKey] when there is one.
  */
-fun <T> timelineLayout(items: List<T>, width: Double, dates: Dates, taken: (T) -> Instant, aspect: (T) -> Double?): TimelineLayout {
+fun <T> timelineEntries(
+    items: List<T>, width: Double, dates: Dates, day: (T) -> LocalDate?, aspect: (T) -> Double?, undated: String = "", firstKey: String? = null,
+): List<TimelineEntry> {
     val rowHeight = rowHeightFor(width)
     val entries = ArrayList<TimelineEntry>(items.size / 2 + 16)
-    val months = ArrayList<MonthMark>()
-    val days = LongArray(items.size) { dates.dayOf(taken(items[it])).toEpochDay() }
+    val days = items.map(day)
     var start = 0
     while (start < items.size) {
         var end = start + 1
         while (end < items.size && days[end] == days[start]) end++
-        val date = LocalDate.ofEpochDay(days[start])
-        val day = date.toString()
-        val month = YearMonth.from(date)
-        if (months.lastOrNull()?.month != month) months += MonthMark(month, dates.month(month), entries.size)
-        entries += DayEntry("d:$day", day, month, dates.day(date), end - start)
+        val date = days[start]
+        val name = date?.toString() ?: UNDATED
+        val month = date?.let(YearMonth::from)
+        entries += DayEntry(firstKey.takeIf { start == 0 } ?: "d:$name", name, month, date?.let(dates::day) ?: undated, end - start)
         val rows = justify((start until end).map { aspect(items[it]) }, width, rowHeight, TILE_GAP)
         rows.forEachIndexed { n, row ->
-            entries += RowEntry("r:$day:$n", day, month, row.height.toFloat(), row.cells.map { RowCell(start + it.index.toInt(), it.x.toFloat(), it.width.toFloat()) })
+            entries += RowEntry("r:$name:$n", name, month, row.height.toFloat(), row.cells.map { RowCell(start + it.index.toInt(), it.x.toFloat(), it.width.toFloat()) })
         }
         start = end
     }
-    return TimelineLayout(width, entries, months)
+    return entries
 }
 
 /** What lies over a picture, whatever the theme: white, with a shadow to be seen on a pale one. */
@@ -190,9 +222,9 @@ fun BoxScope.TileLength(text: String) = Text(
     style = TextStyle(shadow = Shadow(shadowColour, Offset(0f, 1f), 3f)),
 )
 
-/** A small sign at the top right of a tile. */
+/** A small sign in a corner of a tile. */
 @Composable
-fun BoxScope.TileMark(icon: ImageVector) = Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) {
+fun BoxScope.TileMark(icon: ImageVector, at: Alignment = Alignment.TopEnd) = Box(Modifier.align(at).padding(6.dp)) {
     Icon(icon, contentDescription = null, Modifier.offset(y = 1.dp).size(18.dp), tint = shadowColour)
     Icon(icon, contentDescription = null, Modifier.size(18.dp), tint = overPicture)
 }

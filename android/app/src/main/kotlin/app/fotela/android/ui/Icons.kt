@@ -24,7 +24,18 @@ object Icons {
     val CloudDone = icon("cloud done", CLOUD, "M7.6 10.8l1.7 1.7 3.2-3.4")
     val CloudOff = icon("cloud off", "M7.2 5.2a5 5 0 0 1 7.7 3.3 3.5 3.5 0 0 1 1.7 5.9M14.5 15.5h-9a3.5 3.5 0 0 1-.4-7l.2-.8M3 3l14 14")
     val NoNetwork = icon("no network", "M3 7.5a10 10 0 0 1 14 0M5.8 10.5a6 6 0 0 1 8.4 0M8.6 13.4a2 2 0 0 1 2.8 0M3 3l14 14")
-    val Heart = icon("heart", "M10 16.8S3.2 12.7 3.2 8.1A3.6 3.6 0 0 1 10 6.4a3.6 3.6 0 0 1 6.8 1.7c0 4.6-6.8 8.7-6.8 8.7z")
+    val Heart = icon("heart", HEART)
+    val HeartFull = icon("heart full", HEART, filled = true)
+    val Select = icon("select", "M10 17.5a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15zM6.8 10.2l2.2 2.2 4.2-4.4")
+    val Tag = icon("tag", "M3 3h7l7 7-7 7-7-7zM7 7v.01")
+    val Trash = icon("trash", "M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6")
+    val Menu = icon("menu", "M10 4.5v.01M10 10v.01M10 15.5v.01")
+    val Plus = icon("plus", "M10 4v12M4 10h12")
+    val Pencil = icon("pencil", "M4 16l.8-3.4L13.2 4.2l2.6 2.6-8.4 8.4z")
+    val AddToAlbum = icon("add to album", rect(3.0, 6.0, 14.0, 11.0, 2.0), "M5.5 3.5h9M10 9v5M7.5 11.5h5")
+    val Restore = icon("restore", "M4.5 10a5.5 5.5 0 1 1 1.6 3.9M4.3 14.6v-3h3")
+    val NoDate = icon("no date", "M5 4.5h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM3 8.5h14M7 3v3M13 3v3M8.5 11l3 3M11.5 11l-3 3")
+    val Clock = icon("clock", circle(10.0, 10.0, 7.5), "M10 6v4l2.5 2")
     val Check = icon("check", "M4 10.5l4 4L16 6")
     val Phone = icon("phone", "M8 2.5h4a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2zM9 15h2")
     val Motion = icon("motion", "M10 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM10 15a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM10 2.2v.01M15.5 4.5v.01M17.8 10v.01M15.5 15.5v.01M10 17.8v.01M4.5 15.5v.01M2.2 10v.01M4.5 4.5v.01")
@@ -40,6 +51,7 @@ object Icons {
     val Battery = icon("battery", "M4.5 6h9A1.5 1.5 0 0 1 15 7.5v5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 3 12.5v-5A1.5 1.5 0 0 1 4.5 6zM17.2 9v2M6 8.5v3")
     val CloudBad = icon("cloud bad", CLOUD, "M10 8.5v3M10 13.3v.01")
 
+    private const val HEART = "M10 16.8S3.2 12.7 3.2 8.1A3.6 3.6 0 0 1 10 6.4a3.6 3.6 0 0 1 6.8 1.7c0 4.6-6.8 8.7-6.8 8.7z"
     private const val CLOUD = "M5.5 15.5a3.5 3.5 0 0 1-.4-7 5 5 0 0 1 9.8 0 3.5 3.5 0 0 1-.4 7z"
 
     private fun circle(x: Double, y: Double, r: Double) = "M${x - r} ${y}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0z"
@@ -48,11 +60,11 @@ object Icons {
         "M${x + r} ${y}h${w - 2 * r}a$r $r 0 0 1 $r ${r}v${h - 2 * r}a$r $r 0 0 1 ${-r} ${r}" +
             "h${2 * r - w}a$r $r 0 0 1 ${-r} ${-r}v${2 * r - h}a$r $r 0 0 1 $r ${-r}z"
 
-    private fun icon(name: String, vararg paths: String, mirrored: Boolean = false): ImageVector =
+    private fun icon(name: String, vararg paths: String, mirrored: Boolean = false, filled: Boolean = false): ImageVector =
         ImageVector.Builder(name, 24.dp, 24.dp, 20f, 20f, autoMirror = mirrored).apply {
             for (path in paths) {
                 addPath(
-                    addPathNodes(path), stroke = SolidColor(Color.Black), strokeLineWidth = 1.7f,
+                    addPathNodes(path), fill = if (filled) SolidColor(Color.Black) else null, stroke = SolidColor(Color.Black), strokeLineWidth = 1.7f,
                     strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
                 )
             }

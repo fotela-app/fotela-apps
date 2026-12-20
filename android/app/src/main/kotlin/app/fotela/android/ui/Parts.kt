@@ -16,8 +16,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -25,9 +27,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -39,6 +46,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.fotela.android.R
+import app.fotela.library.NotUnderstood
+import app.fotela.server.ServerException
+import java.io.IOException
 
 // Buttons, switches, fields, menus and dialogs are Material's own, which take their colours from
 // the theme: Button, FilledTonalButton, TextButton, OutlinedButton, OutlinedTextField.
@@ -154,4 +164,34 @@ fun StatusCard(
         }
         if (action != null) Box(Modifier.align(Alignment.End)) { action() }
     }
+}
+
+/** Asks before something is done. [onNo] is also for a press beside the dialog. */
+@Composable
+fun Confirm(title: String, text: String, yes: String, onYes: () -> Unit, onNo: () -> Unit, dangerous: Boolean = false) = AlertDialog(
+    onDismissRequest = onNo,
+    title = { Text(title) },
+    text = { Text(text) },
+    confirmButton = { TextButton(onYes) { Text(yes, color = if (dangerous) colours.danger else colours.accent) } },
+    dismissButton = { TextButton(onNo) { Text(stringResource(R.string.cancel)) } },
+)
+
+/** The three dots at the end of a top bar. [items] are [DropdownMenuItem]s, which call `close` when they are pressed. */
+@Composable
+fun MenuButton(tint: Color = colours.ink, items: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton({ open = true }) { Icon(Icons.Menu, stringResource(R.string.more_actions), tint = tint) }
+        DropdownMenu(open, { open = false }) { items { open = false } }
+    }
+}
+
+/** What a person is told of a request that failed. */
+@Composable
+fun failureText(problem: IOException): String = when {
+    problem is ServerException && problem.needsLogin -> stringResource(R.string.server_log_in_again)
+    problem is ServerException -> stringResource(R.string.server_refused, problem.error ?: problem.status.toString())
+    // The core's own sentence: what was typed cannot be sent.
+    problem is NotUnderstood -> problem.message ?: stringResource(R.string.server_unreachable)
+    else -> stringResource(R.string.server_unreachable)
 }

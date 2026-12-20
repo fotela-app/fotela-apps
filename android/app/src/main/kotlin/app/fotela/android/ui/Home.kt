@@ -13,6 +13,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -26,7 +29,8 @@ import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import app.fotela.android.R
 import app.fotela.android.data.PhonePhoto
-import app.fotela.android.ui.photos.PhoneTimelineScreen
+import app.fotela.android.ui.photos.PhotosPlace
+import uniffi.fotela_app_core.TimelineItem
 
 /** The four places of the app. Each keeps what was opened in it while the person is in another. */
 enum class Place(@StringRes val title: Int, val icon: ImageVector) {
@@ -40,12 +44,18 @@ enum class Place(@StringRes val title: Int, val icon: ImageVector) {
 
 /** The four places over their bar. [open] goes to one of the [Full] screens. */
 @Composable
-fun Home(open: (String) -> Unit, openPhoto: (List<PhonePhoto>, PhonePhoto) -> Unit) {
+fun Home(open: (String) -> Unit, openPhoto: (List<PhonePhoto>, PhonePhoto) -> Unit, openItem: (List<TimelineItem>, TimelineItem) -> Unit) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
+    // What stands in place of the tabs while photos are being selected.
+    var instead by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     Scaffold(
         containerColor = colours.bg,
         bottomBar = {
+            instead?.let {
+                it()
+                return@Scaffold
+            }
             NavigationBar(containerColor = colours.nav) {
                 for (place in Place.entries) {
                     NavigationBarItem(
@@ -73,10 +83,7 @@ fun Home(open: (String) -> Unit, openPhoto: (List<PhonePhoto>, PhonePhoto) -> Un
                 navigation(startDestination = "${place.route}/start", route = place.route) {
                     composable("${place.route}/start") {
                         when (place) {
-                            Place.Photos -> PhoneTimelineScreen(
-                                onOpen = openPhoto, onSource = null,
-                                onSetUp = { open(Full.LOGIN) }, onSync = { open(Full.SYNC) },
-                            )
+                            Place.Photos -> PhotosPlace(open, openPhoto, openItem, onBar = { instead = it })
                             Place.More -> More(open)
                             else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(place.title)) }
                         }

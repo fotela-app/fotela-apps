@@ -38,6 +38,15 @@ class Session(private val accounts: Accounts, private val store: PhoneStore, pri
         state.value = Who(account, server, account != null && (server == null || log.ledger().needsLogin() != null))
     }
 
+    /** The server refused the token in [by]: sync stops and the screens say so, until a new login. */
+    suspend fun refused(by: Server, code: String?) {
+        val current = withContext(Dispatchers.IO) { store.token }
+        // An answer to a question asked before a new login says nothing about that login.
+        if (by.token != current) return
+        withContext(Dispatchers.IO) { log.refused("app", code) }
+        read()
+    }
+
     suspend fun logIn(address: String, login: String, password: String) {
         accounts.logIn(address, login, password)
         read()

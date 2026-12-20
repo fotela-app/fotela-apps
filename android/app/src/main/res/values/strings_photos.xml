@@ -5,10 +5,24 @@
     <string name="timeline_no_access">No access</string>
     <string name="timeline_no_items">No items</string>
     <plurals name="timeline_items">
-        <item quantity="one">%d item</item>
-        <item quantity="other">%d items</item>
+        <item quantity="one">%,d item</item>
+        <item quantity="other">%,d items</item>
     </plurals>
     <string name="timeline_source_description">%1$s, %2$s. Choose which photos to show</string>
+
+    <string name="timeline_on_server">On %1$s · %2$s</string>
+    <string name="timeline_no_date">No date</string>
+    <string name="timeline_favourite">Favourite</string>
+    <string name="timeline_unreachable">The server can’t be reached. You see what this phone has loaded so far; new photos are sent when it’s back.</string>
+    <string name="timeline_not_read_title">Your library, later</string>
+    <string name="timeline_library_empty_title">No photos yet</string>
+    <string name="timeline_library_empty_detail">Photos from this phone appear here as they are synced. Photos added on the web page or from a watched folder appear too.</string>
+    <string name="timeline_see_sync">See sync</string>
+    <string name="select_day">Select day</string>
+
+    <string name="source_title">Photos to show</string>
+    <string name="source_on_server">On %1$s</string>
+    <string name="source_shared">%1$s · shared with you</string>
 
     <string name="timeline_sync_up_to_date">Sync: up to date</string>
     <string name="timeline_sync_nothing_yet">Sync: nothing synced yet</string>
