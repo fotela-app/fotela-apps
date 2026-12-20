@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Collecting photos from guests with a link, and the photos that wait. -->
+<resources>
+    <string name="collect_title">Collect photos with a link</string>
+    <string name="collect_ends">Link ends</string>
+    <string name="collect_review">Look before they appear</string>
+    <string name="collect_review_detail">Guests’ photos wait until you let them in</string>
+    <string name="collect_anyone">Anyone with the link can add photos, with no account.</string>
+    <string name="collect_make">Make the link</string>
+    <string name="collect_is_on">On · anyone with it can add, no account</string>
+    <string name="collect_is_off">Off · nobody can add with it</string>
+    <string name="collect_guests_see">Guests see the album</string>
+    <string name="collect_guests_see_detail">Off: a guest sees only what they added</string>
+    <string name="collect_off_since">Off since %1$s. The link takes no photos, also from a guest who has the page open. Turn it on and the same link works again.</string>
+    <string name="collect_off">The link takes no photos, also from a guest who has the page open. Turn it on and the same link works again.</string>
+    <string name="collect_ended">This link ended on %1$s. Choose a new end to use it again.</string>
+    <string name="collect_remove">Remove the link</string>
+    <string name="collect_remove_question">Remove the link?</string>
+    <string name="collect_remove_detail">It stops working for good. Photos already added stay.</string>
+    <string name="collect_no_longer">You can no longer add to this album.</string>
+    <string name="collect_gone">The link is no longer there.</string>
+
+    <plurals name="collect_photos">
+        <item quantity="one">%,d photo</item>
+        <item quantity="other">%,d photos</item>
+    </plurals>
+    <plurals name="collect_waiting">
+        <item quantity="one">%1$s from %2$s is waiting</item>
+        <item quantity="other">%1$s from %2$s are waiting</item>
+    </plurals>
+    <string name="collect_add_all">Add all</string>
+    <string name="collect_look">Look</string>
+    <string name="collect_leave_out">Leave out</string>
+    <plurals name="collect_leave_out_question">
+        <item quantity="one">Leave out this photo?</item>
+        <item quantity="other">Leave out %,d photos?</item>
+    </plurals>
+    <plurals name="collect_leave_out_detail">
+        <item quantity="one">It is in the Trash for 30 days.</item>
+        <item quantity="other">They are in the Trash for 30 days.</item>
+    </plurals>
+
+    <string name="waiting_title">Waiting</string>
+    <string name="waiting_from">From %1$s</string>
+    <string name="waiting_let_in">Let in %1$d</string>
+    <string name="waiting_none">Nothing is waiting.</string>
+    <string name="waiting_note">Guests’ photos wait here until you let them in. What you leave out is in the Trash for 30 days.</string>
+</resources>
