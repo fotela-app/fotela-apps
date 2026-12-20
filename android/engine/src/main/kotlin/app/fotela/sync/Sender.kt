@@ -419,9 +419,7 @@ class Sender(
 
     @Synchronized
     private fun logInAgain(run: Run, e: ServerException): Nothing {
-        if (log.ledger().needsLogin() == null) {
-            log.add(run.who, EventKind.LOG_IN, detail = "the server refused this phone's token", code = e.code)
-        }
+        log.refused(run.who, e.code)
         throw Stop(End.LogInAgain)
     }
 

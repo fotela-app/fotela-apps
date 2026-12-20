@@ -22,7 +22,8 @@ class RealServer private constructor(private val bin: String, private val data: 
     val networkPort = ServerSocket(0).use { it.localPort }
     private var process: Process? = null
 
-    private fun command(vararg args: String, input: String? = null): String {
+    /** Runs a command of the program on the data directory, while [stop]ped. */
+    fun command(vararg args: String, input: String? = null): String {
         val p = ProcessBuilder(bin, *args).redirectErrorStream(true).apply { environment()["FOTELA_DATA"] = data.path }.start()
         p.outputStream.use { if (input != null) it.write(input.toByteArray()) }
         val out = p.inputStream.bufferedReader().readText()

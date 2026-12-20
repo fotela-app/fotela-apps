@@ -77,7 +77,7 @@ class Server private constructor(
         http.newCall(if (token == null) asked else asked.newBuilder().header("Authorization", "Bearer $token").build())
     }
 
-    suspend fun get(path: String): String = text(request(path).build())
+    suspend fun get(path: String, client: OkHttpClient = http): String = text(request(path).build(), client)
 
     /** A change, or a question asked with a body. An empty answer is an empty text. */
     suspend fun post(path: String, json: String): String = text(request(path).post(json.toRequestBody(JSON)).build())
@@ -108,8 +108,11 @@ class Server private constructor(
             .build()
     }
 
-    private suspend fun text(request: Request): String {
-        val response = send(request)
+    /** The client for what the server has to think about first: a search wakes its helper, then asks its model. */
+    val slow: OkHttpClient by lazy { http.newBuilder().readTimeout(SLOW_ANSWER_SECONDS, TimeUnit.SECONDS).build() }
+
+    private suspend fun text(request: Request, client: OkHttpClient = http): String {
+        val response = send(request, client)
         return response.use { withContext(Dispatchers.IO) { it.body.string() } }
     }
 
@@ -118,6 +121,7 @@ class Server private constructor(
 
         /** The server answers an upload once the photo is imported, which can take a while. */
         private const val UPLOAD_ANSWER_MINUTES = 10L
+        private const val SLOW_ANSWER_SECONDS = 60L
 
         /**
          * A server at an address as typed, if the app may use it: `https` anywhere, plain `http`

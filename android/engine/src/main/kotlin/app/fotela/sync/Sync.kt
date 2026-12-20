@@ -201,9 +201,7 @@ class Sync(
     }
 
     private suspend fun refused(code: String?) {
-        withContext(Dispatchers.IO) {
-            if (log.ledger().needsLogin() == null) log.add("app", EventKind.LOG_IN, "the server refused this phone's token", code)
-        }
+        withContext(Dispatchers.IO) { log.refused("app", code) }
         onRefused()
     }
 

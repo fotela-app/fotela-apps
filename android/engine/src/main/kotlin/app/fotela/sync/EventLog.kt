@@ -22,6 +22,12 @@ class EventLog(private val now: () -> Instant = Instant::now, private val curren
     /** What the log says now. Reads the whole file. */
     fun ledger(): Ledger = Ledger(readEvents(file.path))
 
+    /** The server refused this phone's token: said once, until a new login. */
+    @Synchronized
+    fun refused(who: String, code: String?) {
+        if (ledger().use { it.needsLogin() } == null) add(who, EventKind.LOG_IN, "the server refused this phone's token", code)
+    }
+
     fun add(who: String, kind: EventKind, detail: String? = null, code: String? = null) =
         appendEvent(file.path, Event(t = now(), who = who, kind = kind, detail = detail, code = code))
 
