@@ -49,6 +49,9 @@ class Library(
         }
     }.await()
 
+    /** Several steps that belong together: they all happen, also when the screen that asked closes. */
+    suspend fun <T> toTheEnd(steps: suspend () -> T): T = scope.async { steps() }.await()
+
     /** The address of a picture of [item], 256 or 1440 at its longer side; null when it can have none. */
     fun picture(item: TimelineItem, edge: UInt, inTrash: Boolean = false): String? = when {
         !item.thumb -> null

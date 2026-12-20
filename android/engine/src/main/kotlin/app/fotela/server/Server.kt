@@ -1,9 +1,13 @@
 package app.fotela.server
 
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -110,6 +114,27 @@ class Server private constructor(
 
     /** The client for what the server has to think about first: a search wakes its helper, then asks its model. */
     val slow: OkHttpClient by lazy { http.newBuilder().readTimeout(SLOW_ANSWER_SECONDS, TimeUnit.SECONDS).build() }
+
+    /** The file at [path], written to [to] as it comes; it may take as long as it keeps coming. */
+    suspend fun download(path: String, to: File): Unit = withContext(Dispatchers.IO) {
+        val call = http.newCall(request(path).build())
+        // A thread that waits for more of the file does not notice that its coroutine was cancelled.
+        val end = launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                awaitCancellation()
+            } finally {
+                call.cancel()
+            }
+        }
+        try {
+            call.await().use { answer ->
+                if (!answer.isSuccessful) throw failure(answer)
+                to.outputStream().use { answer.body.byteStream().copyTo(it) }
+            }
+        } finally {
+            end.cancel()
+        }
+    }
 
     private suspend fun text(request: Request, client: OkHttpClient = http): String {
         val response = send(request, client)

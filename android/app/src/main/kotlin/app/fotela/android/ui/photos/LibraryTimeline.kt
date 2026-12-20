@@ -276,7 +276,7 @@ fun LibraryTimeline(
         }
     }
     BackHandler(selection.on) { selection.end() }
-    DisposableEffect(selection.on, library.slug) {
+    DisposableEffect(selection.on, library.slug, library.client) {
         onBar(if (selection.on) ({ SelectionActions(library, selection.picked, onDone = selection::end) }) else null)
         onDispose { onBar(null) }
     }
