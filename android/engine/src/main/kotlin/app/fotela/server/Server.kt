@@ -56,11 +56,11 @@ class Server private constructor(
     /** The address of a path the core gave; it may carry a query. */
     fun url(path: String): HttpUrl {
         val url = requireNotNull(base.resolve(path)) { "not a path of the server" }
-        require(url.scheme == base.scheme && url.host == base.host && url.port == base.port) {
-            "an address of another server"
-        }
+        require(ours(url)) { "an address of another server" }
         return url
     }
+
+    private fun ours(url: HttpUrl) = url.scheme == base.scheme && url.host == base.host && url.port == base.port
 
     fun request(path: String): Request.Builder {
         val builder = Request.Builder().url(url(path))
@@ -68,8 +68,14 @@ class Server private constructor(
         return builder
     }
 
-    /** The client for pictures and video: the same rules, for requests [request] made. */
-    val calls: Call.Factory get() = http
+    /**
+     * For the libraries that load pictures and play video, which make their own requests: adds this
+     * phone's token, and refuses an address of any other server.
+     */
+    val calls = Call.Factory { asked ->
+        require(ours(asked.url)) { "an address of another server" }
+        http.newCall(if (token == null) asked else asked.newBuilder().header("Authorization", "Bearer $token").build())
+    }
 
     suspend fun get(path: String): String = text(request(path).build())
 

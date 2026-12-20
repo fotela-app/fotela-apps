@@ -4,6 +4,8 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
@@ -33,5 +35,14 @@ class OnAPhoneTest {
             item.performClick()
             item.assertIsSelected()
         }
+    }
+
+    @Test
+    fun a_full_screen_covers_the_bar_and_closes_back_to_where_it_was_opened() {
+        screen.onNode(hasText("More") and isSelectable()).performClick()
+        screen.onNodeWithText("Set up sync").performClick()
+        screen.onNode(hasText("Albums") and isSelectable()).assertDoesNotExist()
+        screen.onNodeWithContentDescription("Close").performClick()
+        screen.onNode(hasText("More") and isSelectable()).assertIsSelected()
     }
 }

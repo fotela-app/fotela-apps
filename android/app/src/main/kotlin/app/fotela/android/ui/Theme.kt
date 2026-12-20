@@ -3,13 +3,16 @@ package app.fotela.android.ui
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
 /**
  * The app's colours: warm neutrals and one green accent, the same values as the server's web page
@@ -61,6 +64,9 @@ private fun Palette.scheme(isDark: Boolean): ColorScheme {
     )
 }
 
+/** Cards have corners of 16; the rest is Material's. Sizes of text are Material's too. */
+private val shapes = Shapes(medium = RoundedCornerShape(16.dp))
+
 private val LocalPalette = staticCompositionLocalOf { light }
 
 /** The colours in force. */
@@ -71,6 +77,6 @@ val colours: Palette
 fun FotelaTheme(isDark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val palette = if (isDark) dark else light
     CompositionLocalProvider(LocalPalette provides palette) {
-        MaterialTheme(colorScheme = palette.scheme(isDark), content = content)
+        MaterialTheme(colorScheme = palette.scheme(isDark), shapes = shapes, content = content)
     }
 }

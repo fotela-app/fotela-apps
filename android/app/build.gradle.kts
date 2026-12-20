@@ -65,7 +65,10 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.core.ktx)
     implementation(libs.lifecycle.compose)
+    implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.navigation.compose)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.okhttp)
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.test)

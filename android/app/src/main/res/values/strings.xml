@@ -6,4 +6,11 @@
     <string name="search">Search</string>
     <string name="albums">Albums</string>
     <string name="more">More</string>
+
+    <string name="back">Back</string>
+    <string name="close">Close</string>
+
+    <string name="no_server_yet">No server yet</string>
+    <string name="set_up_sync">Set up sync</string>
+    <string name="set_up_sync_lead">Copy this phone’s photos to your own fotela server.</string>
 </resources>

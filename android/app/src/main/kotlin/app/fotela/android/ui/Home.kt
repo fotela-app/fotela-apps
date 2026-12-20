@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,8 +36,9 @@ enum class Place(@StringRes val title: Int, val icon: ImageVector) {
     val route = name.lowercase()
 }
 
+/** The four places over their bar. [open] goes to one of the [Full] screens. */
 @Composable
-fun Home() {
+fun Home(open: (String) -> Unit) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     Scaffold(
@@ -55,6 +57,10 @@ fun Home() {
                         },
                         icon = { Icon(place.icon, contentDescription = null) },
                         label = { Text(stringResource(place.title)) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = colours.tintInk, selectedTextColor = colours.ink, indicatorColor = colours.tint,
+                            unselectedIconColor = colours.muted, unselectedTextColor = colours.muted,
+                        ),
                     )
                 }
             }
@@ -64,7 +70,10 @@ fun Home() {
             for (place in Place.entries) {
                 navigation(startDestination = "${place.route}/start", route = place.route) {
                     composable("${place.route}/start") {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(place.title)) }
+                        when (place) {
+                            Place.More -> MoreBefore(onSetUp = { open(Full.LOGIN) })
+                            else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(place.title)) }
+                        }
                     }
                 }
             }
