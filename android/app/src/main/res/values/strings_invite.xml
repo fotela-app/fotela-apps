@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Inviting somebody, and an invitation made. -->
+<resources>
+    <string name="invite_title">Invite someone</string>
+    <string name="invite_name">Name</string>
+    <string name="invite_to_you">To you, your</string>
+    <string name="invite_to_them">To %1$s, their</string>
+    <string name="invite_not_set">Not set</string>
+    <string name="invite_to_someone_else">To someone else…</string>
+    <string name="invite_whom">To whom?</string>
+    <string name="invite_what_to_you">What they are to you</string>
+    <string name="invite_what_to_them">What they are to %1$s</string>
+    <string name="invite_groups">Groups</string>
+    <plurals name="invite_group_people">
+        <item quantity="one">%1$d person</item>
+        <item quantity="other">%1$d people</item>
+    </plurals>
+    <string name="invite_account">Account</string>
+    <string name="invite_own_library">A library of their own</string>
+    <string name="invite_own_library_detail">For their phone’s photos</string>
+    <string name="invite_role">Role</string>
+    <string name="invite_member">Member</string>
+    <string name="invite_administrator">Administrator</string>
+    <string name="invite_account_ends">Account ends</string>
+    <string name="invite_libraries">Libraries</string>
+    <string name="invite_level_none">None</string>
+    <string name="invite_level_reader">Can view</string>
+    <string name="invite_level_writer">Can add</string>
+    <string name="invite_create">Create invitation</string>
+    <string name="invite_not_accepted">The server did not accept this invitation.</string>
+    <string name="invite_only_administrator">Only an administrator can invite.</string>
+
+    <string name="invitation_title">%1$s’s invitation</string>
+    <string name="invitation_scan">%1$s points a phone’s camera at this, then chooses a login and password.</string>
+    <string name="invitation_ends">Works once, until %1$s.</string>
+    <string name="invitation_take_back">Take the invitation back</string>
+    <string name="invitation_take_back_question">Take back %1$s’s invitation?</string>
+    <string name="invitation_take_back_text">The link stops working at once.</string>
+    <string name="invitation_used">%1$s has joined.</string>
+    <string name="invitation_ended">This invitation ended before it was used.</string>
+    <string name="invitation_withdrawn">This invitation was taken back.</string>
+    <string name="invitation_gone">This invitation is no longer there.</string>
+</resources>
