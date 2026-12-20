@@ -99,6 +99,10 @@ class LibraryClient(
 
     suspend fun collection(slug: String, filter: Filter): List<TimelineItem> = pages { collectionPath(slug, filter, it, PAGE) }
 
+    /** The first [limit] photos of [filter], 200 at most: for a cover or a preview. */
+    suspend fun first(slug: String, filter: Filter, limit: Int): List<TimelineItem> =
+        read({ collectionPath(slug, filter, null, limit.toUInt()) }, how = ::readPage).items
+
     /** How many photos [filter] holds, without reading them. */
     suspend fun count(slug: String, filter: Filter): Int = read({ collectionIdsPath(slug, filter) }) { readIds(it).size }
 

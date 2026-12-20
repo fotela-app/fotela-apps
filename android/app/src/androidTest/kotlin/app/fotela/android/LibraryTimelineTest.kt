@@ -148,7 +148,7 @@ class LibraryTimelineTest {
         show(from)
         until("the months' sizes are shown") { model.laid.value != null }
         rule.onNodeWithTag(TIMELINE_TAG).performScrollToIndex(1)
-        rule.onNodeWithTag(TIMELINE_TAG).performSemanticsAction(SemanticsActions.ScrollBy) { scroll -> scroll(0f, 900f * context.resources.displayMetrics.density); Unit }
+        rule.onNodeWithTag(TIMELINE_TAG).performSemanticsAction(SemanticsActions.ScrollBy) { scroll -> assertTrue(scroll(0f, 900f * context.resources.displayMetrics.density)) }
         // The scrolling is animated: it has arrived when the place stays the same.
         until("the list stands deep in September") {
             model.place.anchor?.let { it.key == "m:2026-09" && it.offset > 890 * context.resources.displayMetrics.density } == true
