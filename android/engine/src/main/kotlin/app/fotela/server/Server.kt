@@ -6,9 +6,13 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okhttp3.Call
@@ -93,8 +97,10 @@ class Server private constructor(
     suspend fun send(request: Request, client: OkHttpClient = http): Response {
         val response = client.newCall(request).await()
         if (response.isSuccessful) return response
-        // The error is in the body, which Android does not let the main thread read.
-        response.use { throw withContext(Dispatchers.IO) { failure(it) } }
+        // The error is in the body, which Android does not let the main thread read, nor close unread.
+        val failure = withContext(NonCancellable + Dispatchers.IO) { response.use(::failure) }
+        currentCoroutineContext().ensureActive()
+        throw failure
     }
 
     /**
@@ -136,10 +142,8 @@ class Server private constructor(
         }
     }
 
-    private suspend fun text(request: Request, client: OkHttpClient = http): String {
-        val response = send(request, client)
-        return response.use { withContext(Dispatchers.IO) { it.body.string() } }
-    }
+    private suspend fun text(request: Request, client: OkHttpClient = http): String =
+        withContext(Dispatchers.IO) { send(request, client).use { it.body.string() } }
 
     companion object {
         private val JSON = "application/json".toMediaType()
@@ -191,7 +195,9 @@ suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation 
         }
 
         override fun onResponse(call: Call, response: Response) {
-            continuation.resume(response) { _, unread, _ -> unread.close() }
+            // Cancelled meanwhile: closing reads what is left of the answer, and this runs on the
+            // thread of who asked. On the main one Android would end the app for it.
+            continuation.resume(response) { _, unread, _ -> Dispatchers.IO.asExecutor().execute(unread::close) }
         }
     })
 }
