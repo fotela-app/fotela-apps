@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The review of faces. -->
+<resources>
+    <string name="review_no_faces">This library does not find faces.</string>
+    <string name="review_undo_last">Undo the last answer</string>
+    <string name="review_undo">Undo</string>
+    <string name="review_list_suggestions">Is this…?</string>
+    <string name="review_list_groups">Who is this?</string>
+    <string name="review_list_few">In a few photos</string>
+    <string name="review_list_unmatched">To look at</string>
+    <string name="review_list_skipped">Skipped</string>
+    <string name="review_chip_described">%1$s, %2$s</string>
+    <string name="review_count">%1$,d</string>
+    <string name="review_face_asked_about">The face asked about</string>
+    <string name="review_open_photo">Open photo</string>
+    <plurals name="review_more_like_it">
+        <item quantity="one">And %1$,d more like it.</item>
+        <item quantity="other">And %1$,d more like it.</item>
+    </plurals>
+    <string name="review_answer_goes_for_ticked">Your answer goes for each one ticked.</string>
+    <plurals name="review_faces">
+        <item quantity="one">%1$,d face</item>
+        <item quantity="other">%1$,d faces</item>
+    </plurals>
+    <plurals name="review_faces_of">
+        <item quantity="one">%1$,d of %2$,d face shown: naming them names these.</item>
+        <item quantity="other">%1$,d of %2$,d faces shown: naming them names these.</item>
+    </plurals>
+    <string name="review_untick_any">Untick any face that is not the same person.</string>
+    <string name="review_skip">Skip</string>
+    <string name="review_not_a_face">Not a face</string>
+    <string name="review_not_a_face_group">Not a face / don’t know them</string>
+    <string name="review_no">No</string>
+    <string name="review_yes">Yes</string>
+    <string name="review_name_them">Name them</string>
+    <string name="review_name_them_as">Name them %1$s</string>
+    <string name="review_tick_one">Tick at least one face.</string>
+    <string name="review_type_name">Type a name.</string>
+    <string name="review_nothing_to_look_at">Nothing to look at.</string>
+    <string name="review_unmatched_lead">These answers were given before the face model changed, and match no face it finds. Open the photo to name the face again, then forget the old answer.</string>
+    <string name="review_unmatched_named">Named %1$s</string>
+    <string name="review_unmatched_not">Marked as not %1$s</string>
+    <string name="review_unmatched_about">Answered about %1$s</string>
+    <string name="review_removed_person">a removed person</string>
+    <string name="review_forget">Forget</string>
+    <string name="review_finding_title">Finding faces</string>
+    <plurals name="review_finding_progress">
+        <item quantity="one">%1$,d of %2$,d photo. More questions appear as faces are found.</item>
+        <item quantity="other">%1$,d of %2$,d photos. More questions appear as faces are found.</item>
+    </plurals>
+    <string name="review_updating">Updating the questions…</string>
+    <string name="review_no_more">No more questions here.</string>
+    <plurals name="review_all_checked">
+        <item quantity="one">The %1$,d photo is checked.</item>
+        <item quantity="other">All %1$,d photos checked.</item>
+    </plurals>
+    <string name="review_go_to">Go to %1$s (%2$,d)</string>
+    <string name="review_go_to_described">Go to %1$s, %2$s</string>
+</resources>
