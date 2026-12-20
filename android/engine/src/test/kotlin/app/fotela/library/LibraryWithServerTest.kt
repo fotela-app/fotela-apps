@@ -88,6 +88,7 @@ class LibraryWithServerTest {
         client.change("family", Change.AlbumAdd(album, listOf(two)))
 
         assertEquals(listOf(one), client.collection("family", Filter.Favorite).map { it.id })
+        assertEquals(1, client.count("family", Filter.Favorite))
         assertEquals(2uL, client.tags("family").single { it.name == "sea" }.count)
         assertEquals(setOf(one, two), client.collection("family", Filter.Tag("sea")).map { it.id }.toSet())
         assertEquals("Days out", client.albums("family").single().title)

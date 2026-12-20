@@ -22,9 +22,16 @@
         <item quantity="other">%,d selected</item>
     </plurals>
 
+    <string name="not_read_title">Not loaded</string>
     <string name="server_unreachable">The server can’t be reached.</string>
     <string name="server_refused">The server refused: %1$s</string>
     <string name="server_log_in_again">The server asks this phone to log in again.</string>
+
+    <string name="in_this_library">In this library</string>
+    <string name="favourites">Favourites</string>
+    <string name="tags">Tags</string>
+    <string name="no_date">No date</string>
+    <string name="trash">Trash</string>
 
     <string name="no_server_yet">No server yet</string>
     <string name="set_up_sync">Set up sync</string>

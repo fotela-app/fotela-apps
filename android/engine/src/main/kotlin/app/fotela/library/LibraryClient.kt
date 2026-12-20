@@ -30,6 +30,7 @@ import uniffi.fotela_app_core.albumsPath
 import uniffi.fotela_app_core.assetPath
 import uniffi.fotela_app_core.changeBody
 import uniffi.fotela_app_core.changePath
+import uniffi.fotela_app_core.collectionIdsPath
 import uniffi.fotela_app_core.collectionPath
 import uniffi.fotela_app_core.discoveryPath
 import uniffi.fotela_app_core.facesPath
@@ -44,6 +45,7 @@ import uniffi.fotela_app_core.readAlbums
 import uniffi.fotela_app_core.readAsset
 import uniffi.fotela_app_core.readChangeAnswer
 import uniffi.fotela_app_core.readFacesState
+import uniffi.fotela_app_core.readIds
 import uniffi.fotela_app_core.readLibraries
 import uniffi.fotela_app_core.readMonths
 import uniffi.fotela_app_core.readNamedPeople
@@ -96,6 +98,9 @@ class LibraryClient(
     suspend fun tags(slug: String): List<TagCount> = read({ tagsPath(slug) }, how = ::readTags)
 
     suspend fun collection(slug: String, filter: Filter): List<TimelineItem> = pages { collectionPath(slug, filter, it, PAGE) }
+
+    /** How many photos [filter] holds, without reading them. */
+    suspend fun count(slug: String, filter: Filter): Int = read({ collectionIdsPath(slug, filter) }) { readIds(it).size }
 
     /** One page of the trash; [after] is the `next` of the one before. */
     suspend fun trash(slug: String, after: String? = null): TrashPage = read({ trashPath(slug, after, PAGE) }, how = ::readTrashPage)

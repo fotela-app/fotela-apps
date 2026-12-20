@@ -1,8 +1,10 @@
 package app.fotela.android.ui
 
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -10,17 +12,26 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import app.fotela.android.app
 import app.fotela.android.data.Library
 import app.fotela.android.data.PhonePhoto
+import app.fotela.android.ui.albums.AlbumScreen
+import app.fotela.android.ui.albums.Collected
+import app.fotela.android.ui.albums.CollectionScreen
+import app.fotela.android.ui.albums.TagsScreen
 import app.fotela.android.ui.sync.FoldersScreen
 import app.fotela.android.ui.sync.NotSentScreen
 import app.fotela.android.ui.sync.SetupScreen
 import app.fotela.android.ui.sync.SyncScreen
+import app.fotela.android.ui.trash.TrashScreen
+import app.fotela.android.ui.viewer.LibraryViewerScreen
 import app.fotela.android.ui.viewer.PhoneViewerScreen
+import uniffi.fotela_app_core.Album
+import uniffi.fotela_app_core.TimelineItem
 
 /** The library [slug], or the one the Photos tab was last asked to show; null while there is none. */
 @Composable
@@ -40,6 +51,21 @@ object Full {
     const val FOLDERS = "folders"
     const val NOT_SENT = "not-sent"
     const val PHONE_PHOTO = "phone-photo"
+    const val LIBRARY_PHOTO = "library-photo"
+    const val ALBUM = "album/{album}"
+    const val COLLECTION = "collection/{of}"
+    const val TAGS = "tags"
+    const val TRASH = "trash"
+
+    fun album(id: String) = "album/${Uri.encode(id)}"
+    fun collection(of: Collected) = "collection/${of.code()}"
+}
+
+/** The same for photos of the server. */
+private class OpenedItems : ViewModel() {
+    var all = emptyList<TimelineItem>()
+    var first = ""
+    var album: Album? = null
 }
 
 /** The phone's photos the viewer goes through, and the one it begins with. Empty after Android ended the app. */
@@ -57,20 +83,44 @@ fun Screens() {
     val nav = rememberNavController()
     // Of the activity, not of a screen: the list is too long for a route's arguments.
     val opened = viewModel { OpenedPhotos() }
+    val items = viewModel { OpenedItems() }
     NavHost(nav, startDestination = Full.HOME, Modifier.fillMaxSize().background(colours.bg)) {
         fun open(route: String) = nav.navigate(route) { launchSingleTop = true }
         // By name: a second press while the screen leaves would otherwise close the one under it.
         fun close(route: String) {
             nav.popBackStack(route, inclusive = true)
         }
+        fun openItem(all: List<TimelineItem>, one: TimelineItem, album: Album?) {
+            items.all = all
+            items.first = one.id
+            items.album = album
+            open(Full.LIBRARY_PHOTO)
+        }
+
+        /** A screen of the library shown; it closes when there is none any more, as after logging out. */
+        fun ofLibrary(route: String, content: @Composable (Library, NavBackStackEntry) -> Unit) = composable(route) { entry ->
+            val library = rememberLibrary()
+            if (library == null) LaunchedEffect(Unit) { close(route) } else content(library, entry)
+        }
         composable(Full.HOME) {
             Home(open = ::open, openPhoto = { all, photo ->
                 opened.all = all
                 opened.first = photo.file.asset
                 open(Full.PHONE_PHOTO)
-            }, openItem = { _, _ -> })
+            }, openItem = ::openItem)
         }
         composable(Full.PHONE_PHOTO) { PhoneViewerScreen(opened.all, opened.first, onClose = { close(Full.PHONE_PHOTO) }) }
+        ofLibrary(Full.LIBRARY_PHOTO) { library, _ ->
+            LibraryViewerScreen(library, items.all, items.first, items.album, onAlbum = { open(Full.album(it)) }, onClose = { close(Full.LIBRARY_PHOTO) })
+        }
+        ofLibrary(Full.ALBUM) { library, entry ->
+            AlbumScreen(library, entry.arguments?.getString("album").orEmpty(), onOpen = ::openItem, onBack = { close(Full.ALBUM) })
+        }
+        ofLibrary(Full.COLLECTION) { library, entry ->
+            CollectionScreen(library, Collected.of(entry.arguments?.getString("of").orEmpty()), onOpen = { all, one -> openItem(all, one, null) }, onBack = { close(Full.COLLECTION) })
+        }
+        ofLibrary(Full.TAGS) { library, _ -> TagsScreen(library, onTag = { open(Full.collection(Collected.Tag(it))) }, onBack = { close(Full.TAGS) }) }
+        ofLibrary(Full.TRASH) { library, _ -> TrashScreen(library, onBack = { close(Full.TRASH) }) }
         composable(Full.LOGIN) {
             LoginScreen(
                 onClose = { close(Full.LOGIN) },
