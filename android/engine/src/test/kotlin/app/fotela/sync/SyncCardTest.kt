@@ -67,4 +67,16 @@ class SyncCardTest {
         val away = RedirectException("https://elsewhere.example/")
         assertEquals(SyncCard.Refused(away.message, 0), card(fine.copy(end = End.Refused(away))))
     }
+
+    @Test
+    fun `photos that wait are never up to date, also before the run has begun`() {
+        val waits = SyncCard.Sending(5, 0, 0, 0, checking = true, hot = false)
+        assertEquals(waits, card(fine.copy(waiting = 5)))
+        assertEquals(waits, card(fine.copy(waiting = 5, end = End.Done(0))))
+        assertEquals(SyncCard.Failed(1, t), card(fine.copy(waiting = 1, end = End.Done(1), failures = listOf(event))))
+    }
+
+    @Test
+    fun `a run that the phone itself ended is said, and not taken for a server that is fine`() =
+        assertEquals(SyncCard.Broken(2), card(fine.copy(waiting = 2, end = End.Broken(IllegalStateException("no space left")))))
 }

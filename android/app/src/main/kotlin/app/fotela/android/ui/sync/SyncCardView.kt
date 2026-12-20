@@ -182,6 +182,10 @@ private fun faceOf(card: SyncCard, library: String?, a: SyncCardActions, now: Lo
         Icons.CloudBad, Tone.Bad, stringResource(R.string.sync_refused), card.why ?: stringResource(R.string.sync_refused_unsaid),
         stringResource(R.string.sync_button_send_missing) to a.onSendMissing,
     )
+    is SyncCard.Broken -> Face(
+        Icons.CloudBad, Tone.Bad, stringResource(R.string.sync_broken), stringResource(R.string.sync_broken_detail, waiting(card.waiting)),
+        stringResource(R.string.sync_button_send_missing) to a.onSendMissing,
+    )
     is SyncCard.Paused -> Face(Icons.Pause, Tone.Warn, stringResource(R.string.sync_paused), waiting(card.waiting), stringResource(R.string.sync_button_resume) to a.onResume)
     is SyncCard.Stopped -> Face(
         Icons.Lock, Tone.Bad, stringResource(R.string.sync_stopped), stringResource(R.string.sync_stopped_detail, waiting(card.waiting)),

@@ -54,7 +54,7 @@ class Notices(private val context: Context) {
             run?.hold == Hold.WaitingForWifi -> context.getString(R.string.sync_waiting_wifi)
             run?.hold == Hold.BatterySaver -> context.getString(R.string.sync_battery_saver)
             run?.hold == Hold.Hot -> context.getString(R.string.sync_hot)
-            left == 0 -> context.getString(R.string.sync_checking)
+            run == null || left == 0 -> context.getString(R.string.sync_checking)
             else -> photos(R.plurals.notice_sending, left)
         }
         val host = context.app.store.account?.server?.toUri()?.host.orEmpty()

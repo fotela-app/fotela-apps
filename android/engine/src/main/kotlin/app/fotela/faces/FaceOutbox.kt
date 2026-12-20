@@ -133,7 +133,7 @@ class FaceOutbox(
 
         /** The change may still be made, so it is not dropped. */
         fun keeps(e: IOException) = when (e) {
-            is ServerException -> e.needsLogin || e.status >= 500 || e.status == 429
+            is ServerException -> e.needsLogin || e.passing
             is NotUnderstood -> false
             else -> true
         }

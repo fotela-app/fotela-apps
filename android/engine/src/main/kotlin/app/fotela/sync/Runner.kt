@@ -95,7 +95,7 @@ class Runner(
 
     private fun ended(end: End?) = when (end) {
         is End.Done, null -> Worked.Done
-        End.NoSpace, is End.Refused -> Worked.Later
+        End.NoSpace, is End.Refused, is End.Broken -> Worked.Later
         End.LogInAgain, End.OriginalsRefused -> Worked.No
     }
 

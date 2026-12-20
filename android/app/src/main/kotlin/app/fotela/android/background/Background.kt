@@ -5,9 +5,11 @@ import android.os.Build
 import androidx.core.content.edit
 import app.fotela.android.App
 import app.fotela.android.data.Holds
+import app.fotela.android.data.Who
 import app.fotela.sync.PhotoAccess
 import app.fotela.sync.Runner
 import app.fotela.sync.Stall
+import app.fotela.sync.SyncSettings
 import app.fotela.sync.SyncStatus
 import app.fotela.sync.Wish
 import app.fotela.sync.Worked
@@ -52,12 +54,15 @@ class Background(private val app: App) {
     /** What the person wants: photos sent while the app is closed, and over which networks. */
     private data class Wanted(val send: Boolean, val mobileData: Boolean)
 
-    private val wanted: Flow<Wanted> = combine(app.session.who.filterNotNull(), app.store.settings) { who, settings ->
-        Wanted(
-            who.account != null && !who.needsLogin && settings.choice != null && settings.background && !settings.paused,
-            settings.mobileData,
-        )
-    }.distinctUntilChanged()
+    private val wanted: Flow<Wanted> = combine(app.session.who.filterNotNull(), app.store.settings, ::wanted).distinctUntilChanged()
+
+    private fun wanted(who: Who, settings: SyncSettings) = Wanted(
+        who.account != null && !who.needsLogin && settings.choice != null && settings.background && !settings.paused,
+        settings.mobileData,
+    )
+
+    /** For a job that ends because the person paused or logged out: it must not begin anything again. */
+    private val wantedNow get() = app.session.who.value?.let { wanted(it, app.store.settings.value).send } == true
 
     /** [wanted], and what Android lets the app see of the photos. */
     private val allowed: StateFlow<Boolean?> = combine(wanted, app.permission.state) { wanted, seen ->
@@ -97,9 +102,14 @@ class Background(private val app: App) {
         if (onScreen?.isActive != true) onScreen = app.scope.launch { runner.wanted(Wish.App) { awaitCancellation() } }
     }
 
-    /** Still on the screen, but about to leave it: the last moment at which Android allows a transfer to begin. */
+    /**
+     * Still on the screen, but about to leave it: the last moment at which Android allows a transfer to
+     * begin. The job of Android 14 waits for its network by itself, so it is made also while nothing can
+     * be sent; the service of those before would only stand there.
+     */
     fun leaving() {
-        if (allowed.value == true && app.sync.status.value.sends) startTransfer()
+        val status = app.sync.status.value
+        if (allowed.value == true && if (Build.VERSION.SDK_INT >= 34) status.unsent else status.sends) startTransfer()
     }
 
     fun closed() {
@@ -123,12 +133,12 @@ class Background(private val app: App) {
         return how
     }
 
-    /** Has Android tell of the next photo. */
-    fun watch() = jobs.watch(app.store.settings.value.mobileData)
+    /** Has Android tell of the next photo. False when nobody wants that any more. */
+    fun watch(): Boolean = wantedNow.also { if (it) jobs.watch(app.store.settings.value.mobileData) }
 
     /** Android ended a short job with photos left. Before Android 14 the service can go on with them. */
     fun cutOff() {
-        if (Build.VERSION.SDK_INT < 34 && app.sync.status.value.sends) startTransfer()
+        if (Build.VERSION.SDK_INT < 34 && wantedNow && app.sync.status.value.sends) startTransfer()
     }
 
     /** Sends older photos until none is left, and has the notification shown again when it changes. */
@@ -168,12 +178,15 @@ class Background(private val app: App) {
     /** Tells the person, once, when photos have waited a day and nothing reached the server. */
     suspend fun look() = looking.withLock {
         val wants = wanted.first().send
-        if (!app.sync.status.value.known) app.sync.read()
+        // Also when it is known: photos taken since, with no job run, are just what this is for.
+        app.sync.read()
         val status = app.sync.status.value
+        // What the phone does not give out stays, whether the app is opened or not.
+        val waiting = status.waiting - status.unreadable
         // Without access there is no telling what waits, and that is as bad.
         val blind = wants && allowed.value == false
         val before = Stall(kept.getLong("since", -1).takeIf { it >= 0 }?.let(Instant::ofEpochMilli), kept.getBoolean("told", false))
-        val now = before.look(if (!wants) 0 else if (blind) 1 else status.waiting, status.lastReached, Instant.now())
+        val now = before.look(if (!wants) 0 else if (blind) 1 else waiting, status.lastReached, Instant.now())
         val tells = now.told && !before.told
         // The person chose to wait for Wi-Fi, and knows it better than the phone.
         if (tells && !blind && holds.waitsForWifi(app.store.settings.value)) return@withLock
@@ -181,7 +194,7 @@ class Background(private val app: App) {
             now.since?.let { putLong("since", it.toEpochMilli()) } ?: remove("since")
             putBoolean("told", now.told)
         }
-        if (tells && !open.value) notices.openTheApp(now.since!!, if (blind) 0 else status.waiting)
+        if (tells && !open.value) notices.openTheApp(now.since!!, if (blind) 0 else waiting)
         if (!now.told) notices.takeAwayOpenTheApp()
     }
 

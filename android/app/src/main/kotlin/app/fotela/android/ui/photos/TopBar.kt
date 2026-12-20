@@ -137,7 +137,7 @@ private fun syncLook(card: SyncCard): SyncLook = when (card) {
     is SyncCard.Paused, is SyncCard.Held, is SyncCard.Silent, SyncCard.AskAccess, SyncCard.Choose, is SyncCard.NeedsLocations, is SyncCard.NoSpace ->
         SyncLook(Icons.CloudOff, Tone.Warn, stringResource(R.string.timeline_sync_waiting))
     is SyncCard.Failed -> SyncLook(Icons.CloudBad, Tone.Bad, stringResource(R.string.timeline_sync_failed))
-    is SyncCard.Stopped, SyncCard.NoAccess, is SyncCard.Refused -> SyncLook(Icons.CloudBad, Tone.Bad, stringResource(R.string.timeline_sync_stopped))
+    is SyncCard.Stopped, SyncCard.NoAccess, is SyncCard.Refused, is SyncCard.Broken -> SyncLook(Icons.CloudBad, Tone.Bad, stringResource(R.string.timeline_sync_stopped))
 }
 
 @Composable

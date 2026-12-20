@@ -34,11 +34,11 @@ class AccountRoutesTest {
 
     @Test
     fun `a device is logged out by its own address, and a refused token is told to the app`() {
-        answers("""{"error":"log in","code":"not_logged_in"}""", 401)
+        answers("""{"error":"log in","code":"log_in"}""", 401)
         assertThrows(ServerException::class.java) { runBlocking { client.removeDevice("d1") } }
         val request = fake.takeRequest()
         assertEquals("DELETE /api/v1/devices/d1", "${request.method} ${request.url.encodedPath}")
-        assertEquals(listOf<String?>("not_logged_in"), refused)
+        assertEquals(listOf<String?>("log_in"), refused)
     }
 
     @Test

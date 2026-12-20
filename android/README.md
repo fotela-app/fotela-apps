@@ -49,6 +49,8 @@ stops at one that is not on the list in `../deny.toml`.
   short and show no notification.
 - **Many older photos** are a transfer that goes on after the app is closed, with a notification that
   can pause it: a user-initiated job on Android 14 and newer, a foreground service before.
+  Left while there is no network to send over, the job of Android 14 waits for one; before 14 the
+  jobs for new photos and the hourly look go on with it, a few minutes at a time.
 - **After a restart of the phone** both go on without the app being opened.
 - Doze and battery saver hold new photos back until they end; a transfer goes on in Doze.
 - When nothing reached the server for a day, or the server logged the phone out, a notification says so.

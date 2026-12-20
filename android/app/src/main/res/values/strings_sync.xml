@@ -28,6 +28,8 @@
     <string name="sync_silent_detail">Since %1$s · %2$s</string>
     <string name="sync_no_space">The server is full</string>
     <string name="sync_no_space_detail">%1$s · it needs more space</string>
+    <string name="sync_broken">Something on this phone stopped sync</string>
+    <string name="sync_broken_detail">%1$s · the phone’s storage may be full. fotela tries again by itself.</string>
     <string name="sync_refused">The server refuses photos</string>
     <string name="sync_refused_unsaid">The server did not say why.</string>
     <string name="sync_paused">Sync paused</string>

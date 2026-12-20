@@ -77,9 +77,9 @@ class LibraryClientTest {
 
     @Test
     fun `a refused token is reported once for the request and still fails it`() {
-        answers("""{"error":"log in","code":"not_logged_in"}""", 401)
+        answers("""{"error":"log in","code":"log_in"}""", 401)
         assertThrows(ServerException::class.java) { runBlocking { client().libraries() } }
-        assertEquals(listOf<String?>("not_logged_in"), refusals)
+        assertEquals(listOf<String?>("log_in"), refusals)
     }
 
     @Test

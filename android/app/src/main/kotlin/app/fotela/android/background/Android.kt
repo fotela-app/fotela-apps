@@ -46,7 +46,9 @@ abstract class ShortJob(private val wish: Wish) : JobService() {
 
 /** Started by a new photo. */
 class NewPhotosJob : ShortJob(Wish.NewPhotos) {
-    override fun over(params: JobParameters) = app.background.watch()
+    override fun over(params: JobParameters) {
+        if (!app.background.watch()) jobFinished(params, false)
+    }
 }
 
 /** Started every hour. */

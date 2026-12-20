@@ -105,7 +105,7 @@ class RunnerTest {
 
     @Test
     fun `a full server is tried later, and a login that ended is the person's to mend`() = soon {
-        for ((end, worked) in listOf(End.NoSpace to Worked.Later, End.LogInAgain to Worked.No)) {
+        for ((end, worked) in listOf(End.NoSpace to Worked.Later, End.Broken(IllegalStateException()) to Worked.Later, End.LogInAgain to Worked.No)) {
             val before = looks.value
             val work = async { runner.work(Wish.Check) }
             looks.first { it > before }

@@ -34,18 +34,28 @@ class SenderTest {
 
     /** What the next upload is answered; "imported" when there is nothing here. */
     private val answers = ConcurrentLinkedQueue<MockResponse>()
+
+    /** What the next question of what is missing is answered; the truth when there is nothing here. */
+    private val replies = ConcurrentLinkedQueue<MockResponse>()
+    private val begun = ConcurrentLinkedQueue<String>()
     private val log by lazy { EventLog(File(folder.root, "log.jsonl")) }
 
     @Before fun start() {
         web.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse = when {
-                request.url.encodedPath.endsWith("/has") -> {
+                request.url.encodedPath.endsWith("/has") -> replies.poll() ?: run {
                     val hashes = Regex("[0-9a-f]{64}").findAll(request.body!!.utf8()).joinToString(",") { "\"${it.value}\"" }
                     MockResponse(body = """{"missing":[$hashes]}""")
                 }
+                request.method == "HEAD" || request.method == "PATCH" -> {
+                    begun += "${request.method} ${request.url.encodedPath.substringAfterLast('/')}"
+                    answers.poll() ?: MockResponse.Builder().code(201).addHeader("Fotela-Outcome", "imported").build()
+                }
                 request.url.encodedPath.endsWith("/uploads") -> {
                     uploads += request
-                    answers.poll() ?: MockResponse.Builder().code(201)
+                    if (request.headers["Upload-Complete"] == "?0") {
+                        MockResponse.Builder().code(201).addHeader("Location", "/api/v1/uploads/u${uploads.size}").build()
+                    } else answers.poll() ?: MockResponse.Builder().code(201)
                         .addHeader("Fotela-Outcome", "imported").addHeader("Fotela-Asset", "A${uploads.size}").build()
                 }
                 else -> MockResponse(body = "{}")
@@ -62,6 +72,12 @@ class SenderTest {
             SyncChoice("family", Instant.parse("2026-12-10T00:00:00Z"), everything, folders),
             log, Unfinished(File(folder.root, "unfinished")), hold, askAgain = 20.milliseconds,
         )
+
+    /** Sends every file in the way that can go on after a cut. */
+    private fun large(library: String) = Sender(
+        phone, Server.at("http://127.0.0.1:${web.port}"), SyncChoice(library, Instant.EPOCH, true, setOf("Camera")),
+        log, Unfinished(File(folder.root, "unfinished")), askAgain = 20.milliseconds, resumableFrom = 1,
+    )
 
     private fun run(sender: Sender = sender()) = runBlocking { withTimeout(30.seconds) { sender.run("test") } }
 
@@ -243,5 +259,53 @@ class SenderTest {
         assertTrue(runCatching { Server.at("http://photos.example.com") }.isFailure)
         assertTrue(runCatching { Server.at("https://photos.example.com") }.isSuccess)
         assertTrue(runCatching { Server.at("https://photos.example.com").request("//elsewhere.example/x") }.isFailure)
+    }
+
+    @Test
+    fun `half of a large file sent to one library does not go on once another was chosen`() {
+        phone.add("a")
+        answers += failed(507, "no_space")
+        assertEquals(End.NoSpace, run(large("family")))
+        assertEquals(End.Done(left = 0), run(large("garden")))
+        assertEquals(listOf("PATCH u1", "PATCH u2"), begun.toList())
+        assertTrue(uploads.last().url.encodedPath, uploads.last().url.encodedPath.contains("/garden/"))
+    }
+
+    @Test
+    fun `half of a large file goes on where it was begun`() {
+        phone.add("a")
+        answers += failed(507, "no_space")
+        assertEquals(End.NoSpace, run(large("family")))
+        answers += MockResponse.Builder().code(204).addHeader("Upload-Offset", "10").build()
+        assertEquals(End.Done(left = 0), run(large("family")))
+        assertEquals(listOf("PATCH u1", "HEAD u1", "PATCH u1"), begun.toList())
+    }
+
+    @Test
+    fun `a photo counts as sent only when fotela itself says so`() {
+        phone.add("a")
+        answers += MockResponse(code = 200, body = "<html>Welcome to this network</html>")
+        assertEquals(End.Done(left = 0), run())
+        assertEquals(2, uploads.size)
+        assertEquals(1, log.ledger().filesOnServer().size)
+    }
+
+    @Test
+    fun `something else at the server's address is a server that does not answer`() {
+        phone.add("a")
+        replies += MockResponse(body = "<html>Welcome to this network</html>")
+        assertEquals(End.Done(left = 0), run())
+        assertEquals(1, uploads.size)
+    }
+
+    @Test
+    fun `a question for a password that is not fotela's logs nobody out`() {
+        phone.add("a")
+        replies += MockResponse(code = 401, body = "<html>Router</html>")
+        assertEquals(End.Done(left = 0), run())
+        assertEquals(null, log.ledger().needsLogin())
+        replies += failed(401, "log_in")
+        phone.add("b")
+        assertEquals(End.LogInAgain, run())
     }
 }

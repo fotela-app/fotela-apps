@@ -90,6 +90,9 @@ class SyncScreensTest {
         is SyncCard.Silent -> Shown("Server not answering", "Since ${DateFormat.getTimeFormat(screen.activity).format(Date.from(since))} · 6 waiting")
         is SyncCard.NoSpace -> Shown("The server is full", "6 waiting · it needs more space", "Send what’s missing", "send missing")
         is SyncCard.Refused -> Shown("The server refuses photos", card.why ?: "The server did not say why.", "Send what’s missing", "send missing")
+        is SyncCard.Broken -> Shown(
+            "Something on this phone stopped sync", "6 waiting · the phone’s storage may be full. fotela tries again by itself.", "Send what’s missing", "send missing",
+        )
         is SyncCard.Paused -> Shown("Sync paused", "57 waiting", "Resume sync", "resume")
         is SyncCard.Stopped -> Shown("Sync has stopped", "This phone was logged out · 57 waiting", "Log in again", "log in again")
         is SyncCard.Failed -> Shown("2 photos failed", "The rest are up to date", "See what failed", "see failed")
@@ -111,7 +114,7 @@ class SyncScreensTest {
         SyncCard.UpToDate(long), SyncCard.NothingYet, SyncCard.Reading,
         sending(), sending(checking = true), sending(hot = true),
         SyncCard.Held(Hold.WaitingForWifi, 6), SyncCard.Held(Hold.NoNetwork, 6), SyncCard.Held(Hold.BatterySaver, 6),
-        SyncCard.Silent(since, 6), SyncCard.NoSpace(6), SyncCard.Refused("The quota is used up.", 6), SyncCard.Refused(null, 6),
+        SyncCard.Silent(since, 6), SyncCard.NoSpace(6), SyncCard.Refused("The quota is used up.", 6), SyncCard.Refused(null, 6), SyncCard.Broken(6),
         SyncCard.Paused(57), SyncCard.Stopped(57), SyncCard.Failed(2, null), SyncCard.Choose,
         SyncCard.AskAccess, SyncCard.NoAccess, SyncCard.NeedsLocations(0),
     )
@@ -201,13 +204,13 @@ class SyncScreensTest {
             )
         }
         screen.onNodeWithText("Up to date").assertIsDisplayed()
-        screen.onNodeWithText("Pause sync").performClick()
+        screen.onNodeWithText("Pause sync").performScrollTo().performClick()
         assertTrue(settings.paused)
-        screen.onNodeWithText("Sync paused").assertIsDisplayed()
+        screen.onNodeWithText("Sync paused").performScrollTo().assertIsDisplayed()
         screen.onNodeWithText("Pause sync").assertDoesNotExist()
         screen.onNodeWithText("Resume sync").performClick()
         assertFalse(settings.paused)
-        screen.onNodeWithText("Pause sync").assertIsDisplayed()
+        screen.onNodeWithText("Pause sync").performScrollTo().assertIsDisplayed()
     }
 
     @Test

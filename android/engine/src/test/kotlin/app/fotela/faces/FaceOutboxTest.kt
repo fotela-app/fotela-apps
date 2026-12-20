@@ -101,7 +101,7 @@ class FaceOutboxTest {
 
     @Test
     fun `a refused login stops at once and drops nothing, and goes on after a new one`() = runTest {
-        answers += fails(ServerException(401, "not_logged_in", null))
+        answers += fails(ServerException(401, "log_in", null))
         val outbox = outbox()
         outbox.send("family", listOf(change("a")))
         advanceUntilIdle()

@@ -36,6 +36,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okio.BufferedSink
 import uniffi.fotela_app_core.ContentHasher
+import uniffi.fotela_app_core.CoreException
 import uniffi.fotela_app_core.EventKind
 import uniffi.fotela_app_core.hasPath
 import uniffi.fotela_app_core.hasRequestBody
@@ -63,6 +64,9 @@ sealed interface End {
 
     /** The server does not take photos from this account, or not at this address. */
     data class Refused(val why: IOException) : End
+
+    /** Something on the phone itself stopped it, as when its storage is full. To be tried again. */
+    data class Broken(val why: Exception) : End
 }
 
 /** A run as it goes, for the screen and the notification. */
@@ -107,6 +111,11 @@ class Sender(
 
     /** The phone's file, not the network, is why an upload broke off. */
     private class Unreadable(cause: IOException) : IOException(cause)
+
+    /** Where this run sends to. An upload begun for another library is not gone on with. */
+    private val to = "${server.base}#${choice.library}"
+
+    private fun begun(file: PhoneFile) = unfinished[file.key]?.takeIf { it.to == to }
 
     private class Hashed(val file: PhoneFile, val hash: String, val length: Long)
 
@@ -257,9 +266,12 @@ class Sender(
                     log.add(run.who, EventKind.CANCELLED, item.file, job = job, detail = "already received")
                     return
                 }
+                val outcome = response.header("Fotela-Outcome")
+                // Something between can say "fine" in the server's place. Believed, the photo would never be sent.
+                if (outcome !in ARRIVED) throw IOException("the answer to the upload is not fotela's")
                 val answer = readUploadAnswer(response.headers.toMap())
                 log.add(
-                    run.who, EventKind.SENT, item.file, outcome = response.header("Fotela-Outcome"),
+                    run.who, EventKind.SENT, item.file, outcome = outcome,
                     assetId = answer.assetId, isFinal = true, serverDate = response.header("Date"), job = job,
                 )
                 return arrived(item.file)
@@ -307,7 +319,7 @@ class Sender(
             } catch (e: IOException) {
                 log.add(run.who, EventKind.FAILED, item.file, isFinal = false, job = job, detail = e.message ?: e.javaClass.simpleName)
                 // A cut that got somewhere costs no try: a large file on a poor network arrives.
-                if (moved.get() >= resumableFrom && unfinished[item.file.key] != null) run.tries.remove(item.file.key)
+                if (moved.get() >= resumableFrom && begun(item.file) != null) run.tries.remove(item.file.key)
                 asking(run) { server.get("api/v1") }
                 if (!again(run, item.file)) return giveUp(run, item.file, e.message ?: e.javaClass.simpleName, job)
             } finally {
@@ -330,13 +342,13 @@ class Sender(
         if (item.length < resumableFrom) {
             return sent(create(path).post(body(item, 0, moved)).build())
         }
-        val begun = unfinished[item.file.key]
+        val begun = begun(item.file)
         val (location, offset) = if (begun == null) {
             // Begun empty, so the server's address for it is known before the first byte is sent.
             val made = sent(create(path).header("Upload-Complete", "?0").post(ByteArray(0).toRequestBody()).build())
             val at = made.header("Location")?.let(server.base::resolve)?.encodedPath
                 ?: throw IOException("the server did not say where the upload goes on")
-            unfinished[item.file.key] = Unfinished.Upload(at, item.hash, item.length)
+            unfinished[item.file.key] = Unfinished.Upload(at, item.hash, item.length, to)
             at to 0L
         } else {
             val state = sent(server.request(begun.location).head().build())
@@ -397,7 +409,7 @@ class Sender(
                 return answer
             } catch (e: ServerException) {
                 if (e.needsLogin) logInAgain(run, e)
-                if (e.status != 429 && e.status < 500) throw Stop(End.Refused(e))
+                if (!e.passing) throw Stop(End.Refused(e))
                 silent(run, e)
                 e.retryAfterSeconds?.seconds ?: askAgain
             } catch (e: RedirectException) {
@@ -405,11 +417,13 @@ class Sender(
             } catch (e: IOException) {
                 silent(run, e)
                 askAgain
+            } catch (_: CoreException.Invalid) {
+                silent(run, IOException(NOT_FOTELA))
+                askAgain
             }
             delay(wait)
         }
     }
-
 
     @Synchronized
     private fun silent(run: Run, e: IOException) {
@@ -439,6 +453,9 @@ class Sender(
         const val TRIES = 3
         const val BUFFER = 64 * 1024
 
+        /** What fotela says of an upload that it has now, whole. */
+        val ARRIVED = setOf("imported", "duplicate", "held")
+
         /** Tells a failure of the phone's file from one of the network. */
         inline fun <T> reading(read: () -> T): T = try {
             read()
@@ -467,6 +484,9 @@ class Sender(
 
 /** How the event log says that a photo was not sent because the server deleted it for good. */
 const val PURGED = "deleted for good on the server"
+
+/** Why a server counts as silent though there was an answer. */
+const val NOT_FOTELA = "something else answers at the server's address"
 
 /** What the event log's line begins with when the phone did not give out a photo's file. */
 const val UNREADABLE = "could not read the original"

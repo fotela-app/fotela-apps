@@ -45,6 +45,12 @@ class BackgroundTest {
         assertNull(scheduler.getPendingJob(Jobs.CHECK))
     }
 
+    @Test
+    fun a_job_that_ends_after_the_person_logged_out_does_not_ask_android_again() {
+        assertFalse(context.app.background.watch())
+        assertNull(scheduler.getPendingJob(Jobs.NEW_PHOTOS))
+    }
+
     private fun text(n: Notification, key: String) = n.extras.getCharSequence(key).toString()
 
     @Test
@@ -58,5 +64,7 @@ class BackgroundTest {
         assertEquals("Waiting for Wi-Fi", text(held, Notification.EXTRA_TITLE))
         val silent = notices.sending(SyncStatus(known = true, waiting = 1, progress = Progress(waiting = 1, serverSilent = true)))
         assertEquals("Server not answering", text(silent, Notification.EXTRA_TITLE))
+        val before = notices.sending(SyncStatus(known = true, waiting = 5))
+        assertEquals("Checking with the server", text(before, Notification.EXTRA_TITLE))
     }
 }

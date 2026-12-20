@@ -26,6 +26,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import uniffi.fotela_app_core.checkServerAddress
+import uniffi.fotela_app_core.codeNeedsLogin
 import uniffi.fotela_app_core.readErrorAnswer
 
 /**
@@ -42,7 +43,13 @@ class ServerException(
     val outcome: String? = null,
 ) : IOException("the server answered $status${code?.let { " ($it)" } ?: ""}${error?.let { ": $it" } ?: ""}") {
     /** The server no longer accepts this phone's token. */
-    val needsLogin get() = status == 401 && code != "wrong_login"
+    val needsLogin get() = status == 401 && codeNeedsLogin(code)
+
+    /**
+     * Says nothing about what was asked: the server is busy or broken, or something in its place asks
+     * for a password. fotela names a code with every 401, so one without is not fotela's.
+     */
+    val passing get() = status >= 500 || status == 429 || status == 401 && code == null
 }
 
 /** The server sent the app to another address. It is never followed: the app talks to one server. */

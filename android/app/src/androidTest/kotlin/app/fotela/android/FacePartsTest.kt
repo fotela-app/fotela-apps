@@ -54,7 +54,7 @@ class FacePartsTest {
         rule.onNodeWithText(context.getString(R.string.try_again)).performClick()
         rule.waitForIdle()
         assertEquals(1, again)
-        outgoing = Outgoing(waiting = 1, stopped = ServerException(401, "not_logged_in", null), loggedOut = true)
+        outgoing = Outgoing(waiting = 1, stopped = ServerException(401, "log_in", null), loggedOut = true)
         rule.onNodeWithText("1 answer is not saved yet.").assertExists()
         rule.onNodeWithText(context.getString(R.string.server_log_in_again)).assertExists()
         rule.onNodeWithText(context.getString(R.string.try_again)).assertDoesNotExist()

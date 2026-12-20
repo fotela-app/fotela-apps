@@ -24,6 +24,9 @@ sealed interface SyncCard {
 
     /** The server does not take this account's photos. [why] is its own sentence, if it had one. */
     data class Refused(val why: String?, val waiting: Int) : SyncCard
+
+    /** Something on the phone itself ended the run, most likely a full storage. It is tried again. */
+    data class Broken(val waiting: Int) : SyncCard
     data class Held(val by: Hold, val waiting: Int) : SyncCard
 
     /** [checking] while the server is asked what it has, and nothing is on its way. */
@@ -60,11 +63,15 @@ fun syncCard(
         status.unreachable != null && held == null -> SyncCard.Silent(status.unreachable.t, waiting)
         end == End.NoSpace -> SyncCard.NoSpace(waiting)
         end is End.Refused -> SyncCard.Refused((end.why as? app.fotela.server.ServerException)?.error ?: end.why.message, waiting)
+        end is End.Broken -> SyncCard.Broken(waiting)
         held != null -> SyncCard.Held(held, waiting)
         run != null && waiting > 0 -> SyncCard.Sending(
             left = waiting, done = run.done, atOnce = run.sending, sentBytes = run.sentBytes,
             checking = run.sending == 0, hot = run.hold == Hold.Hot,
         )
+        // Counted, and the run has not begun yet. What the last one left behind is a failure instead.
+        run == null && waiting > ((end as? End.Done)?.left ?: 0) ->
+            SyncCard.Sending(left = waiting, done = 0, atOnce = 0, sentBytes = 0, checking = true, hot = false)
         status.failures.isNotEmpty() -> SyncCard.Failed(status.failures.size, status.lastReached)
         status.lastReached != null -> SyncCard.UpToDate(status.lastReached)
         else -> SyncCard.NothingYet

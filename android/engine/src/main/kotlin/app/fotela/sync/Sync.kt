@@ -8,6 +8,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -30,9 +31,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import uniffi.fotela_app_core.CoreException
 import uniffi.fotela_app_core.Event
 import uniffi.fotela_app_core.EventKind
 import uniffi.fotela_app_core.readSession
+import uniffi.fotela_app_core.resourceKey
 import uniffi.fotela_app_core.sessionPath
 
 /** What the person set about sync on this phone. */
@@ -52,6 +55,8 @@ data class SyncStatus(
     val known: Boolean = false,
     /** Photos chosen and not on the server, those that failed for good left out. */
     val waiting: Int = 0,
+    /** Those of [waiting] that the phone itself does not give out; counted while nothing is sent. */
+    val unreadable: Int = 0,
     /** The run under way; null when nothing is being sent. */
     val progress: Progress? = null,
     /** How the last run ended, and null once another began. */
@@ -67,7 +72,10 @@ data class SyncStatus(
     val onServer: Set<String> = emptySet(),
     /** The server's asset id of those, where an answer named it. */
     val serverAssets: Map<String, String> = emptyMap(),
-)
+) {
+    /** Photos wait and the last run did not come to an end with them: worth going on without the app. */
+    val unsent get() = waiting > 0 && (end == null || end == End.NoSpace || end is End.Broken)
+}
 
 /**
  * Keeps the phone's photos going to the server while somebody asks it to: the open app now, and
@@ -150,7 +158,7 @@ class Sync(
         check(server)
         val sender = Sender(files, server, choice, log, unfinished, hold)
         val show = launch {
-            launch { sender.progress.collect { now -> _status.update { it.copy(progress = now, waiting = now.waiting, end = null) } } }
+            launch { sender.progress.collect { now -> _status.update { it.copy(progress = now, waiting = now.waiting, unreadable = 0, end = null) } } }
             // The marks on the photos follow the run, at a pace that does not slow it.
             while (true) {
                 delay(MARKS_EVERY)
@@ -158,7 +166,14 @@ class Sync(
             }
         }
         try {
-            val end = sender.run(who)
+            val end = try {
+                sender.run(who)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Not thrown on: that would end the app, again at every try, and nobody would be told.
+                End.Broken(e)
+            }
             if (end == End.LogInAgain) onRefused()
             _status.update { it.copy(end = end, runs = it.runs + 1) }
             end
@@ -179,9 +194,13 @@ class Sync(
     suspend fun sendMissing() {
         withContext(Dispatchers.IO) {
             val ledger = log.ledger()
-            for (failure in ledger.failures()) {
-                val (asset, resource) = (failure.asset ?: continue) to (failure.resource ?: continue)
-                log.add("app", EventKind.RESET, PhoneFile(asset, resource, failure.name.orEmpty(), failure.taken ?: failure.t, ""), detail = "tried again at the person's request")
+            try {
+                for (failure in ledger.failures()) {
+                    val (asset, resource) = (failure.asset ?: continue) to (failure.resource ?: continue)
+                    log.add("app", EventKind.RESET, PhoneFile(asset, resource, failure.name.orEmpty(), failure.taken ?: failure.t, ""), detail = "tried again at the person's request")
+                }
+            } catch (_: CoreException) {
+                // As in [note].
             }
         }
         asked.update { it + 1 }
@@ -189,29 +208,41 @@ class Sync(
 
     /** Asks the server who this phone is, and logs when it falls silent, answers again or refuses. */
     suspend fun check(server: Server) {
-        val ledger = withContext(Dispatchers.IO) { log.ledger() }
-        val silent = ledger.unreachable() != null
+        val silent = withContext(Dispatchers.IO) { log.ledger().use { it.unreachable() } } != null
         try {
             val account = readSession(server.get(sessionPath()))
-            if (silent) log.add("app", EventKind.REACHABLE)
+            if (silent) note(EventKind.REACHABLE)
             if (account == null) refused(null)
         } catch (e: ServerException) {
-            if (e.status >= 500 || e.status == 429) {
-                if (!silent) log.add("app", EventKind.UNREACHABLE, detail = e.message)
+            if (e.passing) {
+                if (!silent) note(EventKind.UNREACHABLE, e.message)
             } else {
-                if (silent) log.add("app", EventKind.REACHABLE)
+                if (silent) note(EventKind.REACHABLE)
                 if (e.needsLogin) refused(e.code)
             }
         } catch (e: IOException) {
-            if (!silent) log.add("app", EventKind.UNREACHABLE, detail = e.message ?: e.javaClass.simpleName)
-        } catch (e: uniffi.fotela_app_core.CoreException) {
-            if (!silent) log.add("app", EventKind.UNREACHABLE, detail = "something else answers at the server's address")
+            if (!silent) note(EventKind.UNREACHABLE, e.message ?: e.javaClass.simpleName)
+        } catch (_: CoreException) {
+            if (!silent) note(EventKind.UNREACHABLE, NOT_FOTELA)
         }
         readLog()
     }
 
+    /** On a phone without room for another line the run says so; a look at the server does not fail for it. */
+    private suspend fun note(kind: EventKind, detail: String? = null) = withContext(Dispatchers.IO) {
+        try {
+            log.add("app", kind, detail)
+        } catch (_: CoreException) {
+        }
+    }
+
     private suspend fun refused(code: String?) {
-        withContext(Dispatchers.IO) { log.refused("app", code) }
+        try {
+            withContext(Dispatchers.IO) { log.refused("app", code) }
+        } catch (_: CoreException) {
+            // As in [note]: asked again at the next look.
+            return
+        }
         onRefused()
     }
 
@@ -219,9 +250,9 @@ class Sync(
     suspend fun read() {
         val chosen = settings.value.choice
         readLog { ledger ->
-            if (chosen == null) return@readLog 0
+            if (chosen == null) return@readLog emptyList()
             try {
-                ledger.wantedAmong(files.list().filter(chosen::wants).map { it.key }).size
+                ledger.wantedAmong(files.list().filter(chosen::wants).map { it.key })
             } catch (_: IOException) {
                 // The phone's photos could not be listed just now: what was known stays.
                 null
@@ -229,16 +260,22 @@ class Sync(
         }
     }
 
-    private suspend fun readLog(waiting: suspend (uniffi.fotela_app_core.Ledger) -> Int? = { null }) = reading.withLock {
+    private suspend fun readLog(waiting: suspend (uniffi.fotela_app_core.Ledger) -> List<String>? = { null }) = reading.withLock {
         withContext(Dispatchers.IO) {
             log.ledger().use { ledger ->
                 val left = waiting(ledger)
                 val failures = ledger.failures()
+                val shut = if (left.isNullOrEmpty()) 0 else {
+                    val keys = failures.filter { it.detail?.startsWith(UNREADABLE) == true }
+                        .mapNotNullTo(HashSet()) { resourceKey(it.asset ?: return@mapNotNullTo null, it.resource ?: return@mapNotNullTo null) }
+                    left.count { it in keys }
+                }
                 val onServer = ledger.filesOnServer().toSet()
                 val assets = ledger.serverAssets()
                 _status.update {
                     it.copy(
-                        known = true, waiting = if (it.progress == null && left != null) left else it.waiting,
+                        known = true, waiting = if (it.progress == null && left != null) left.size else it.waiting,
+                        unreadable = if (it.progress == null && left != null) shut else it.unreadable,
                         failures = failures, lastReached = ledger.lastReached(), unreachable = ledger.unreachable(),
                         onServer = onServer, serverAssets = assets,
                     )

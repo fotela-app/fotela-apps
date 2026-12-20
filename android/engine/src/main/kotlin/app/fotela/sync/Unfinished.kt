@@ -9,7 +9,8 @@ import java.util.Properties
  * sent again.
  */
 class Unfinished(private val file: File) {
-    data class Upload(val location: String, val hash: String, val length: Long)
+    /** [to] is the server and library it was begun for: finished, it arrives there and nowhere else. */
+    data class Upload(val location: String, val hash: String, val length: Long, val to: String)
 
     private val uploads = Properties()
 
@@ -19,8 +20,8 @@ class Unfinished(private val file: File) {
 
     @Synchronized
     operator fun get(key: String): Upload? {
-        val (length, hash, location) = uploads.getProperty(key)?.split(' ', limit = 3)?.takeIf { it.size == 3 } ?: return null
-        return Upload(location, hash, length.toLongOrNull() ?: return null)
+        val (length, hash, to, location) = uploads.getProperty(key)?.split(' ', limit = 4)?.takeIf { it.size == 4 } ?: return null
+        return Upload(location, hash, length.toLongOrNull() ?: return null, to)
     }
 
     @Synchronized
@@ -28,7 +29,7 @@ class Unfinished(private val file: File) {
         if (upload == null) {
             if (uploads.remove(key) == null) return
         } else {
-            uploads.setProperty(key, "${upload.length} ${upload.hash} ${upload.location}")
+            uploads.setProperty(key, "${upload.length} ${upload.hash} ${upload.to} ${upload.location}")
         }
         val next = File(file.path + ".next")
         next.outputStream().use { uploads.store(it, null) }
