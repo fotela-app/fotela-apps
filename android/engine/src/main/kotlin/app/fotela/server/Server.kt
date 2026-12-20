@@ -89,7 +89,8 @@ class Server private constructor(
     suspend fun send(request: Request, client: OkHttpClient = http): Response {
         val response = client.newCall(request).await()
         if (response.isSuccessful) return response
-        response.use { throw failure(it) }
+        // The error is in the body, which Android does not let the main thread read.
+        response.use { throw withContext(Dispatchers.IO) { failure(it) } }
     }
 
     /**
@@ -109,7 +110,7 @@ class Server private constructor(
 
     private suspend fun text(request: Request): String {
         val response = send(request)
-        return withContext(Dispatchers.IO) { response.use { it.body.string() } }
+        return response.use { withContext(Dispatchers.IO) { it.body.string() } }
     }
 
     companion object {

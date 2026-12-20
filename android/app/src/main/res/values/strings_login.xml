@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="log_in_again">Log in again</string>
+    <string name="log_in_again_lead">%1$s on %2$s. The photos waiting to be sent stay and are sent once you are logged in.</string>
+
+    <string name="login_server_address">Server address</string>
+    <string name="login_name">Login name</string>
+    <string name="login_password">Password</string>
+    <string name="login_key_note">This phone gets a key of its own, so your password is not kept on it. You can take the key away from the web page, under Devices.</string>
+    <string name="login_button">Log in</string>
+    <string name="login_busy">Logging in…</string>
+    <string name="talks_to_one_server">fotela talks to this server only.</string>
+
+    <string name="problem_address">%1$s.</string>
+    <string name="problem_certificate">This phone does not trust the server’s certificate.</string>
+    <string name="problem_no_answer">The server does not answer. Check the address, and that this phone can reach it.</string>
+    <string name="problem_not_fotela">There is no fotela server at this address.</string>
+    <string name="problem_other_version">This server and this app do not fit together. Update the older of the two.</string>
+    <string name="problem_redirected_to">The server sends the app on to %1$s. Use that address.</string>
+    <string name="problem_redirected">The server sends the app on to another address. Use that one.</string>
+    <string name="problem_wrong_login">The login name or the password is wrong.</string>
+    <plurals name="problem_too_many_tries_wait">
+        <item quantity="one">Too many tries. Wait %d second, then try again.</item>
+        <item quantity="other">Too many tries. Wait %d seconds, then try again.</item>
+    </plurals>
+    <string name="problem_too_many_tries">Too many tries. Try again later.</string>
+    <string name="problem_no_library">This account has no library to send photos to.</string>
+    <string name="problem_no_library_named">This account can no longer add photos to %1$s.</string>
+    <string name="problem_phone_cannot_keep_it">This phone could not keep its key safely, so it is not logged in.</string>
+</resources>

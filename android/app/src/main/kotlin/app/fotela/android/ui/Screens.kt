@@ -24,7 +24,7 @@ fun Screens() {
     val nav = rememberNavController()
     NavHost(nav, startDestination = Full.HOME, Modifier.fillMaxSize().background(colours.bg)) {
         composable(Full.HOME) { Home(open = { nav.navigate(it) { launchSingleTop = true } }) }
-        composable(Full.LOGIN) { Page(title = "", onClose = { nav.popBackStack() }) {} }
-        composable(Full.LOGIN_AGAIN) { Page(title = "", onClose = { nav.popBackStack() }) {} }
+        composable(Full.LOGIN) { LoginScreen(onClose = { nav.popBackStack() }, onDone = { nav.popBackStack() }) }
+        composable(Full.LOGIN_AGAIN) { LoginAgainScreen(onClose = { nav.popBackStack() }, onDone = { nav.popBackStack() }) }
     }
 }
