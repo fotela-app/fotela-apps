@@ -2,7 +2,9 @@ package app.fotela.account
 
 import app.fotela.server.Server
 import app.fotela.sync.EventLog
+import app.fotela.sync.PhoneFile
 import app.fotela.sync.RealServer
+import app.fotela.sync.eventLogs
 import java.io.File
 import java.io.IOException
 import java.net.ServerSocket
@@ -206,5 +208,22 @@ class AccountsTest {
         assertEquals("DELETE", fake.takeRequest().method)
         assertNull(store.account)
         assertFalse(File(folder.root, "log.jsonl").exists())
+    }
+
+    @Test
+    fun `each login on each server has a record of its own, and gets it back`() {
+        val log = eventLogs(File(folder.root, "logs")) { store.account }
+        val file = PhoneFile("1", "1", "one.jpg", java.time.Instant.EPOCH, "Camera")
+        val lee = Account("https://one.example/", "lee", "D1", "family", "Family")
+        store.account = lee
+        log.add("app", EventKind.SENT, file, outcome = "imported", isFinal = true)
+        assertFalse(log.ledger().wanted(file.key))
+        for (other in listOf(lee.copy(server = "https://two.example/"), lee.copy(login = "kim"))) {
+            store.account = other
+            assertTrue(log.ledger().wanted(file.key))
+        }
+        // Another device and library of the same login: logged out and in again.
+        store.account = lee.copy(deviceId = "D2", library = "other")
+        assertFalse(log.ledger().wanted(file.key))
     }
 }
