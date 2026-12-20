@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Your own name, a new password and the devices logged in to your account. -->
+<resources>
+    <string name="own_save">Save</string>
+    <string name="own_done">Done</string>
+
+    <string name="own_name_title">Your name</string>
+    <string name="own_name_label">Name</string>
+    <string name="own_name_hint">How you are shown to everyone on this server.</string>
+    <string name="own_name_refused">The server did not accept this name.</string>
+
+    <string name="own_password_title">New password</string>
+    <string name="own_password_new">New password</string>
+    <string name="own_password_again">New password again</string>
+    <string name="own_password_hint">At least 8 characters.</string>
+    <string name="own_password_warning">Signs out your other devices and browsers. This phone stays signed in.</string>
+    <string name="own_password_set">Set the new password</string>
+    <string name="own_password_lock_title">Set a new password</string>
+    <string name="own_password_refused">The server did not accept this password.</string>
+    <string name="own_password_done">New password set</string>
+    <string name="own_password_done_detail">Your other devices and browsers are signed out.</string>
+
+    <string name="devices_title">Devices</string>
+    <string name="devices_none">No device is logged in.</string>
+    <string name="devices_footer">Revoking a device logs it out. To log this phone out, use Log out of this phone under More.</string>
+    <string name="device_this_phone">This phone</string>
+    <string name="device_revoke">Revoke</string>
+    <string name="device_revoke_named">Revoke %1$s</string>
+    <string name="device_revoke_question">Revoke %1$s?</string>
+    <string name="device_revoke_detail">It is logged out at once.</string>
+    <string name="device_used">Used %1$s</string>
+    <string name="device_used_just_now">just now</string>
+    <string name="device_never_used">Not used since the server started</string>
+    <string name="device_added">added %1$s</string>
+</resources>
