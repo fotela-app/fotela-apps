@@ -1,0 +1,4 @@
+# Every Kotlin exception has a `message` of its own, which an error's field of that name hides.
+[bindings.kotlin.rename]
+"CoreError.Io.message" = "reason"
+"CoreError.Invalid.message" = "reason"
