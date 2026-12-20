@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The list of family and friends, one member of the family, and a group. -->
+<resources>
+    <string name="family_everyone">Everyone</string>
+    <string name="family_new_group">New group</string>
+    <string name="family_group_hint">Share a library or an album with %1$s and everyone in the group gets it, also people who join later.</string>
+    <string name="family_group_edit">Edit the group</string>
+    <string name="family_without_account">In your photos, no account</string>
+    <string name="family_nobody">Nobody is connected to you yet.</string>
+    <string name="family_invite">Invite</string>
+    <string name="family_you">%1$s (you)</string>
+    <string name="family_your">Your %1$s</string>
+    <string name="family_administrator">Administrator</string>
+    <string name="family_no_library">No library yet</string>
+    <plurals name="family_libraries">
+        <item quantity="one">%1$d library</item>
+        <item quantity="other">%1$d libraries</item>
+    </plurals>
+    <string name="family_can_add">can add</string>
+    <string name="family_can_view">can view</string>
+    <string name="family_in_memory">in memory</string>
+    <string name="family_invited_until">Invited · until %1$s</string>
+    <string name="family_invited">Invited</string>
+    <string name="family_until">Until %1$s</string>
+    <string name="family_off">Off</string>
+    <string name="family_removed">Removed</string>
+
+    <string name="member_no_account">No account</string>
+    <string name="member_is_your">%1$s is your</string>
+    <string name="member_not_related">Not related to you yet</string>
+    <string name="member_in_photos">In photos</string>
+    <string name="member_not_linked">Not linked to anyone in photos</string>
+    <string name="member_memorial">In memory</string>
+    <string name="member_memorial_detail">Left out of “On this day” unless you ask</string>
+    <string name="member_remove">Remove %1$s…</string>
+    <string name="member_remove_title">Remove %1$s?</string>
+    <string name="member_remove_text">Their relationships go too. People in photos linked to them stay, unlinked.</string>
+    <string name="member_remove_yes">Remove</string>
+    <string name="member_gone">No longer in your family.</string>
+
+    <string name="group_edit_title">Edit %1$s</string>
+    <string name="group_make">Make</string>
+    <string name="group_save">Save</string>
+    <string name="group_name">Name</string>
+    <string name="group_who">Who is in it</string>
+    <string name="group_no_accounts">There are no accounts yet.</string>
+    <string name="group_in">In the group</string>
+    <string name="group_not_in">Not in the group</string>
+    <string name="group_name_taken">Another group already has that name.</string>
+    <string name="group_remove">Remove the group</string>
+    <string name="group_remove_title">Remove the group %1$s?</string>
+    <string name="group_remove_text">What was shared with the group stops being shared with its members, unless it was also shared with them by name.</string>
+</resources>

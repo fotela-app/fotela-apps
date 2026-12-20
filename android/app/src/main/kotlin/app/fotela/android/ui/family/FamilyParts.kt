@@ -96,7 +96,7 @@ fun MemberAvatar(
 ) = Box(modifier.size(size).clip(CircleShape).background(colours.accent).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
     // Sized by the circle, not by the person's text size, which would push it out.
     val letter = with(LocalDensity.current) { (size * 0.42f).toSp() }
-    Text(name.trim().take(1).uppercase(), color = colours.onAccent, fontSize = letter, fontWeight = FontWeight.Medium)
+    Text(name.trim().take(1).uppercase(), color = colours.onAccent, fontSize = letter, lineHeight = letter, fontWeight = FontWeight.Medium)
     if (picture != null) {
         val context = LocalContext.current
         val pixels = with(LocalDensity.current) { size.roundToPx() }.coerceIn(96, 320)
