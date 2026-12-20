@@ -10,6 +10,7 @@ uniffi::setup_scaffolding!();
 pub mod address;
 pub mod collect;
 pub mod collections;
+pub mod device;
 pub mod ends;
 pub mod faces;
 pub mod family;

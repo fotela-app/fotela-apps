@@ -204,6 +204,14 @@ impl Ledger {
         !self.done.contains(&key) && self.failed_times.get(&key).copied().unwrap_or(0) < ATTEMPTS
     }
 
+    /// Those of these files an upload is to be made for, in the order given. One call for a whole
+    /// library: a call for each file is slow through the Kotlin bindings.
+    pub fn wanted_among(&self, keys: Vec<String>) -> Vec<String> {
+        keys.into_iter()
+            .filter(|k| self.wanted(k.clone()))
+            .collect()
+    }
+
     /// The key of every file the server has, as far as the log knows: sent and not refused, or
     /// found there already. A file sent from another phone, or before this log began, is not in it.
     pub fn files_on_server(&self) -> Vec<String> {
@@ -490,6 +498,17 @@ mod tests {
         let l = Ledger::fold(&[job(EventKind::Sent, 1, "A", None, Some(true))]);
         assert!(!l.wanted(key("A")));
         assert_eq!(l.last_reached(), Some(at(1)));
+    }
+
+    #[test]
+    fn what_is_wanted_among_many_files_is_what_is_wanted_of_each_in_the_order_given() {
+        let l = Ledger::fold(&[
+            job(EventKind::Sent, 1, "A", Some("imported"), Some(true)),
+            job(EventKind::Failed, 2, "B", Some("skipped"), Some(true)),
+            job(EventKind::Failed, 3, "C", None, Some(true)),
+        ]);
+        let asked = vec![key("D"), key("A"), key("C"), key("B")];
+        assert_eq!(l.wanted_among(asked), vec![key("D"), key("C")]);
     }
 
     #[test]

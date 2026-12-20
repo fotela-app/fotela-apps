@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "fotela"
-include(":core")
+include(":core", ":engine")

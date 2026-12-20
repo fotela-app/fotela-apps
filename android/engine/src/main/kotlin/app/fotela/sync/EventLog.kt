@@ -1,0 +1,41 @@
+package app.fotela.sync
+
+import java.io.File
+import java.time.Instant
+import uniffi.fotela_app_core.Event
+import uniffi.fotela_app_core.EventKind
+import uniffi.fotela_app_core.Ledger
+import uniffi.fotela_app_core.appendEvent
+import uniffi.fotela_app_core.readEvents
+
+/**
+ * The record of everything that happens to sync: lines only ever added to a file, from which the
+ * core works out what is on the server, what failed and when the last photo arrived.
+ */
+class EventLog(private val file: File, private val now: () -> Instant = Instant::now) {
+    /** What the log says now. Reads the whole file. */
+    fun ledger(): Ledger = Ledger(readEvents(file.path))
+
+    fun add(who: String, kind: EventKind, detail: String? = null, code: String? = null) =
+        appendEvent(file.path, Event(t = now(), who = who, kind = kind, detail = detail, code = code))
+
+    fun add(
+        who: String,
+        kind: EventKind,
+        about: PhoneFile,
+        outcome: String? = null,
+        assetId: String? = null,
+        isFinal: Boolean? = null,
+        serverDate: String? = null,
+        detail: String? = null,
+        job: String? = null,
+        code: String? = null,
+    ) = appendEvent(
+        file.path,
+        Event(
+            t = now(), who = who, kind = kind, asset = about.asset, resource = about.resource, name = about.name,
+            outcome = outcome, assetId = assetId, isFinal = isFinal, taken = about.taken, serverDate = serverDate,
+            detail = detail, job = job, code = code,
+        ),
+    )
+}
