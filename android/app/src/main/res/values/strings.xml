@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">fotela</string>
+
+    <string name="photos">Photos</string>
+    <string name="search">Search</string>
+    <string name="albums">Albums</string>
+    <string name="more">More</string>
+</resources>

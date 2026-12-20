@@ -2,7 +2,7 @@
 # Builds the Rust core (core/) for Android into android/core/generated/, which is not checked in:
 #   kotlin/     the Kotlin bindings UniFFI writes
 #   jniLibs/    the library for each processor type
-#   licences/   what About fotela shows: LICENSE, APP-STORE-PERMISSION and the crates' licence texts
+#   assets/licences/   what About fotela shows: LICENSE, APP-STORE-PERMISSION and the crates' licence texts
 # The core for this computer is built as well: the unit tests run on it.
 # Run it before Gradle, and again after the core changes.
 #
@@ -21,7 +21,7 @@ esac
 
 cargo build --release --locked -p fotela-app-core --lib
 rm -rf "$out"
-mkdir -p "$out/kotlin" "$out/licences"
+mkdir -p "$out/kotlin" "$out/assets/licences"
 cargo run --release --locked --features bindgen --bin uniffi-bindgen -- generate \
 	--library "target/release/$library" --language kotlin --no-format --out-dir "$out/kotlin"
 
@@ -60,8 +60,8 @@ for pair in arm64-v8a:aarch64-linux-android:aarch64-linux-android \
 	fi
 done
 
-cp LICENSE "$out/licences/LICENSE.txt"
-cp APP-STORE-PERMISSION "$out/licences/APP-STORE-PERMISSION.txt"
+cp LICENSE "$out/assets/licences/LICENSE.txt"
+cp APP-STORE-PERMISSION "$out/assets/licences/APP-STORE-PERMISSION.txt"
 # Stops the build when a crate has no licence text.
-python3 -I scripts/crate-licences.py Cargo.toml aarch64-linux-android fotela-app-core >"$out/licences/rust-crates.txt"
+python3 -I scripts/crate-licences.py Cargo.toml aarch64-linux-android fotela-app-core >"$out/assets/licences/rust-crates.txt"
 echo "built $out"

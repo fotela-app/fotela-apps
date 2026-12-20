@@ -6,7 +6,7 @@ run yourself.
 
 **Status:** the iPhone app is being prepared for its first release, 0.1.0, to go with fotela 0.1.0. It
 syncs the phone's photos and shows, organises and searches the server's libraries; what was tried and
-where is in [`ios/README.md`](ios/README.md). The Android app is not started.
+where is in [`ios/README.md`](ios/README.md). The Android app is being built: [`android/README.md`](android/README.md).
 
 ## Layout
 

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Plain http is allowed here for every address because Android cannot name a range of them. The
+    rule is the core's check_server_address, which the app's one server client asks: https
+    anywhere, http only on the person's own network or Tailscale.
+
+    A certificate authority the person installed is trusted as the system's are: a server at home
+    may have a certificate from its owner's own.
+-->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config
+        cleartextTrafficPermitted="true"
+        tools:ignore="InsecureBaseConfiguration">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates
+                src="user"
+                tools:ignore="AcceptsUserCertificates" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

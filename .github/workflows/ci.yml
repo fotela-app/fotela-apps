@@ -32,3 +32,27 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: EmbarkStudios/cargo-deny-action@v2
+
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android, armv7-linux-androideabi, x86_64-linux-android
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      # The versions are the ones the build names, so they are read from there.
+      - name: Android SDK
+        run: |
+          version() { sed -n "s/^$1 = \"\(.*\)\"/\1/p" android/gradle/libs.versions.toml; }
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;android-$(version compileSdk).$(version compileSdkMinor)" \
+            "build-tools;$(version buildTools)" "ndk;$(version ndk)"
+      - run: android/build-core.sh
+      # The tests against a real server print NOT TESTED here: there is no server on the runner.
+      - run: ./gradlew test :app:lintDebug :app:assembleDebug
+        working-directory: android
