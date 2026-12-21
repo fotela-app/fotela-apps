@@ -43,6 +43,12 @@ android {
         assets.directories.add(rootProject.file("core/generated/assets").path)
     }
 
+    packaging {
+        // CameraX's code to convert and turn frames, which the scanner does not ask for. It has libyuv
+        // in it, under BSD-3-Clause, which is not on the list in deny.toml.
+        jniLibs.excludes += "**/libimage_processing_util_jni.so"
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.toVersion(libs.versions.jdk.get())
         targetCompatibility = JavaVersion.toVersion(libs.versions.jdk.get())
@@ -74,6 +80,15 @@ dependencies {
     implementation(libs.media3.okhttp)
     implementation(libs.exifinterface)
     implementation(libs.zxing.core)
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
+    implementation(libs.camera.compose) {
+        // Annotations for compilers, which guava names and Media3 leaves out as well.
+        exclude("org.checkerframework", "checker-qual")
+        exclude("com.google.errorprone", "error_prone_annotations")
+        exclude("com.google.code.findbugs", "jsr305")
+        exclude("com.google.j2objc", "j2objc-annotations")
+    }
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.test)
