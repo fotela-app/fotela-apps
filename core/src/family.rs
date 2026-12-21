@@ -1262,7 +1262,7 @@ mod tests {
     #[test]
     fn accounts_are_read_with_absent_lists_and_flags_empty() {
         let got = read_accounts(
-            r#"{"accounts":[{"account_id":"a1","login":"kai","name":"Kai","role":"member",
+            r#"{"accounts":[{"account_id":"a1","login":"ari","name":"Ari","role":"member",
             "created":"2026-01-01T00:00:00Z","extra":1,
             "grants":[{"library":"family","level":"owner"}]},
             {"account_id":"a2","login":"x","name":"X","role":"administrator","disabled":true,
@@ -1453,10 +1453,10 @@ mod tests {
         );
         assert_eq!(
             account_change_body(AccountChange::Name {
-                name: " Kai ".into()
+                name: " Ari ".into()
             })
             .unwrap(),
-            r#"{"name":"Kai"}"#
+            r#"{"name":"Ari"}"#
         );
         assert_eq!(
             account_change_body(AccountChange::Grants {
@@ -1487,10 +1487,10 @@ mod tests {
 
     #[test]
     fn a_name_is_checked_before_it_is_sent() {
-        assert_eq!(own_name_body("  Kai ".into()).unwrap(), r#"{"name":"Kai"}"#);
+        assert_eq!(own_name_body("  Ari ".into()).unwrap(), r#"{"name":"Ari"}"#);
         assert!(own_name_body(" ".into()).is_err());
         assert!(own_name_body("x".repeat(65)).is_err());
-        assert_eq!(check_name("Kai".into()), None);
+        assert_eq!(check_name("Ari".into()), None);
         assert!(check_name("".into()).is_some());
         assert!(check_name("x".repeat(65)).is_some());
     }
@@ -1650,11 +1650,11 @@ mod tests {
     fn an_administrators_list_has_live_invitations_newest_first_then_accounts_then_removed() {
         let mut gone = acct("a3", "member");
         gone.removed = true;
-        let mut kai = mem("m1", Some("a1"));
-        kai.relation = Some("parent".into());
-        kai.gender = Some("female".into());
-        kai.memorial = true;
-        kai.has_picture = true;
+        let mut ari = mem("m1", Some("a1"));
+        ari.relation = Some("parent".into());
+        ari.gender = Some("female".into());
+        ari.memorial = true;
+        ari.has_picture = true;
         let list = family_list(
             viewer("a1", true),
             vec![gone, acct("a1", "administrator"), acct("a2", "member")],
@@ -1663,7 +1663,7 @@ mod tests {
                 inv("used", "used", "2026-12-05T00:00:00Z"),
                 inv("new", "live", "2026-12-10T00:00:00Z"),
             ],
-            family_of(Some("m1"), vec![kai, mem("m9", None)]),
+            family_of(Some("m1"), vec![ari, mem("m9", None)]),
             None,
             Vec::new(),
             NOW,
