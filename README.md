@@ -99,6 +99,13 @@ cargo run --features bindgen --bin uniffi-bindgen -- generate \
 The apps ship to their stores at different times, so each platform has its own tags,
 `android-v<version>` and `ios-v<version>`. The core is not released on its own.
 
+## Contributing
+
+There is one maintainer. Bug reports and ideas are welcome as issues; pull requests are for
+collaborators. [CONTRIBUTING.md](CONTRIBUTING.md) says what a report needs and what the checks are.
+A vulnerability goes through [SECURITY.md](SECURITY.md), never a public issue. Everyone here keeps to
+the [code of conduct](CODE_OF_CONDUCT.md).
+
 ## Licence
 
 Copyright (C) 2026 The fotela authors.

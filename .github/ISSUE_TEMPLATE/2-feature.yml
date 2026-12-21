@@ -1,0 +1,72 @@
+name: Feature request
+description: A problem the apps should solve, or behaviour that should change.
+title: ""
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Read CONTRIBUTING.md first: a feature is agreed in an issue before anyone writes code.
+
+        The apps use only what the server offers. If the feature needs the server to do something
+        new, say so: it will start in the fotela repository.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you are trying to do on the phone, and where the app gets in the way. Describe the problem before the solution.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like
+      description: The behaviour you want. A rough shape is enough; the design is settled in the issue.
+    validations:
+      required: false
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you do instead today
+      description: The web page, another app, or nothing. This says how much the problem costs.
+    validations:
+      required: false
+
+  - type: dropdown
+    id: app
+    attributes:
+      label: App
+      options:
+        - iPhone
+        - Android
+        - Both
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Backup and sync
+        - Photos, albums and the viewer
+        - Search and people
+        - Family, sharing and accounts
+        - Signing in, and signing a browser in
+        - Documentation
+        - Not sure
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before sending
+      options:
+        - label: I searched the open issues here and in fotela for this.
+          required: true
+        - label: I read CONTRIBUTING.md.
+          required: true

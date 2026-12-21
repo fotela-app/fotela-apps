@@ -1,0 +1,19 @@
+# Dependabot: what gets a pull request, and how often.
+#
+# Only GitHub Actions. Rust is left out on purpose: `cargo deny check` already watches advisories
+# in CI. The apps' Gradle libraries and Swift packages are moved by hand, with the apps tried after.
+# Dependabot security updates are on for the whole repository.
+
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
