@@ -31,11 +31,26 @@ the server's answer headers are read only from 26.4). Two targets:
     which wait, in a card on the sheet and a screen of their own, until someone who may change
     the library lets them in or leaves them out to the Trash for 30 days); then Shared with you, Tags, No date and Trash (restore only: nothing is
     deleted for good from the phone). A person in photos can be linked to a member of the family.
+  - **Logging in**: "Scan a code" reads the QR code a signed-in browser shows under Settings,
+    Devices, "Add a phone" (`fotela://phone#o=<server>&c=<code>`, from servers newer than 0.1.0); the
+    Camera app opens the same link in the app. Either way the app first asks "Log in to photos.example?", and nothing goes to that
+    server before the yes. The camera is asked for when "Scan a code" is tapped; refused, switched off
+    or missing, the button says so, and the server's address, a login name and a password can be typed
+    below it. The scanner (VisionKit, QR codes only) goes on after a code that is not one of "Add a
+    phone" and says what it was. A phone that is logged in says so and leaves the code unused. "Log
+    in again" takes a code too: of the same server, told before it is used, and of the same account,
+    told after; a device made with someone else's code is removed again and the phone keeps its own
+    account and what waits. The setup screen names the account and the server before anything is
+    sent. The code is not saved, logged or shown.
   - **Family & friends** (from the account sheet, for every account): the people on the server
     and the family's members without an account, with their relationship to you and a filter by
     group. An administrator invites (a link and its QR code, shown again until it is taken back
     or used), and for each account changes the role and the end date, turns it off and on, makes
-    a reset link and removes it, choosing who takes the libraries it owned. A library's row in
+    a reset link and removes it, choosing who takes the libraries it owned. Making
+    someone an administrator, inviting one and making a reset link ask for the administrator's own
+    password once the server answers that it wants it (`current_needed`), so a server from before it
+    asked works as it did; the link of an administrator's invitation is then shown only when it is
+    made. A library's row in
     the account sheet shares it with people and groups; Shared with you lists what others share
     with this account, marks what is new and leaves it. After the first login, "Is one of these
     you?" offers the people the library found, once.
@@ -67,9 +82,10 @@ the server's answer headers are read only from 26.4). Two targets:
     Face ID, Touch ID or the passcode, and the browser is signed in as this phone's account. A
     wrong number ends the request; "Not me" refuses it. A link for another server, an ended code
     and a phone without sync set up each say so. The code is kept only in the sheet's state.
-  - **New password** (account sheet, under Account): after Face ID, a new password without
-    the old one, for a person who forgot it. Every other device and browser of the account is
-    signed out; this phone keeps its token.
+  - **New password** (account sheet, under Account): after Face ID, a new password; without
+    the old one on a phone that logged in with it, for a person who forgot it, and with the current
+    one on a phone a code added. Every other device and browser of the account is signed out; this
+    phone keeps its token.
 - `UploadExtension` (`app.fotela.ios.upload`): the system calls it, also while the phone is
   locked. It retries and acknowledges finished upload jobs, reading the server's
   `Fotela-Outcome` from the response headers, and makes jobs for photos taken after background
@@ -221,7 +237,10 @@ albums, search), `FOTELA_DEBUG_SEARCH` (words already typed in Search), `FOTELA_
 isthisyou, link, trash, people, album), `FOTELA_DEBUG_SCROLL` (library, server) and `FOTELA_DEBUG_SYNC` (stopped, paused,
 unreachable, sending, held, access, noaccess, choose, failed, synced, nothing: the sync card in that state); `FOTELA_DEBUG_SIGN_IN=<link>` opens a sign-in link as
 the Camera would, once logged in (`simctl openurl` stops at the system's "Open in fotela?"
-question); `FOTELA_DEBUG_SLOW_READ=<seconds>` makes each status read
+question; a link opened by a UI test, `XCUIDevice.shared.system.open`, does not); `FOTELA_DEBUG_SCAN=<texts>`
+stands in for the camera, which the simulator lacks: texts separated by spaces, read one every two seconds,
+the last staying in view; `FOTELA_DEBUG_CAMERA` (refused, restricted) says the camera cannot be used;
+`FOTELA_DEBUG_SLOW_READ=<seconds>` makes each status read
 that slow, as on a phone with a big library. Not compared: login, the review screens with questions, the
 relationship menu's items, shared albums' covers in the account sheet, and Search with the
 on-screen keyboard up.
@@ -290,6 +309,26 @@ bottom and all four pages: there the card's badge, the person's initial, a devic
 memory and disk figures go above their words, and a row's hint stays under its title. Not yet:
 anything tapped (the switches, the library menu opened, the dialogs, Resume, Open Settings), the
 states reached for real rather than forced, VoiceOver, and anything on a phone.
+
+Logging in with a code, the current password and an administrator's own password (2026-12-21) were
+walked through in the iOS 27.2 simulator (Debug build) by a UI test that taps, against local servers
+from fotela's `add-a-phone` and `administrator-password-again` branches over plain http. Links were
+opened as the system opens them: with the app closed, over the login screen, over the account sheet
+and over an open question. Tried: logging in; a used code; a server that does not answer; a link the
+app does not know; a logged-in phone, whose code then still worked elsewhere; "Log in again" with
+another server's code, another account's (its device was gone again from that account) and its own,
+after which the two photos that waited were sent; the typed login, wrong and right; each question
+cancelled and swiped away. The scanner's screens and sentences were seen with `FOTELA_DEBUG_SCAN` and
+the refused camera with `FOTELA_DEBUG_CAMERA`. A new password on a phone added by a code: wrong, right,
+too many attempts, and the field appearing when only the server asks; and without the field on a phone
+that typed its password. The role and the reset link: cancelled, wrong and right; an administrator's
+invitation: cancelled and right, its link gone when opened again; the roles and invitations compared with
+the server's own lists. All three also on a server that refuses `current` as an unknown key, where nothing is
+asked. Seen in light, dark and at the largest text size.
+
+Not yet, because the simulator has no camera: **the scanner itself**, that is VisionKit reading the code
+off a screen, the system's camera question, and Open Settings after a refusal; the Camera app opening the
+link and its "Open in fotela?" question; VoiceOver; 50 devices on one account; https; and anything on a phone.
 
 Known gap: with access limited to selected photos and "everything", the older photos are listed
 once, from those selected then. Photos selected later, or full access granted later, do not add
