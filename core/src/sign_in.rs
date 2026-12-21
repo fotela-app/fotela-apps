@@ -363,7 +363,7 @@ pub fn sign_in_approve_body(code: String, number: Option<u32>) -> String {
 
 /// `POST /api/v1/account/password`: 204; every other device and browser of the account is signed
 /// out, and this phone keeps its token. `needs_current_password` says before asking whether the
-/// person has to give the current one, `new_password_failure` what another answer means.
+/// person has to give the current one, `current_password_failure` what another answer means.
 #[uniffi::export]
 pub fn own_password_path() -> String {
     "api/v1/account/password".to_string()
@@ -398,10 +398,10 @@ pub fn new_password_body(new: String, current: Option<String>) -> Result<String,
     .to_string())
 }
 
-/// Why the server did not set a new password.
+/// Why the server refused a request that carries the account's current password, or should have.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
-pub enum NewPasswordFailure {
-    /// This phone was added by a code: ask for the current password and send both.
+pub enum CurrentPasswordFailure {
+    /// It was left out: ask for it and send the request again.
     CurrentNeeded,
     /// The current password that was sent is not the account's.
     CurrentWrong,
@@ -411,21 +411,22 @@ pub enum NewPasswordFailure {
     Other,
 }
 
-/// What a failed `POST /api/v1/account/password` means, from its status, its error's code and its
-/// `Retry-After`.
+/// What a failed `POST /api/v1/account/password` means, or a failed request of an administrator that
+/// gives power away (`invitation_body`, `account_change_body`, `reset_link_body`), from its status,
+/// its error's code and its `Retry-After`.
 #[uniffi::export]
-pub fn new_password_failure(
+pub fn current_password_failure(
     status: u16,
     code: Option<String>,
     retry_after: Option<i64>,
-) -> NewPasswordFailure {
+) -> CurrentPasswordFailure {
     match (status, code.as_deref()) {
-        (400, Some("current_needed")) => NewPasswordFailure::CurrentNeeded,
-        (403, Some("not_allowed")) => NewPasswordFailure::CurrentWrong,
-        (429, _) => NewPasswordFailure::Wait {
+        (400, Some("current_needed")) => CurrentPasswordFailure::CurrentNeeded,
+        (403, Some("wrong_current")) => CurrentPasswordFailure::CurrentWrong,
+        (429, _) => CurrentPasswordFailure::Wait {
             seconds: retry_after,
         },
-        _ => NewPasswordFailure::Other,
+        _ => CurrentPasswordFailure::Other,
     }
 }
 
@@ -762,15 +763,19 @@ mod tests {
 
     #[test]
     fn a_new_password_refused_for_want_of_the_current_one_is_told_from_other_failures() {
-        let why = |status, code: &str| new_password_failure(status, Some(code.into()), Some(30));
+        let why =
+            |status, code: &str| current_password_failure(status, Some(code.into()), Some(30));
         assert_eq!(
             why(400, "current_needed"),
-            NewPasswordFailure::CurrentNeeded
+            CurrentPasswordFailure::CurrentNeeded
         );
-        assert_eq!(why(403, "not_allowed"), NewPasswordFailure::CurrentWrong);
+        assert_eq!(
+            why(403, "wrong_current"),
+            CurrentPasswordFailure::CurrentWrong
+        );
         assert_eq!(
             why(429, "too_many_attempts"),
-            NewPasswordFailure::Wait { seconds: Some(30) }
+            CurrentPasswordFailure::Wait { seconds: Some(30) }
         );
         for (status, code) in [
             (400, "bad_request"),
@@ -779,11 +784,11 @@ mod tests {
             (403, "not_from_page"),
             (503, "busy"),
         ] {
-            assert_eq!(why(status, code), NewPasswordFailure::Other, "{code}");
+            assert_eq!(why(status, code), CurrentPasswordFailure::Other, "{code}");
         }
         assert_eq!(
-            new_password_failure(400, None, None),
-            NewPasswordFailure::Other
+            current_password_failure(400, None, None),
+            CurrentPasswordFailure::Other
         );
     }
 }

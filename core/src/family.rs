@@ -557,9 +557,13 @@ fn grants_value(grants: &[Grant], levels: &[&str]) -> Result<Value, CoreError> {
     Ok(Value::Array(out))
 }
 
-/// The body of `POST /api/v1/invitations`.
-#[uniffi::export]
-pub fn invitation_body(request: InvitationRequest) -> Result<String, CoreError> {
+/// The body of `POST /api/v1/invitations`. `current` is the password of the administrator who
+/// invites, which the server asks for when the invited one is to be an administrator.
+#[uniffi::export(default(current = None))]
+pub fn invitation_body(
+    request: InvitationRequest,
+    current: Option<String>,
+) -> Result<String, CoreError> {
     let name = trimmed_name(&request.name)?;
     if request.role != "administrator" && request.role != "member" {
         return Err(invalid("A role is administrator or member."));
@@ -590,6 +594,9 @@ pub fn invitation_body(request: InvitationRequest) -> Result<String, CoreError> 
             json!({"kind": relation.kind, "of": relation.of}),
         );
     }
+    if let Some(current) = current {
+        body.insert("current".into(), json!(current));
+    }
     Ok(Value::Object(body).to_string())
 }
 
@@ -614,10 +621,14 @@ pub enum AccountChange {
     },
 }
 
-/// The body of `POST /api/v1/accounts/{account_id}`.
-#[uniffi::export]
-pub fn account_change_body(change: AccountChange) -> Result<String, CoreError> {
-    let body = match change {
+/// The body of `POST /api/v1/accounts/{account_id}`. `current` is the password of the administrator
+/// who asks, which the server asks for when the change makes the account an administrator.
+#[uniffi::export(default(current = None))]
+pub fn account_change_body(
+    change: AccountChange,
+    current: Option<String>,
+) -> Result<String, CoreError> {
+    let mut body = match change {
         AccountChange::Disabled { value } => json!({"disabled": value}),
         AccountChange::Ends { ends } => json!({"ends": ends}),
         AccountChange::Role { role } => {
@@ -631,7 +642,17 @@ pub fn account_change_body(change: AccountChange) -> Result<String, CoreError> {
             json!({"grants": grants_value(&grants, &["reader", "writer", "owner"])?})
         }
     };
+    if let Some(current) = current {
+        body["current"] = json!(current);
+    }
     Ok(body.to_string())
+}
+
+/// The body of `POST /api/v1/accounts/{account_id}/reset`, with the password of the administrator
+/// who asks.
+#[uniffi::export]
+pub fn reset_link_body(current: String) -> String {
+    json!({ "current": current }).to_string()
 }
 
 /// The body of `POST /api/v1/accounts/{account_id}/remove`.
@@ -1366,7 +1387,7 @@ mod tests {
 
     #[test]
     fn a_member_invitation_writes_its_grants_and_an_administrator_one_does_not() {
-        let body = json_of(&invitation_body(request("member")).unwrap());
+        let body = json_of(&invitation_body(request("member"), None).unwrap());
         assert_eq!(body["name"], "Ana");
         assert_eq!(body["role"], "member");
         assert_eq!(body["own_library"], true);
@@ -1375,12 +1396,12 @@ mod tests {
         assert!(body.get("groups").is_none());
         assert!(body.get("account_ends").is_none());
         assert!(body.get("relation").is_none());
-        let admin = json_of(&invitation_body(request("administrator")).unwrap());
+        let admin = json_of(&invitation_body(request("administrator"), None).unwrap());
         assert!(admin.get("grants").is_none());
         let mut bare = request("member");
         bare.grants.clear();
         assert!(
-            json_of(&invitation_body(bare).unwrap())
+            json_of(&invitation_body(bare, None).unwrap())
                 .get("grants")
                 .is_none()
         );
@@ -1396,7 +1417,7 @@ mod tests {
             kind: "friend".into(),
             of: "m1".into(),
         });
-        let body = json_of(&invitation_body(r).unwrap());
+        let body = json_of(&invitation_body(r, None).unwrap());
         assert_eq!(body["groups"][0], "g1");
         assert_eq!(body["account_ends"], FUTURE);
         assert_eq!(body["own_library"], false);
@@ -1408,70 +1429,104 @@ mod tests {
     fn an_invitation_is_refused_for_a_bad_name_role_level_or_relation() {
         let mut r = request("member");
         r.name = "   ".into();
-        assert!(invitation_body(r).is_err());
+        assert!(invitation_body(r, None).is_err());
         let mut r = request("member");
         r.name = "x".repeat(65);
-        assert!(invitation_body(r).is_err());
+        assert!(invitation_body(r, None).is_err());
         let mut r = request("member");
         r.name = "é".repeat(64);
-        assert!(invitation_body(r).is_ok());
-        assert!(invitation_body(request("owner")).is_err());
+        assert!(invitation_body(r, None).is_ok());
+        assert!(invitation_body(request("owner"), None).is_err());
         let mut r = request("member");
         r.grants = vec![grant("family", "owner")];
-        assert!(invitation_body(r).is_err());
+        assert!(invitation_body(r, None).is_err());
         let mut r = request("member");
         r.relation = Some(InvitationRelation {
             kind: "child".into(),
             of: "m1".into(),
         });
-        assert!(invitation_body(r).is_err());
+        assert!(invitation_body(r, None).is_err());
     }
 
     #[test]
     fn an_account_change_writes_exactly_one_key() {
         assert_eq!(
-            account_change_body(AccountChange::Ends { ends: None }).unwrap(),
+            account_change_body(AccountChange::Ends { ends: None }, None).unwrap(),
             r#"{"ends":null}"#
         );
         assert_eq!(
-            account_change_body(AccountChange::Ends {
-                ends: Some(FUTURE.into())
-            })
+            account_change_body(
+                AccountChange::Ends {
+                    ends: Some(FUTURE.into())
+                },
+                None
+            )
             .unwrap(),
             format!(r#"{{"ends":"{FUTURE}"}}"#)
         );
         assert_eq!(
-            account_change_body(AccountChange::Disabled { value: true }).unwrap(),
+            account_change_body(AccountChange::Disabled { value: true }, None).unwrap(),
             r#"{"disabled":true}"#
         );
         assert_eq!(
-            account_change_body(AccountChange::Role {
-                role: "member".into()
-            })
+            account_change_body(
+                AccountChange::Role {
+                    role: "member".into()
+                },
+                None
+            )
             .unwrap(),
             r#"{"role":"member"}"#
         );
         assert_eq!(
-            account_change_body(AccountChange::Name {
-                name: " Ari ".into()
-            })
+            account_change_body(
+                AccountChange::Name {
+                    name: " Ari ".into()
+                },
+                None
+            )
             .unwrap(),
             r#"{"name":"Ari"}"#
         );
         assert_eq!(
-            account_change_body(AccountChange::Grants {
-                grants: vec![grant("family", "owner")]
-            })
+            account_change_body(
+                AccountChange::Grants {
+                    grants: vec![grant("family", "owner")]
+                },
+                None
+            )
             .unwrap(),
             r#"{"grants":[{"level":"owner","library":"family"}]}"#
         );
-        assert!(account_change_body(AccountChange::Name { name: "".into() }).is_err());
+        assert!(account_change_body(AccountChange::Name { name: "".into() }, None).is_err());
         assert!(
-            account_change_body(AccountChange::Role {
-                role: "root".into()
-            })
+            account_change_body(
+                AccountChange::Role {
+                    role: "root".into()
+                },
+                None
+            )
             .is_err()
         );
+    }
+
+    #[test]
+    fn what_makes_an_administrator_or_a_reset_link_carries_the_password_of_who_asks() {
+        let invited = invitation_body(request("administrator"), Some("anna's own".into()));
+        assert_eq!(json_of(&invited.unwrap())["current"], "anna's own");
+        let role = AccountChange::Role {
+            role: "administrator".into(),
+        };
+        assert_eq!(
+            json_of(&account_change_body(role, Some("anna's own".into())).unwrap()),
+            json!({"role": "administrator", "current": "anna's own"})
+        );
+        assert_eq!(
+            json_of(&reset_link_body("anna's own".into())),
+            json!({"current": "anna's own"})
+        );
+        let without = json_of(&invitation_body(request("administrator"), None).unwrap());
+        assert!(without.get("current").is_none());
     }
 
     #[test]

@@ -173,7 +173,7 @@ pub struct DeviceInfo {
 
 /// Whether the server will ask this phone, `device_id`, for the current password before it sets a
 /// new one: it was not added with the password. False when it is not among `devices`; the server
-/// then says so itself (`NewPasswordFailure::CurrentNeeded`).
+/// then says so itself (`CurrentPasswordFailure::CurrentNeeded`).
 #[uniffi::export]
 pub fn needs_current_password(devices: Vec<DeviceInfo>, device_id: String) -> bool {
     devices
