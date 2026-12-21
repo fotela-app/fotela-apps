@@ -11,6 +11,9 @@
 set -eu
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"
+# Paths in the library (a panic's file name) say "~", not this computer's home folder and so its
+# user name: the library ships.
+export RUSTFLAGS="--remap-path-prefix=$HOME=~${RUSTFLAGS:+ $RUSTFLAGS}"
 
 out=android/core/generated
 case "$(uname -s)" in

@@ -7,6 +7,9 @@
 set -eu
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"
+# Paths in the library (a panic's file name) say "~", not this computer's home folder and so its
+# user name: the library ships.
+export RUSTFLAGS="--remap-path-prefix=$HOME=~${RUSTFLAGS:+ $RUSTFLAGS}"
 # The same floor as project.yml, for rustc and for the C that blake3 compiles.
 export IPHONEOS_DEPLOYMENT_TARGET=26.1
 # A folder per floor: cargo does not rebuild when the floor changes, and would link the old objects.
