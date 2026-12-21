@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or idea
+    url: https://github.com/fotela-app/fotela/discussions
+    about: Ask how something works, or talk through an idea before opening an issue. The apps share fotela's discussions.
+  - name: A problem with the server or the web page
+    url: https://github.com/fotela-app/fotela/issues
+    about: fotela serve, the page in the browser, installing the server. Those live in the fotela repository.
+  - name: Security problem
+    url: https://github.com/fotela-app/fotela-apps/security/advisories/new
+    about: Report a vulnerability privately. Do not open a public issue.
