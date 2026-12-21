@@ -77,6 +77,11 @@ struct Server: Sendable {
         try await logIn(body: deviceLoginBody(login: login, password: password, deviceName: deviceName))
     }
 
+    /// With the code of a link of "Add a phone", which works once.
+    func logIn(code: String, deviceName: String) async throws -> DeviceLogin {
+        try await logIn(body: deviceCodeBody(code: code, deviceName: deviceName))
+    }
+
     private func logIn(body: String) async throws -> DeviceLogin {
         try readDeviceLogin(json: String(decoding: try await raw("POST", devicesPath(), body: Data(body.utf8)), as: UTF8.self))
     }

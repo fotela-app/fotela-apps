@@ -22,6 +22,7 @@ struct SyncSetupSheet: View {
             }
         }
         .onAppear { model.problem = nil }
+        .sheet(item: $model.openedInSetup) { OpenedLinkSheet(model: model, opened: $0) }
     }
 }
 

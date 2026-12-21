@@ -1,26 +1,6 @@
 import LocalAuthentication
 import SwiftUI
 
-/// A sign-in link the app was opened with (`fotela://sign-in#o=…&c=…`, from a browser's QR code),
-/// or why it cannot be used. The code lives only here and in the sheet's state.
-struct OpenedSignIn: Identifiable {
-    let id = UUID()
-    var link: SignInLink?
-    var problem: String?
-
-    init(url: URL, loggedIn: Bool) {
-        guard let link = try? readSignInLink(link: url.absoluteString) else {
-            problem = "This is not a fotela sign-in link."
-            return
-        }
-        guard loggedIn else {
-            problem = "Set up sync on this phone first. A browser is signed in as the account this phone uses."
-            return
-        }
-        self.link = link
-    }
-}
-
 /// Asks for Face ID, Touch ID or the phone's passcode. Nil when the owner proved it, otherwise
 /// what to tell them.
 @MainActor
@@ -203,21 +183,5 @@ struct SignInSheet: View {
         } catch {
             phase = .problem(LibraryState.message(error))
         }
-    }
-}
-
-/// One link that cannot be used, said in a sheet.
-struct SignInProblemSheet: View {
-    let text: String
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text(text).scaledFont(17).foregroundStyle(Palette.ink)
-            Button("Close") { dismiss() }.buttonStyle(.wideSoft)
-        }
-        .padding(20)
-        .presentationDetents([.medium])
-        .background(Palette.bg)
     }
 }

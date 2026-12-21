@@ -34,6 +34,8 @@ struct PhotosTab: View {
         }
         .toolbar(selection.on ? .hidden : .automatic, for: .tabBar)
         .sheet(isPresented: $accountOpen) { AccountSheet(model: model, state: state) }
+        // An opened link's own sheet comes only once this one is closed.
+        .onChange(of: model.opened?.id) { _, opened in if opened != nil { accountOpen = false } }
         #if DEBUG
         .onAppear {
             let environment = ProcessInfo.processInfo.environment

@@ -144,6 +144,12 @@ enum Token {
     static func remove() {
         SecItemDelete(query() as CFDictionary)
     }
+
+    /// Throws when the keychain takes no token. Only while there is none: it is written over.
+    static func check() throws {
+        try save("probe")
+        remove()
+    }
 }
 
 extension JSONEncoder {

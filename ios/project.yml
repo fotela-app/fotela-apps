@@ -37,8 +37,8 @@ targets:
         # XcodeGen's own defaults would fix these at 1.0 and 1; the build settings say them.
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        # `fotela://sign-in#o=…&c=…`, the link of a browser's sign-in QR code: the Camera
-        # offers to open it here.
+        # `fotela://sign-in#o=…&c=…`, the link of a browser's sign-in QR code, and
+        # `fotela://phone#o=…&c=…`, that of "Add a phone": the Camera offers to open them here.
         CFBundleURLTypes:
           - CFBundleURLName: app.fotela.ios.sign-in
             CFBundleURLSchemes: [fotela]
@@ -56,6 +56,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: fotela
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: fotela reaches your fotela server when it is on this network.
+        INFOPLIST_KEY_NSCameraUsageDescription: The camera reads the code your fotela page shows, to log this phone in. No picture is kept.
         INFOPLIST_KEY_NSFaceIDUsageDescription: fotela asks for Face ID before this phone signs a browser in or sets a new password.
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: fotela shows the photos and videos on this phone, and copies them only to a fotela server you set up.
         INFOPLIST_KEY_UILaunchScreen_Generation: YES

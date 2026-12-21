@@ -27,8 +27,6 @@ struct FotelaBackupApp: App {
     @State private var query = ""
     /// The tab chosen before Search, where its close button goes back to.
     @State private var beforeSearch = "photos"
-    /// A browser's sign-in link the app was opened with, while its sheet is up.
-    @State private var signIn: OpenedSignIn?
 
     var body: some Scene {
         WindowGroup {
@@ -60,15 +58,10 @@ struct FotelaBackupApp: App {
                 }
             }
             .sheet(isPresented: $model.setupOpen) { SyncSetupSheet(model: model) }
-            // The Camera opens `fotela://sign-in#…` from a browser's QR code.
-            .onOpenURL { url in signIn = OpenedSignIn(url: url, loggedIn: model.loggedIn) }
-            .sheet(item: $signIn) { opened in
-                if let link = opened.link {
-                    SignInSheet(model: model, link: link)
-                } else {
-                    SignInProblemSheet(text: opened.problem ?? "")
-                }
-            }
+            // The Camera opens `fotela://sign-in#…` from a browser's QR code and `fotela://phone#…`
+            // from "Add a phone".
+            .onOpenURL { model.open($0) }
+            .sheet(item: $model.opened) { OpenedLinkSheet(model: model, opened: $0) }
             .sheet(isPresented: $askingWho) {
                 IsThisYouView(state: state, onDone: {
                     askingWho = false
@@ -89,9 +82,9 @@ struct FotelaBackupApp: App {
             }
             // `FOTELA_DEBUG_SIGN_IN`: a sign-in link to open as the Camera would, once logged in.
             .task(id: model.loggedIn) {
-                guard model.loggedIn, signIn == nil,
+                guard model.loggedIn, model.opened == nil,
                       let text = ProcessInfo.processInfo.environment["FOTELA_DEBUG_SIGN_IN"], let url = URL(string: text) else { return }
-                signIn = OpenedSignIn(url: url, loggedIn: true)
+                model.open(url)
             }
             #endif
             .task(id: model.settings) { await state.load(settings: model.settings) }
