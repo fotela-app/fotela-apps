@@ -34,11 +34,21 @@ it. `FOTELA_TEST_SERVER=works` makes them fail instead:
 FOTELA_BIN=/path/to/fotela FOTELA_TEST_SERVER=works ./gradlew test
 ```
 
+The tests of logging in with a code need a server newer than 0.1.0, which makes no codes.
+
 From an emulator this computer is `10.0.2.2`: start the server with
-`--listen 127.0.0.1:8470 --origin http://10.0.2.2:8470`.
+`--listen 127.0.0.1:8470 --origin http://10.0.2.2:8470`. A link from its page opens on the emulator
+with the command below; its virtual scene (`-camera-back virtualscene`, then `adb emu
+virtualscene-image wall <picture>`) shows the scanner a QR code.
+
+```sh
+adb -s emulator-5554 shell "am start -a android.intent.action.VIEW -d 'fotela://phone#o=…&c=…'"
+```
 
 Every build reads the licence of each library that ships (`../scripts/android-licences.py`) and
-stops at one that is not on the list in `../deny.toml`.
+stops at one that is not on the list in `../deny.toml`. CameraX is Apache-2.0 but for libyuv
+(BSD-3-Clause), which is in one library the scanner does not need; `app/build.gradle.kts` leaves
+that library out.
 
 ## Releasing
 
@@ -84,6 +94,10 @@ made. The first run prints the certificate to check in there.
 - Every request goes through `Server` (`engine`), which takes plain `http` only on the person's own
   network, never follows a redirect, and talks to no other address.
 - A photo is sent as it is on the phone or not at all: never a copy Android took the location out of.
+- A code that logs in is a password: it is in memory only, and gone with the answer to the question
+  before it is used. `LinkActivity` takes the links, so that none stays in an intent Android keeps.
+- The person's own password is sent as `current` only after the server asked for it. Server 0.1.0
+  refuses a request with a field it does not know.
 - Libraries are aligned for phones with 16 KB pages; `build-core.sh` checks the core's.
 
 ## Tested and not
@@ -103,6 +117,20 @@ and synthetic photos (2026-12-20):
 - A library of 30,000 photos with a release build: 17 to 26 ms a frame, also with the month scrubber.
 - During a walk through the screens, no connection to any address but the server's.
 
-Not tried: a real phone, Android 10 to 13 and 15, mobile data, a server that is full, a Motion Photo
-from a real camera, a Live Photo on the server, search by description with a model installed, and a
-right-to-left language.
+On an emulator with Android 16, against a real `fotela serve` (2026-12-21):
+
+- Logging in with a code, from a link and from the scanner, which read a QR code in the emulator's
+  virtual scene, upright and sideways. A used code, a browser's code, some other QR code, an app that
+  is logged in. Logging in again with the code of another server, of another account, and the right
+  one, with a photo waiting.
+- The same scan and login on Android 9.
+- The camera refused once, refused for good, and allowed. The code was in nothing the app stores, nor
+  in Android's activities, its list of apps or its log.
+- A new password from a phone a code added. Somebody made an administrator, an administrator invited
+  and a reset link made, with the administrator's own password, against a server that asks for it
+  and against 0.1.0, which does not.
+
+Not tried: the scanner with a real camera and a real screen, a camera another app is using, a phone
+without a camera, and the links as another app's camera opens them. Also a real phone, Android 10 to
+13 and 15, mobile data, a server that is full, a Motion Photo from a real camera, a Live Photo on
+the server, search by description with a model installed, and a right-to-left language.

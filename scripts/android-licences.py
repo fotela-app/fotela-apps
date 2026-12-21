@@ -5,9 +5,9 @@
 
 <libraries> has one `group:artifact:version` to a line. Each one's licence is read from the POM
 Gradle downloaded with it (or its parent's), and has to be on the allow-list in deny.toml, the same
-as for the Rust crates: any other is an error, and so is a library without one. Of a library
-offered under several, one on the list is taken. The output names every library with its licence,
-then gives each licence text and notice once.
+as for the Rust crates: any other is an error, and so is a library without one. A library that names
+several is under all of them, unless EITHER says it is a choice. The output names every library with
+its licence, then gives each licence text and notice once.
 """
 
 import pathlib
@@ -25,8 +25,16 @@ KNOWN = {
     "the apache license, version 2.0": "Apache-2.0",
     "apache license, version 2.0": "Apache-2.0",
     "apache-2.0": "Apache-2.0",
+    "apache 2.0": "Apache-2.0",
     "lgpl-2.1-or-later": "LGPL-2.1-or-later",
 }
+
+# Offered under any one of the licences its POM names.
+EITHER = {"net.java.dev.jna:jna"}
+
+# A part under a licence of its own that does not ship: app/build.gradle.kts leaves its file out,
+# and a screen test looks for it in the installed app.
+LEFT_OUT = {"androidx.camera:camera-core": ("libyuv", "BSD-3-Clause")}
 
 # Compiled into another library, which its POM does not say.
 INSIDE = {"net.java.dev.jna:jna": ("libffi", "MIT", HERE / "libffi.txt")}
@@ -74,11 +82,13 @@ def main():
     for library in libraries:
         names = licences(files, library)
         known = [KNOWN.get(name.lower(), name) for name in names]
-        licence = next((k for k in known if k in allowed), None)
-        if licence is None:
-            refused.append(f"{':'.join(library)} ({' or '.join(names) or 'no licence named'})")
+        choice = ":".join(library[:2]) in EITHER
+        _, not_shipped = LEFT_OUT.get(":".join(library[:2]), (None, None))
+        needed = [k for k in known if k in allowed][:1] if choice else [k for k in known if k != not_shipped]
+        if not needed or any(k not in allowed for k in needed):
+            refused.append(f"{':'.join(library)} ({(' or ' if choice else ' and ').join(names) or 'no licence named'})")
             continue
-        taken[library] = licence
+        taken[library] = " and ".join(needed)
         for text in texts(files, library):
             by_text.setdefault(text, []).append(":".join(library[:2]))
     if refused:
@@ -97,9 +107,10 @@ def main():
     if missing:
         sys.exit(f"add how the texts of {', '.join(sorted(missing))} are found")
 
-    print("The libraries in the Android app, each used unchanged:\n")
+    print("The libraries in the Android app, each used unchanged but for the parts said to be left out:\n")
     for library, licence in taken.items():
-        print(f"  {':'.join(library)}  ({licence})")
+        part, _ = LEFT_OUT.get(":".join(library[:2]), (None, None))
+        print(f"  {':'.join(library)}  ({licence}{f'; {part} is left out' if part else ''})")
     line = "-" * 72
     for text, names in by_text.items():
         heading = "Every library above that is under Apache-2.0" if text == apache else ", ".join(dict.fromkeys(names))

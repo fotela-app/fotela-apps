@@ -17,6 +17,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.fotela.android.ui.FotelaTheme
 import app.fotela.android.ui.LoginAgainScreen
 import app.fotela.android.ui.LoginScreen
+import app.fotela.android.ui.account.OpenedLink
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -36,6 +37,7 @@ class LoginScreenTest {
     @get:Rule val screen = createAndroidComposeRule<MainActivity>()
 
     private val session get() = screen.activity.app.session
+    private val links = OpenedLink()
     private var done = mutableIntStateOf(0)
     private var closed = mutableIntStateOf(0)
 
@@ -69,8 +71,8 @@ class LoginScreenTest {
     private fun show(again: Boolean = false) = screen.runOnUiThread {
         screen.activity.setContent {
             FotelaTheme {
-                if (again) LoginAgainScreen(onClose = { closed.intValue++ }, onDone = { done.intValue++ })
-                else LoginScreen(onClose = { closed.intValue++ }, onDone = { done.intValue++ })
+                if (again) LoginAgainScreen(links, onClose = { closed.intValue++ }, onDone = { done.intValue++ })
+                else LoginScreen(links, onClose = { closed.intValue++ }, onDone = { done.intValue++ })
             }
         }
     }

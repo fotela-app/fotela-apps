@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,9 +58,14 @@ import app.fotela.android.ui.colours
 import app.fotela.android.ui.failureText
 import app.fotela.android.ui.photos.Explain
 import app.fotela.android.ui.rememberAsking
+import app.fotela.library.currentPassword
+import app.fotela.library.devices
 import app.fotela.library.setNewPassword
 import app.fotela.server.ServerException
+import java.io.IOException
+import uniffi.fotela_app_core.CurrentPasswordFailure
 import uniffi.fotela_app_core.checkNewPassword
+import uniffi.fotela_app_core.needsCurrentPassword
 
 private const val SET = "set"
 
@@ -69,6 +75,10 @@ private const val SET = "set"
  * neither loses them nor sends them twice.
  */
 internal class PasswordModel : ViewModel() {
+    /** Whether the server wants the password there is now, which it does of a phone added by a code. */
+    var needsCurrent by mutableStateOf(false)
+    var current by mutableStateOf("")
+        private set
     var new by mutableStateOf("")
         private set
     var again by mutableStateOf("")
@@ -81,6 +91,7 @@ internal class PasswordModel : ViewModel() {
         private set
     private var asked = false
 
+    fun typeCurrent(text: String) { current = text }
     fun typeNew(text: String) { new = text }
     fun typeAgain(text: String) { again = text }
 
@@ -89,24 +100,28 @@ internal class PasswordModel : ViewModel() {
         notOwner = null
     }
 
-    fun owner(answer: Owner, send: (String) -> Unit) {
+    fun owner(answer: Owner, send: (new: String, current: String?) -> Unit) {
         // Gone when Android ended the app behind its lock screen: then nothing was asked here.
         if (!asked) return
         asked = false
-        if (answer == Owner.Proved) send(new) else notOwner = answer
+        if (answer == Owner.Proved) send(new, current.takeIf { needsCurrent }) else notOwner = answer
     }
 
     fun finish() {
+        current = ""
         new = ""
         again = ""
         done = true
     }
 }
 
-/** A new password without the one before, for who forgot it. The screen lock comes before it is sent. */
+/**
+ * A new password. A phone that logged in with the password sets it without the one before, for who
+ * forgot it; any other asks for that one too. The screen lock comes before it is sent.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NewPasswordScreen(account: ServerAccount, login: String, onDone: () -> Unit, ownerCheck: OwnerCheck = ScreenLock) = Scaffold(
+fun NewPasswordScreen(account: ServerAccount, login: String, thisDevice: String, onDone: () -> Unit, ownerCheck: OwnerCheck = ScreenLock) = Scaffold(
     containerColor = colours.bg,
     topBar = {
         TopAppBar(
@@ -119,9 +134,18 @@ fun NewPasswordScreen(account: ServerAccount, login: String, onDone: () -> Unit,
     val model = viewModel { PasswordModel() }
     val asking = rememberAsking("new-password")
     asking.Asked(SET, model::finish)
+    LaunchedEffect(account.client, thisDevice) {
+        try {
+            if (needsCurrentPassword(account.client.devices(), thisDevice)) model.needsCurrent = true
+        } catch (_: IOException) {
+            // The server then says it when the new password comes without the current one.
+        }
+    }
+    val refused = asking.problemOf(SET)?.currentPassword()
+    LaunchedEffect(refused) { if (refused == CurrentPasswordFailure.CurrentNeeded) model.needsCurrent = true }
     // Before the phases, so that it is there when Android's lock screen comes back.
     val check = ownerCheck { answer ->
-        model.owner(answer) { new -> asking.ask(SET) { account.change { it.setNewPassword(new) } } }
+        model.owner(answer) { new, current -> asking.ask(SET) { account.change { it.setNewPassword(new, current) } } }
     }
     Box(Modifier.padding(inner).fillMaxSize()) {
         if (model.done) {
@@ -139,7 +163,8 @@ private fun Form(model: PasswordModel, asking: Asking, login: String, notOwner: 
     val title = stringResource(R.string.own_password_lock_title)
     val refusal = checkNewPassword(model.new, model.again)
     val both = model.new.isNotEmpty() && model.again.isNotEmpty()
-    val problem = asking.problemOf(SET)?.let { if (it is ServerException && it.status == 400) stringResource(R.string.own_password_refused) else failureText(it) }
+    val ready = refusal == null && asking.working == null && (!model.needsCurrent || model.current.isNotEmpty())
+    val problem = asking.problemOf(SET)?.let { it.currentPassword()?.let { why -> currentPasswordText(why) } ?: if (it is ServerException && it.status == 400) stringResource(R.string.own_password_refused) else failureText(it) }
     val send = { askOwner()(title) }
     Column(
         Modifier.verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 24.dp, vertical = 16.dp),
@@ -149,13 +174,16 @@ private fun Form(model: PasswordModel, asking: Asking, login: String, notOwner: 
         if (login.isNotEmpty()) {
             BasicTextField(remember(login) { TextFieldState(login) }, Modifier.size(0.dp).clearAndSetSemantics { contentType = ContentType.Username }, readOnly = true)
         }
+        if (model.needsCurrent) Field(
+            model.current, model::typeCurrent, R.string.own_password_current, ImeAction.Next, hint = R.string.own_password_forgotten, content = ContentType.Password,
+        )
         Field(model.new, model::typeNew, R.string.own_password_new, ImeAction.Next, hint = R.string.own_password_hint)
-        Field(model.again, model::typeAgain, R.string.own_password_again, ImeAction.Done, onDone = { if (refusal == null && asking.working == null) send() })
+        Field(model.again, model::typeAgain, R.string.own_password_again, ImeAction.Done, onDone = { if (ready) send() })
         if (both && refusal != null) Message(refusal)
         Text(stringResource(R.string.own_password_warning), color = colours.muted, style = MaterialTheme.typography.bodyMedium)
         if (notOwner != null) Message(notOwner)
         if (problem != null) Message(problem)
-        Button(send, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = refusal == null && asking.working == null) {
+        Button(send, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = ready) {
             Text(stringResource(R.string.own_password_set))
         }
     }
@@ -168,9 +196,11 @@ private fun Message(text: String) = Text(
 )
 
 @Composable
-private fun Field(value: String, onChange: (String) -> Unit, label: Int, ime: ImeAction, hint: Int? = null, onDone: () -> Unit = {}) = OutlinedTextField(
+private fun Field(
+    value: String, onChange: (String) -> Unit, label: Int, ime: ImeAction, hint: Int? = null, content: ContentType = ContentType.NewPassword, onDone: () -> Unit = {},
+) = OutlinedTextField(
     value, onChange,
-    Modifier.fillMaxWidth().semantics { contentType = ContentType.NewPassword },
+    Modifier.fillMaxWidth().semantics { contentType = content },
     label = { Text(stringResource(label)) },
     supportingText = hint?.let { { Text(stringResource(it)) } },
     singleLine = true,

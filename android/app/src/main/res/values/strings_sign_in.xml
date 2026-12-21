@@ -24,8 +24,13 @@
     <string name="sign_in_ended">This sign-in has ended</string>
     <string name="sign_in_other_server">This code is for another server</string>
     <string name="sign_in_other_server_detail">It is for %1$s. This phone signs in to %2$s.</string>
-    <string name="sign_in_no_link">Not a sign-in link</string>
-    <string name="sign_in_no_link_detail">This link is not one that a fotela page shows.</string>
     <string name="sign_in_nobody">Set up sync on this phone first. A browser is signed in as the account this phone uses.</string>
     <string name="sign_in_not_now">Not signed in</string>
+
+    <!-- A link that was opened and does nothing. -->
+    <string name="link_not_ours">Not a fotela link</string>
+    <string name="link_not_ours_detail">This link is not one that a fotela page shows.</string>
+    <string name="link_already">This phone is already logged in</string>
+    <!-- The login, and the server. -->
+    <string name="link_already_detail">It is logged in as %1$s on %2$s, so the code was not used. To log in with it, log out first.</string>
 </resources>

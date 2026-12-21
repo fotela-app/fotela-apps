@@ -34,6 +34,7 @@ import app.fotela.android.ui.account.OwnNameScreen
 import app.fotela.android.ui.account.ServerScreen
 import app.fotela.android.ui.account.SignInScreen
 import app.fotela.android.ui.account.Signer
+import app.fotela.android.ui.account.Told
 import app.fotela.android.ui.albums.AlbumScreen
 import app.fotela.android.ui.albums.Collected
 import app.fotela.android.ui.albums.CollectionScreen
@@ -303,12 +304,15 @@ fun Screens(link: OpenedLink, notice: LoginNotice) {
             LibraryAccessScreen(account, entry.arguments?.getString("library").orEmpty(), onAlbum = { open(Full.album(it)) }, onBack = { close(Full.ACCESS) })
         }
         composable(Full.SIGN_IN) {
-            val opened = link.opened
+            val browser = link.browser
             // Gone after Android ended the app: the code is in no saved state.
-            if (opened == null) LaunchedEffect(Unit) { close(Full.SIGN_IN) } else SignInScreen(opened, rememberSigner(), onClose = { link.close(); close(Full.SIGN_IN) })
+            if (browser == null) LaunchedEffect(Unit) { close(Full.SIGN_IN) } else SignInScreen(browser, rememberSigner(), onClose = { link.close(); close(Full.SIGN_IN) })
         }
         ofAccount(Full.OWN_NAME) { account, _ -> OwnNameScreen(account, onDone = { close(Full.OWN_NAME) }) }
-        ofAccount(Full.PASSWORD) { account, _ -> NewPasswordScreen(account, rememberThisPhone()?.login.orEmpty(), onDone = { close(Full.PASSWORD) }) }
+        ofAccount(Full.PASSWORD) { account, _ ->
+            val phone = rememberThisPhone()
+            NewPasswordScreen(account, phone?.login.orEmpty(), phone?.deviceId.orEmpty(), onDone = { close(Full.PASSWORD) })
+        }
         ofAccount(Full.DEVICES) { account, _ -> DevicesScreen(account, rememberThisPhone()?.deviceId.orEmpty(), onBack = { close(Full.DEVICES) }) }
         ofAccount(Full.SERVER) { account, _ -> ServerScreen(account, onBack = { close(Full.SERVER) }) }
         composable(Full.ABOUT) { AboutScreen(onLicence = { open(Full.licence(it)) }, onBack = { close(Full.ABOUT) }) }
@@ -317,11 +321,11 @@ fun Screens(link: OpenedLink, notice: LoginNotice) {
         }
         composable(Full.LOGIN) {
             LoginScreen(
-                onClose = { close(Full.LOGIN) },
+                link, onClose = { close(Full.LOGIN) },
                 onDone = { askWho = true; nav.navigate(Full.SETUP) { popUpTo(Full.LOGIN) { inclusive = true } } },
             )
         }
-        composable(Full.LOGIN_AGAIN) { LoginAgainScreen(onClose = { close(Full.LOGIN_AGAIN) }, onDone = { close(Full.LOGIN_AGAIN) }) }
+        composable(Full.LOGIN_AGAIN) { LoginAgainScreen(link, onClose = { close(Full.LOGIN_AGAIN) }, onDone = { close(Full.LOGIN_AGAIN) }) }
         composable(Full.SETUP) { SetupScreen(onDone = { close(Full.SETUP) }, onNotNow = { close(Full.SETUP) }) }
         composable(Full.SYNC) {
             SyncScreen(
@@ -342,5 +346,16 @@ fun Screens(link: OpenedLink, notice: LoginNotice) {
         notice.pressed = false
         if (needed) nav.navigate(Full.LOGIN_AGAIN) { launchSingleTop = true }
     }
-    LaunchedEffect(link.opened) { if (link.opened != null) nav.navigate(Full.SIGN_IN) { launchSingleTop = true } }
+    LaunchedEffect(link.browser) { if (link.browser != null) nav.navigate(Full.SIGN_IN) { launchSingleTop = true } }
+    LaunchedEffect(link.phone) {
+        if (link.phone == null) return@LaunchedEffect
+        val who = app.session.who.filterNotNull().first()
+        val account = who.account
+        when {
+            account == null -> nav.navigate(Full.LOGIN) { launchSingleTop = true }
+            who.needsLogin -> nav.navigate(Full.LOGIN_AGAIN) { launchSingleTop = true }
+            else -> link.refuse(OpenedLink.Refusal.LoggedInAlready(account))
+        }
+    }
+    link.Told()
 }

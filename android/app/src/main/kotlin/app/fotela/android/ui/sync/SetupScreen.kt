@@ -40,7 +40,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import app.fotela.android.R
 import app.fotela.android.app
 import app.fotela.android.ui.Heading
@@ -53,6 +52,7 @@ import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import uniffi.fotela_app_core.serverName
 
 /**
  * What to sync, after the first login. [onStart] is given what was chosen; it is not called while
@@ -60,8 +60,9 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 fun SetupPage(
+    login: String,
+    server: String,
     library: String,
-    host: String,
     folders: List<PhoneFolder>?,
     access: PhotoAccess,
     /** Whether Android asks about notifications after "Start sync". */
@@ -99,7 +100,9 @@ fun SetupPage(
                     Modifier.semantics { heading() },
                     style = MaterialTheme.typography.headlineMedium,
                 )
-                Text(stringResource(R.string.setup_lead, library, host), color = colours.muted, style = MaterialTheme.typography.bodyLarge)
+                // Nothing was sent yet: here a person sees whose account it is before anything is.
+                Text(stringResource(R.string.setup_logged_in, login, server), color = colours.ink, style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.setup_lead, library), color = colours.muted, style = MaterialTheme.typography.bodyLarge)
             }
             Heading(stringResource(R.string.setup_which_photos))
             val total = all.filter { it.id in picked }.sumOf { it.count }
@@ -141,8 +144,9 @@ fun SetupScreen(onDone: () -> Unit, onNotNow: () -> Unit) {
     val ask = rememberAskForNotices(orSettings = false, onDone)
     val account = who?.account
     SetupPage(
+        login = account?.login.orEmpty(),
+        server = account?.server?.let(::serverName).orEmpty(),
         library = account?.libraryName.orEmpty(),
-        host = account?.server?.toUri()?.host.orEmpty(),
         folders = folders, access = permission.access, asksForNotices = asks, onAllow = allow, onNotNow = onNotNow,
         onStart = { everything, picked ->
             val slug = account?.library ?: return@SetupPage

@@ -3,10 +3,37 @@
     <string name="log_in_again">Log in again</string>
     <string name="log_in_again_lead">%1$s on %2$s. The photos waiting to be sent stay and are sent once you are logged in.</string>
 
+    <string name="login_scan">Scan a code</string>
+    <string name="login_scan_where">On your computer, open fotela, then Settings, Devices, Add a phone.</string>
+    <string name="login_or_type">Or type it in</string>
+    <string name="login_or_type_password">Or type your password</string>
+    <!-- The server. -->
+    <string name="login_with_code_busy">Logging in to %1$s…</string>
+
+    <string name="camera_refused">Without the camera fotela cannot scan a code. Press “Scan a code” to be asked again, or type it in below.</string>
+    <string name="camera_in_settings">fotela may not use the camera. Allow it in Android’s settings for fotela, or type it in below.</string>
+    <string name="camera_none">This phone has no camera. Type it in below.</string>
+
+    <string name="scan_point">Point at the code on your computer</string>
+    <string name="scan_point_detail">Settings, Devices, Add a phone</string>
+    <string name="scan_signs_in">This code signs a browser in</string>
+    <string name="scan_signs_in_detail">The code for a phone is under Settings, Devices, Add a phone.</string>
+    <string name="scan_other">This code does not log a phone in</string>
+    <string name="scan_other_detail">The right one is under Settings, Devices, Add a phone.</string>
+    <string name="scan_in_use">Another app is using the camera</string>
+    <string name="scan_in_use_detail">Close that app, or go back and type it in.</string>
+    <string name="scan_does_not_start">The camera does not start</string>
+    <string name="scan_does_not_start_detail">Go back and type it in.</string>
+
+    <!-- The server. -->
+    <string name="code_question">Log in to %1$s?</string>
+    <string name="code_question_detail">Only use a code from your own fotela page. Your photos are not sent until you choose which.</string>
+    <!-- The login name. -->
+    <string name="code_question_again_detail">Only use a code from your own fotela page, made as %1$s. The photos waiting to be sent are sent once you are logged in.</string>
+
     <string name="login_server_address">Server address</string>
     <string name="login_name">Login name</string>
     <string name="login_password">Password</string>
-    <string name="login_key_note">This phone gets a key of its own, so your password is not kept on it. You can take the key away from the web page, under Devices.</string>
     <string name="login_button">Log in</string>
     <string name="login_busy">Logging in…</string>
     <string name="talks_to_one_server">fotela talks to this server only.</string>
@@ -24,6 +51,15 @@
         <item quantity="other">Too many tries. Wait %d seconds, then try again.</item>
     </plurals>
     <string name="problem_too_many_tries">Too many tries. Try again later.</string>
+    <!-- The server. -->
+    <string name="problem_code_no_answer">%1$s does not answer. Check that this phone can reach it.</string>
+    <string name="problem_code_does_not_work">This code no longer works. Make a new one on your computer.</string>
+    <string name="problem_too_many_devices">Your account has as many devices as it can have. Revoke one on your computer, under Settings, Devices, then make a new code.</string>
+    <string name="problem_no_account">This server has no accounts to log in to.</string>
+    <!-- The server of the code, and this phone's. -->
+    <string name="problem_other_server">This code is for %1$s, and this phone sends its photos to %2$s. It was not used.</string>
+    <!-- Whose code it was, and whom this phone belongs to. -->
+    <string name="problem_other_account">That was the code of %1$s. This phone still belongs to %2$s, and what waits to be sent is still here. Make a code as %2$s.</string>
     <string name="problem_no_library">This account has no library to send photos to.</string>
     <string name="problem_no_library_named">This account can no longer add photos to %1$s.</string>
     <string name="problem_phone_cannot_keep_it">This phone could not keep its key safely, so it is not logged in.</string>

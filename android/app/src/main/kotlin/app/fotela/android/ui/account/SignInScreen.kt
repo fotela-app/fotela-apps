@@ -63,31 +63,9 @@ import java.io.IOException
 import java.util.Date
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import uniffi.fotela_app_core.CoreException
 import uniffi.fotela_app_core.SignInAsking
 import uniffi.fotela_app_core.SignInLink
-import uniffi.fotela_app_core.readSignInLink
 import uniffi.fotela_app_core.sameServer
-
-/**
- * The sign-in link the app was opened with. Its code signs a browser in, so it lives in memory only:
- * after Android ended the app it is gone, and the browser shows a new one.
- */
-class OpenedLink : ViewModel() {
-    class Opened(val number: Int, val text: String)
-
-    var opened by mutableStateOf<Opened?>(null)
-        private set
-    private var count = 0
-
-    fun open(text: String) {
-        opened = Opened(++count, text)
-    }
-
-    fun close() {
-        opened = null
-    }
-}
 
 /** Whom a browser would be signed in as. */
 sealed interface Signer {
@@ -100,7 +78,7 @@ sealed interface Signer {
 }
 
 /** Where a sign-in stands. It outlives the activity, so turning the phone answers nothing twice. */
-internal class SignInModel(link: String) : ViewModel() {
+internal class SignInModel(private val link: SignInLink) : ViewModel() {
     sealed interface Phase {
         data object Looking : Phase
         class Asking(val what: SignInAsking) : Phase
@@ -112,18 +90,12 @@ internal class SignInModel(link: String) : ViewModel() {
         data object WrongNumber : Phase
         data object Ended : Phase
         class OtherServer(val there: String, val here: String) : Phase
-        data object NotALink : Phase
 
         /** [again]: nothing was asked for yet, so it may be tried again. */
         class Failed(val problem: IOException, val again: Boolean) : Phase
     }
 
-    private val link: SignInLink? = try {
-        readSignInLink(link)
-    } catch (_: CoreException) {
-        null
-    }
-    var phase by mutableStateOf(if (this.link == null) Phase.NotALink else Phase.Looking)
+    var phase by mutableStateOf<Phase>(Phase.Looking)
         private set
 
     /** What came of the screen lock, when it was not the owner. */
@@ -133,7 +105,6 @@ internal class SignInModel(link: String) : ViewModel() {
     private var chosen: UInt? = null
 
     fun look(client: LibraryClient, again: Boolean = false) {
-        val link = link ?: return
         if (looked && !again) return
         looked = true
         phase = Phase.Looking
@@ -166,7 +137,6 @@ internal class SignInModel(link: String) : ViewModel() {
     fun refuse(client: LibraryClient) = answer(client, null)
 
     private fun answer(client: LibraryClient, number: UInt?) {
-        val link = link ?: return
         if (phase !is Phase.Asking) return
         phase = Phase.Sending
         viewModelScope.launch {
@@ -193,7 +163,7 @@ internal class SignInModel(link: String) : ViewModel() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SignInScreen(
-    opened: OpenedLink.Opened,
+    opened: OpenedLink.Browser,
     /** Null until it is known. */
     signer: Signer?,
     onClose: () -> Unit,
@@ -209,10 +179,9 @@ fun SignInScreen(
     },
 ) { inner ->
     // By its number and not by the link: a key is easily written down.
-    val model = viewModel(key = "sign-in/${opened.number}") { SignInModel(opened.text) }
+    val model = viewModel(key = "sign-in/${opened.number}") { SignInModel(opened.link) }
     Box(Modifier.padding(inner).fillMaxSize()) {
         when {
-            model.phase == SignInModel.Phase.NotALink -> Ended(R.string.sign_in_no_link, R.string.sign_in_no_link_detail, onClose)
             signer == null -> Waiting()
             signer == Signer.Nobody -> Ended(R.string.no_server_yet, R.string.sign_in_nobody, onClose)
             signer == Signer.NeedsLogin -> Ended(R.string.sign_in_not_now, R.string.server_log_in_again, onClose)
@@ -242,7 +211,6 @@ private fun Standing(model: SignInModel, signer: Signer.Person, onClose: () -> U
             Ended(R.string.sign_in_refused, if (phase.late) R.string.sign_in_refused_late else R.string.sign_in_refused_detail, onClose, R.string.sign_in_finish)
         SignInModel.Phase.WrongNumber -> Ended(R.string.sign_in_wrong_number, R.string.sign_in_start_again, onClose)
         SignInModel.Phase.Ended -> Ended(R.string.sign_in_ended, R.string.sign_in_start_again, onClose)
-        SignInModel.Phase.NotALink -> Unit
         is SignInModel.Phase.OtherServer ->
             Ended(stringResource(R.string.sign_in_other_server), stringResource(R.string.sign_in_other_server_detail, phase.there, phase.here), onClose)
         is SignInModel.Phase.Failed -> if (phase.again) {

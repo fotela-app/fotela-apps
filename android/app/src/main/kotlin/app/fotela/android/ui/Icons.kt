@@ -59,6 +59,7 @@ object Icons {
     val Devices = icon("devices", "M12 14.5H2.5M4 12V5.5A1.5 1.5 0 0 1 5.5 4h8A1.5 1.5 0 0 1 15 5.5M14 8h3a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z")
     val Key = icon("key", circle(6.5, 13.5, 3.5), "M9 11l7.5-7.5M13.5 6.5l2.5 2.5")
     val LogOut = icon("log out", "M8 3.5H5A1.5 1.5 0 0 0 3.5 5v10A1.5 1.5 0 0 0 5 16.5h3M8.5 10H17M13.5 6.5L17 10l-3.5 3.5", mirrored = true)
+    val Scan = icon("scan", "M3 7V4.5A1.5 1.5 0 0 1 4.5 3H7M13 3h2.5A1.5 1.5 0 0 1 17 4.5V7M17 13v2.5a1.5 1.5 0 0 1-1.5 1.5H13M7 17H4.5A1.5 1.5 0 0 1 3 15.5V13M6.5 10h7")
     val Processor = icon("processor", rect(5.5, 5.5, 9.0, 9.0, 1.5), "M8 5.5V3M12 5.5V3M8 17v-2.5M12 17v-2.5M5.5 8H3M5.5 12H3M17 8h-2.5M17 12h-2.5")
     val CloudBad = icon("cloud bad", CLOUD, "M10 8.5v3M10 13.3v.01")
 
