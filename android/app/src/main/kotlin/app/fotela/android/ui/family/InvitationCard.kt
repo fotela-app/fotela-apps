@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,8 +46,9 @@ fun InvitationCard(
     problem: IOException?,
     onTakeBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /** It cannot be opened again with its link. */
+    shownOnce: Boolean = false,
 ) {
-    var confirming by rememberSaveable { mutableStateOf(false) }
     Column(modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
         Text(
             stringResource(R.string.invitation_title, invitation.name),
@@ -57,11 +60,34 @@ fun InvitationCard(
             color = colours.muted, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium,
         )
         LinkButtons(link)
+        if (shownOnce) Text(
+            stringResource(R.string.invitation_shown_once), color = colours.ink, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium,
+        )
         invitation.ends?.let { ends -> longDay(ends)?.let { Text(stringResource(R.string.invitation_ends, it), color = colours.muted, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall) } }
-        problem?.let { Text(failureText(it), color = colours.danger, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium) }
-        TextButton({ confirming = true }, Modifier.heightIn(min = 48.dp), enabled = !working) {
-            Text(stringResource(R.string.invitation_take_back), color = if (working) colours.muted else colours.danger)
-        }
+        TakeBack(invitation, working, problem, onTakeBack)
+    }
+}
+
+/** An invitation that can still be used, and whose link the server no longer gives out. */
+@Composable
+fun InvitationHeld(invitation: Invitation, working: Boolean, problem: IOException?, onTakeBack: () -> Unit, modifier: Modifier = Modifier) = Column(
+    modifier.verticalScroll(rememberScrollState()).fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally,
+) {
+    Text(
+        stringResource(R.string.invitation_title, invitation.name),
+        Modifier.semantics { heading() }, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge,
+    )
+    Text(stringResource(R.string.invitation_held, invitation.name), color = colours.muted, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
+    invitation.ends?.let { ends -> longDay(ends)?.let { Text(stringResource(R.string.invitation_ends, it), color = colours.muted, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall) } }
+    TakeBack(invitation, working, problem, onTakeBack)
+}
+
+@Composable
+private fun TakeBack(invitation: Invitation, working: Boolean, problem: IOException?, onTakeBack: () -> Unit) {
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    problem?.let { Text(failureText(it), color = colours.danger, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium) }
+    TextButton({ confirming = true }, Modifier.heightIn(min = 48.dp), enabled = !working) {
+        Text(stringResource(R.string.invitation_take_back), color = if (working) colours.muted else colours.danger)
     }
     if (confirming) {
         Confirm(

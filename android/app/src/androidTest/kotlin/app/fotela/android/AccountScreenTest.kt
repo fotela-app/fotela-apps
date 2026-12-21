@@ -24,6 +24,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isPopup
@@ -36,17 +37,21 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import app.fotela.android.ui.FotelaTheme
 import app.fotela.android.ui.family.AccountDevicesScreen
 import app.fotela.android.ui.family.AccountScreen
 import app.fotela.android.ui.photos.Dates
 import app.fotela.library.Ends
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicInteger
 import mockwebserver3.MockResponse
+import okhttp3.Headers.Companion.headersOf
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -318,6 +323,129 @@ class AccountScreenTest {
         } finally {
             parcel.recycle()
         }
+    }
+
+    /** What a server that asks for the administrator's own password answers; "mine" is that password. */
+    private fun wantsPassword(path: String, taken: (JSONObject) -> MockResponse) = fake.on("POST $path") {
+        val body = JSONObject(fake.posted.last().second)
+        when (body.remove("current")) {
+            null -> MockResponse(400, body = """{"error":"Give your current password.","code":"current_needed"}""")
+            "mine" -> taken(body)
+            "often" -> MockResponse(429, headersOf("Retry-After", "20"), """{"error":"Wait.","code":"too_many_attempts"}""")
+            else -> MockResponse(403, body = """{"error":"Wrong.","code":"wrong_current"}""")
+        }
+    }
+
+    private fun typePassword(text: String) = rule.onNode(hasSetTextAction() and hasText("Your own password")).performTextReplacement(text)
+
+    private fun makeAdministrator() {
+        rule.onNodeWithText("Role").performScrollTo().performClick()
+        inDialog("Administrator").performClick()
+        waitFor("Make Noor an administrator?")
+    }
+
+    private fun askingServer() {
+        person("a2", "Noor")
+        person("me", "Me", role = "administrator")
+        serve()
+        wantsPassword("$ACCOUNTS/a2") { change ->
+            val account = accounts.getValue("a2")
+            for (key in change.keys()) account.put(key, change.get(key))
+            MockResponse(200, body = """{"account":$account}""")
+        }
+        wantsPassword("$ACCOUNTS/a2/reset") { MockResponse(200, body = """{"token":"fr1_x","ends":"2026-12-20T18:40:00Z"}""") }
+        show()
+        waitFor("Role")
+    }
+
+    @Test
+    fun making_an_administrator_asks_for_the_own_password_until_it_is_right() {
+        askingServer()
+        makeAdministrator()
+        inDialog("Make administrator").assertIsNotEnabled()
+        typePassword("not it")
+        inDialog("Make administrator").performClick()
+        waitFor("That is not your password.")
+        assertEquals("member", accounts.getValue("a2").getString("role"))
+        typePassword("often")
+        assertFalse(shows("That is not your password."))
+        inDialog("Make administrator").performClick()
+        waitFor("Too many tries. Wait 20 seconds, then try again.")
+        typePassword("mine")
+        inDialog("Make administrator").performClick()
+        waitFor("Sees every library")
+        assertEquals(listOf(null, "not it", "often", "mine"), changes().map { it.opt("current") })
+        assertTrue(changes().all { it.getString("role") == "administrator" })
+        assertTrue(rule.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun giving_up_on_the_password_leaves_the_role_as_it_was_and_the_page_goes_on() {
+        askingServer()
+        makeAdministrator()
+        typePassword("mine")
+        assertFalse("the password is not in the saved state", saved().contains("mine"))
+        inDialog("Cancel").performClick()
+        until("the question is gone") { !shows("Make Noor an administrator?") }
+        assertEquals("member", accounts.getValue("a2").getString("role"))
+        assertEquals(1, changes().size)
+        assertFalse(shows("Make administrator"))
+        // The page asks for other things again, and for the password again from the start.
+        makeAdministrator()
+        inDialog("Make administrator").assertIsNotEnabled()
+    }
+
+    @Test
+    fun a_reset_link_is_made_with_the_own_password() {
+        askingServer()
+        rule.onNodeWithText("Make a reset link").performScrollTo().performClick()
+        inDialog("Make a reset link").performClick()
+        waitFor("The server wants your own password first.")
+        assertTrue(rule.onAllNodesWithContentDescription("QR code of the link").fetchSemanticsNodes().isEmpty())
+        typePassword("mine")
+        inDialog("Make a reset link").performClick()
+        until("the sheet is shown") { rule.onAllNodesWithContentDescription("QR code of the link").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(listOf("{}", """{"current":"mine"}"""), fake.posted.filter { it.first == "$ACCOUNTS/a2/reset" }.map { it.second })
+    }
+
+    @Test
+    fun a_server_from_before_is_never_sent_a_password() {
+        person("a2", "Noor")
+        person("me", "Me", role = "administrator")
+        serve()
+        fake.onPost("$ACCOUNTS/a2/reset", """{"token":"fr1_x","ends":"2026-12-20T18:40:00Z"}""")
+        show()
+        waitFor("Role")
+        rule.onNodeWithText("Role").performScrollTo().performClick()
+        inDialog("Administrator").performClick()
+        waitFor("Sees every library")
+        assertEquals("""{"role":"administrator"}""", changes().single().toString())
+        rule.onNodeWithText("Make a reset link").performScrollTo().performClick()
+        inDialog("Make a reset link").performClick()
+        until("the sheet is shown") { rule.onAllNodesWithContentDescription("QR code of the link").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals("{}", fake.posted.last { it.first == "$ACCOUNTS/a2/reset" }.second)
+    }
+
+    @Test fun zz_shot_own_password() = ownPassword("account-own-password")
+    @Test fun zz_shot_own_password_dark() { dark = true; ownPassword("account-own-password-dark") }
+    @Test fun zz_shot_own_password_large() { scale = 2f; ownPassword("account-own-password-large") }
+
+    private fun ownPassword(name: String) {
+        askingServer()
+        makeAdministrator()
+        typePassword("not it")
+        inDialog("Make administrator").performClick()
+        waitFor("That is not your password.")
+        shootScreen(name)
+    }
+
+    /** The whole screen: a dialog is a window of its own. */
+    private fun shootScreen(name: String) {
+        rule.waitForIdle()
+        Thread.sleep(800)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val folder = File(instrumentation.targetContext.getExternalFilesDir(null), "shots").apply { mkdirs() }
+        File(folder, "$name.png").outputStream().use { instrumentation.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test

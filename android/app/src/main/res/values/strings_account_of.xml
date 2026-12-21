@@ -32,6 +32,10 @@
     <string name="account_of_off_detail">They are logged out everywhere and cannot log in until it is turned on again.</string>
     <string name="account_of_reset_title">Make a reset link for %1$s?</string>
     <string name="account_of_reset_detail">It works once, for 24 hours. Their password keeps working until it is used.</string>
+    <string name="account_of_password_first">The server wants your own password first.</string>
+    <string name="account_of_administrator_title">Make %1$s an administrator?</string>
+    <string name="account_of_administrator_detail">They will see every library and can change everything here: people, libraries, backup. The server wants your own password first.</string>
+    <string name="account_of_administrator_yes">Make administrator</string>
     <string name="account_of_remove_title">Remove %1$s?</string>
     <string name="account_of_remove_detail">Their account goes for good. Their photos and libraries stay.</string>
     <string name="account_of_remove_yes">Remove</string>

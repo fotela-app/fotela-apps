@@ -10,12 +10,18 @@
     <string name="own_name_refused">The server did not accept this name.</string>
 
     <string name="own_password_title">New password</string>
+    <string name="own_password_current">Current password</string>
+    <string name="own_password_forgotten">If you have forgotten it, an administrator can make you a reset link.</string>
     <string name="own_password_new">New password</string>
     <string name="own_password_again">New password again</string>
     <string name="own_password_hint">At least 8 characters.</string>
     <string name="own_password_warning">Signs out your other devices and browsers. This phone stays signed in.</string>
     <string name="own_password_set">Set the new password</string>
     <string name="own_password_lock_title">Set a new password</string>
+    <string name="own_password_needed">The server also wants your current password.</string>
+    <string name="own_password_wrong">That is not your password.</string>
+    <!-- The administrator's own, asked for again. -->
+    <string name="own_password_yours">Your own password</string>
     <string name="own_password_refused">The server did not accept this password.</string>
     <string name="own_password_done">New password set</string>
     <string name="own_password_done_detail">Your other devices and browsers are signed out.</string>

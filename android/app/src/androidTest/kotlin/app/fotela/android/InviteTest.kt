@@ -199,6 +199,99 @@ class InviteTest {
         assertFalse(body.has("grants"))
     }
 
+    /** A server that asks for the administrator's own password, which is "mine". */
+    private fun asksForThePassword() = fake.on("POST /api/v1/invitations") {
+        when (sent().last().opt("current")) {
+            null -> MockResponse(400, body = """{"error":"Give your current password.","code":"current_needed"}""")
+            "mine" -> MockResponse(200, body = """{"invitation":${invitation().replace("\"member\"", "\"administrator\"")},"token":"$TOKEN"}""")
+            else -> MockResponse(403, body = """{"error":"Wrong.","code":"wrong_current"}""")
+        }
+    }
+
+    private fun typePassword(text: String) = rule.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement(text)
+
+    private fun inviteAnAdministrator(family: String = """{"me":"m1","members":[],"relations":[]}""") {
+        routes(family)
+        asksForThePassword()
+        open()
+        type("Ada")
+        tap("Role")
+        choose("Administrator")
+        create()
+        shown("Invite Ada as an administrator?")
+    }
+
+    @Test
+    fun an_administrators_invitation_asks_for_the_own_password_and_says_its_link_is_shown_only_now() {
+        inviteAnAdministrator()
+        typePassword("not it")
+        inDialog("Create invitation").performClick()
+        shown("That is not your password.")
+        typePassword("mine")
+        inDialog("Create invitation").performClick()
+        shown("This link is shown only now. If it is lost, take the invitation back and make a new one.")
+        assertEquals(listOf(null, "not it", "mine"), sent().map { it.opt("current") })
+        var saved = ""
+        rule.runOnUiThread { saved = registry!!.performSave().toString() }
+        assertFalse("the password is not in the saved state", saved.contains("mine"))
+        assertEquals(1, onAllCodes())
+    }
+
+    @Test
+    fun giving_up_on_the_password_makes_no_invitation_and_keeps_the_form() {
+        inviteAnAdministrator()
+        inDialog("Cancel").performClick()
+        until("the question is gone") { rule.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
+        rule.onNodeWithText("Create invitation").assertIsEnabled()
+        shown("Ada")
+        assertEquals(1, sent().size)
+        assertEquals(0, onAllCodes())
+    }
+
+    @Test
+    fun the_password_is_asked_after_the_own_member_was_made_and_that_once() {
+        routes("""{"me":null,"members":[],"relations":[]}""")
+        fake.onPost("/api/v1/family/me", """{"me":"m1","members":[{"member_id":"m1","name":"Cleo"}],"relations":[]}""")
+        asksForThePassword()
+        open()
+        type("Ada")
+        tap("To you, your")
+        choose("Partner")
+        tap("Role")
+        choose("Administrator")
+        create()
+        shown("Invite Ada as an administrator?")
+        typePassword("mine")
+        inDialog("Create invitation").performClick()
+        until("the card is shown") { onAllCodes() == 1 }
+        assertEquals(1, fake.posted.count { it.first == "/api/v1/family/me" })
+    }
+
+    @Test
+    fun a_member_is_invited_without_a_password_and_the_link_can_be_opened_again() {
+        routes()
+        asksForThePassword()
+        fake.onPost("/api/v1/invitations", """{"invitation":${invitation()},"token":"$TOKEN"}""")
+        open()
+        type("Ada")
+        create()
+        until("the card is shown") { onAllCodes() == 1 }
+        assertFalse(sent().single().has("current"))
+        assertFalse(said("This link is shown only now. If it is lost, take the invitation back and make a new one."))
+    }
+
+    @Test
+    fun an_administrators_invitation_opened_later_has_no_link_and_can_be_taken_back() {
+        shownAgain(again("live", null))
+        shown("Ada has not used this invitation yet. An administrator’s link is shown only when it is made. If it is lost, take the invitation back and make a new one.")
+        assertEquals(0, onAllCodes())
+        assertFalse(said("This invitation was taken back."))
+        fake.onPost("/api/v1/invitations/inv1/remove", """{"invitation":${invitation("withdrawn")}}""")
+        rule.onNodeWithText("Take the invitation back").performClick()
+        inDialog("Take the invitation back").performClick()
+        until("it closes") { closed == 1 }
+    }
+
     @Test
     fun a_relation_to_oneself_makes_the_own_member_first_and_only_when_there_is_none() {
         routes("""{"me":null,"members":[{"member_id":"m2","name":"Beatrix"}],"relations":[]}""")
@@ -545,6 +638,28 @@ class InviteTest {
         shoot("card", big = true)
         tap("Take the invitation back")
         shoot("take-back")
+    }
+
+    @Test
+    fun zz_shots_of_an_administrators_invitation() {
+        assumeTrue(shooting)
+        rule.activityRule.scenario.onActivity { it.enableEdgeToEdge() }
+        inviteAnAdministrator()
+        typePassword("mine")
+        inDialog("Create invitation").performClick()
+        until("the card is shown") { onAllCodes() == 1 }
+        shoot("administrator")
+        shoot("administrator", big = true)
+    }
+
+    @Test
+    fun zz_shots_held() {
+        assumeTrue(shooting)
+        rule.activityRule.scenario.onActivity { it.enableEdgeToEdge() }
+        shownAgain(again("live", null))
+        until("it is shown") { rule.onAllNodesWithText("Take the invitation back").fetchSemanticsNodes().isNotEmpty() }
+        shoot("held")
+        shoot("held", big = true)
     }
 
     @Test

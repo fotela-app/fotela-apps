@@ -47,6 +47,9 @@ import app.fotela.android.ui.ListRow
 import app.fotela.android.ui.Opens
 import app.fotela.android.ui.Read
 import app.fotela.android.ui.colours
+import app.fotela.android.ui.account.Question
+import app.fotela.android.ui.account.OwnPassword
+import app.fotela.android.ui.account.rememberOwnPassword
 import app.fotela.android.ui.photos.Dates
 import app.fotela.android.ui.photos.Explain
 import app.fotela.android.ui.rememberAsking
@@ -71,10 +74,11 @@ fun AccountScreen(account: ServerAccount, accountId: String, onDevices: () -> Un
     val context = LocalContext.current
     val model = viewModel(key = "account-page/$accountId") { AccountModel() }
     val asking = rememberAsking("account/$accountId")
+    val password = rememberOwnPassword("account/$accountId")
     val reading = rememberReading(account, "account/$accountId") { readAccountPage(account, accountId) }
     asking.Asked(REMOVE, onBack)
     AccountPage(reading.value?.account(accountId)?.name.orEmpty(), onBack) {
-        Read(reading, { context.app.libraries.refresh() }) { read -> Details(account, accountId, read, model, asking, onDevices, onBack) }
+        Read(reading, { context.app.libraries.refresh() }) { read -> Details(account, accountId, read, model, asking, password, onDevices, onBack) }
     }
 }
 
@@ -104,6 +108,7 @@ private fun Details(
     read: AccountRead,
     model: AccountModel,
     asking: Asking,
+    password: OwnPassword,
     onDevices: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -123,7 +128,10 @@ private fun Details(
     val free = asking.working == null
     val dates = remember { Dates() }
 
-    fun change(name: String, what: AccountChange) = asking.ask(name) { account.change { it.changeAccount(id, what) } }
+    fun change(name: String, what: AccountChange) = asking.ask(name) {
+        if (what is AccountChange.Role) password.with { current -> account.change { it.changeAccount(id, what, current) } }
+        else account.change { it.changeAccount(id, what) }
+    }
     fun setGrant(slug: String, level: String?) {
         val grants = if (level == null) person.grants.filter { it.library != slug } else if (person.grants.any { it.library == slug }) {
             person.grants.map { if (it.library == slug) Grant(slug, level) else it }
@@ -211,7 +219,14 @@ private fun Details(
         for (name in ACCOUNT_REQUESTS) asking.problemOf(name)?.let { Problem(refusalText(it, removing = name == REMOVE)) }
     }
 
-    Questions(account, id, person, read, model, asking, onChange = ::change)
+    Questions(account, id, person, read, model, asking, password, onChange = ::change)
+    if (asking.working == RESET) password.Question(
+        stringResource(R.string.account_of_reset_title, person.name), stringResource(R.string.account_of_password_first), stringResource(R.string.account_of_reset),
+    )
+    if (asking.working == ROLE) password.Question(
+        stringResource(R.string.account_of_administrator_title, person.name), stringResource(R.string.account_of_administrator_detail),
+        stringResource(R.string.account_of_administrator_yes),
+    )
 }
 
 @Composable
@@ -235,6 +250,7 @@ private fun Questions(
     read: AccountRead,
     model: AccountModel,
     asking: Asking,
+    password: OwnPassword,
     onChange: (String, AccountChange) -> Unit,
 ) {
     val no = { model.question = null }
@@ -247,7 +263,7 @@ private fun Questions(
             stringResource(R.string.account_of_reset_title, person.name), stringResource(R.string.account_of_reset_detail),
             stringResource(R.string.account_of_reset), {
                 model.question = null
-                asking.ask(RESET) { model.reset = account.change { it.makeResetLink(id) } }
+                asking.ask(RESET) { model.reset = password.with { current -> account.change { it.makeResetLink(id, current) } } }
             }, no,
         )
         AccountQuestion.Remove -> Confirm(

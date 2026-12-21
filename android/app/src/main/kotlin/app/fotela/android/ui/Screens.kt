@@ -308,7 +308,10 @@ fun Screens(link: OpenedLink, notice: LoginNotice) {
             if (opened == null) LaunchedEffect(Unit) { close(Full.SIGN_IN) } else SignInScreen(opened, rememberSigner(), onClose = { link.close(); close(Full.SIGN_IN) })
         }
         ofAccount(Full.OWN_NAME) { account, _ -> OwnNameScreen(account, onDone = { close(Full.OWN_NAME) }) }
-        ofAccount(Full.PASSWORD) { account, _ -> NewPasswordScreen(account, rememberThisPhone()?.login.orEmpty(), onDone = { close(Full.PASSWORD) }) }
+        ofAccount(Full.PASSWORD) { account, _ ->
+            val phone = rememberThisPhone()
+            NewPasswordScreen(account, phone?.login.orEmpty(), phone?.deviceId.orEmpty(), onDone = { close(Full.PASSWORD) })
+        }
         ofAccount(Full.DEVICES) { account, _ -> DevicesScreen(account, rememberThisPhone()?.deviceId.orEmpty(), onBack = { close(Full.DEVICES) }) }
         ofAccount(Full.SERVER) { account, _ -> ServerScreen(account, onBack = { close(Full.SERVER) }) }
         composable(Full.ABOUT) { AboutScreen(onLicence = { open(Full.licence(it)) }, onBack = { close(Full.ABOUT) }) }
