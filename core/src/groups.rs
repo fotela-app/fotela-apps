@@ -151,8 +151,8 @@ mod tests {
     #[test]
     fn a_name_is_trimmed_and_taken_from_one_to_sixty_four_characters_without_control_characters() {
         assert_eq!(
-            check_group_name("  Grandparents ".into()).as_deref(),
-            Some("Grandparents")
+            check_group_name("  Book club ".into()).as_deref(),
+            Some("Book club")
         );
         assert_eq!(check_group_name("家人".into()).as_deref(), Some("家人"));
         assert_eq!(check_group_name("   ".into()), None);
