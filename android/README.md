@@ -1,7 +1,7 @@
 # android
 
 The Android app: the phone's photos, sync to a fotela server (0.1.0 or newer), and the server's
-libraries to look at. Being built; not released. It does what the iPhone app does
+libraries to look at. Its first release, 0.1.0, is a test release on GitHub (tag `android-v0.1.0`). It does what the iPhone app does
 (`ios/README.md`), with Android's own parts.
 
 Kotlin and Jetpack Compose, Android 9 and newer. Three modules:
