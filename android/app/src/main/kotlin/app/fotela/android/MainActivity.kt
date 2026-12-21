@@ -23,6 +23,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        takeLink()
         if (savedInstanceState == null) take(intent)
         setContent {
             FotelaTheme { Screens(link, notice) }
@@ -36,19 +37,20 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        takeLink()
         take(intent)
     }
 
-    /**
-     * A browser's sign-in link, opened by the phone's camera, or the notification that this phone
-     * was logged out. Opened again from the list of apps both are old.
-     */
+    /** What [LinkActivity] left, once. */
+    private fun takeLink() {
+        app.openedWith?.let(link::open)
+        app.openedWith = null
+    }
+
+    /** The notification that this phone was logged out. Opened again from the list of apps it is old. */
     private fun take(intent: Intent) {
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        when (intent.action) {
-            Intent.ACTION_VIEW -> intent.data?.let { link.open(it.toString()) }
-            Notices.LOG_IN -> notice.pressed = true
-        }
+        if (intent.action == Notices.LOG_IN) notice.pressed = true
     }
 
     override fun onStart() {

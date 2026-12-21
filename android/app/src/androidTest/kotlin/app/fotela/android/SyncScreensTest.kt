@@ -154,7 +154,7 @@ class SyncScreensTest {
     @Test
     fun setup_keeps_from_now_on_and_one_folder_less() {
         var kept: Pair<Boolean, Set<String>>? = null
-        show { SetupPage("Family", "photos.example", listOf(camera, shots, other), PhotoAccess.All, false, {}, {}) { e, f -> kept = e to f } }
+        show { SetupPage("ada", "photos.example", "Family", listOf(camera, shots, other), PhotoAccess.All, false, {}, {}) { e, f -> kept = e to f } }
         screen.onNodeWithText("Start sync").assertIsEnabled()
         screen.onNodeWithText("Only photos taken from now on").performClick()
         screen.onNodeWithText("Screenshots").performClick()
@@ -165,7 +165,7 @@ class SyncScreensTest {
     @Test
     fun setup_starts_with_everything_and_the_usual_folders() {
         var kept: Pair<Boolean, Set<String>>? = null
-        show { SetupPage("Family", "photos.example", listOf(camera, shots, other), PhotoAccess.All, false, {}, {}) { e, f -> kept = e to f } }
+        show { SetupPage("ada", "photos.example", "Family", listOf(camera, shots, other), PhotoAccess.All, false, {}, {}) { e, f -> kept = e to f } }
         screen.onNodeWithText("Start sync").performClick()
         assertEquals(true to setOf("1", "2"), kept)
     }
@@ -173,7 +173,7 @@ class SyncScreensTest {
     @Test
     fun start_sync_waits_for_access_and_for_a_folder() {
         var access by mutableStateOf(PhotoAccess.NotAsked)
-        show { SetupPage("Family", "photos.example", if (access == PhotoAccess.All) listOf(camera) else null, access, false, { access = PhotoAccess.All }, {}) { _, _ -> } }
+        show { SetupPage("ada", "photos.example", "Family", if (access == PhotoAccess.All) listOf(camera) else null, access, false, { access = PhotoAccess.All }, {}) { _, _ -> } }
         screen.onNodeWithText("fotela asks for your photos first").assertIsDisplayed()
         screen.onNodeWithText("Start sync").assertIsNotEnabled()
         screen.onNodeWithText("Allow").performClick()
@@ -186,7 +186,7 @@ class SyncScreensTest {
     fun not_now_leaves_setup_without_starting() {
         var left = 0
         var started = 0
-        show { SetupPage("Family", "photos.example", listOf(camera), PhotoAccess.All, false, {}, { left++ }) { _, _ -> started++ } }
+        show { SetupPage("ada", "photos.example", "Family", listOf(camera), PhotoAccess.All, false, {}, { left++ }) { _, _ -> started++ } }
         screen.onNodeWithText("Not now").performClick()
         assertEquals(1, left)
         assertEquals(0, started)
@@ -244,7 +244,7 @@ class SyncScreensTest {
     @Test
     fun setup_says_that_android_asks_about_notifications_only_where_it_does() {
         var asks by mutableStateOf(true)
-        show { SetupPage("Family", "photos.example", listOf(camera), PhotoAccess.All, asks, {}, {}) { _, _ -> } }
+        show { SetupPage("ada", "photos.example", "Family", listOf(camera), PhotoAccess.All, asks, {}, {}) { _, _ -> } }
         screen.onNodeWithText("Android asks next whether fotela may show a notification while it sends.").performScrollTo().assertIsDisplayed()
         asks = false
         screen.waitForIdle()

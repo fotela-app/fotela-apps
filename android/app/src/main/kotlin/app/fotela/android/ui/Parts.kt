@@ -176,6 +176,15 @@ fun Confirm(title: String, text: String, yes: String, onYes: () -> Unit, onNo: (
     dismissButton = { TextButton(onNo) { Text(stringResource(R.string.cancel)) } },
 )
 
+/** Says something that needs no answer. */
+@Composable
+fun Note(title: String, text: String, onClose: () -> Unit) = AlertDialog(
+    onDismissRequest = onClose,
+    title = { Text(title) },
+    text = { Text(text) },
+    confirmButton = { TextButton(onClose) { Text(stringResource(R.string.close)) } },
+)
+
 /** The three dots at the end of a top bar. [items] are [DropdownMenuItem]s, which call `close` when they are pressed. */
 @Composable
 fun MenuButton(tint: Color = colours.ink, items: @Composable ColumnScope.(close: () -> Unit) -> Unit) {

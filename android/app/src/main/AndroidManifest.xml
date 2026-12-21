@@ -28,6 +28,18 @@
         android:name="android.permission.WAKE_LOCK"
         android:maxSdkVersion="33" />
 
+    <!-- To scan the code that logs this phone in. A phone without a camera types instead. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.autofocus"
+        android:required="false" />
+
     <!-- To know whether a map app is there before offering to open one. -->
     <queries>
         <intent>
@@ -56,14 +68,25 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- fotela://sign-in#…, the QR code a browser shows to be signed in by this phone. -->
+        </activity>
+        <!--
+        The links in a fotela page's QR codes: fotela://phone#… logs this phone in, and with
+        fotela://sign-in#… this phone signs a browser in.
+        -->
+        <activity
+            android:name=".LinkActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:host="sign-in"
-                    android:scheme="fotela" />
+                <data android:scheme="fotela" />
+                <data android:host="phone" />
+                <data android:host="sign-in" />
             </intent-filter>
         </activity>
         <service

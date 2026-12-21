@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import uniffi.fotela_app_core.AddPhoneLink
 
 /** Who is logged in, as every screen sees it. */
 data class Who(
@@ -52,10 +53,23 @@ class Session(private val accounts: Accounts, private val store: PhoneStore, pri
         read()
     }
 
+    suspend fun logIn(link: AddPhoneLink) {
+        accounts.logIn(link)
+        read()
+    }
+
     suspend fun logInAgain(password: String) {
         accounts.logInAgain(password)
         read()
     }
+
+    suspend fun logInAgain(link: AddPhoneLink) {
+        accounts.logInAgain(link)
+        read()
+    }
+
+    /** What is wrong with a code before anybody is asked about it, as [Accounts.check]. */
+    suspend fun check(link: AddPhoneLink, again: Boolean) = withContext(Dispatchers.IO) { accounts.check(link, again) }
 
     suspend fun logOut() {
         accounts.logOut()
