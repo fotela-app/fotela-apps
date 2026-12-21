@@ -236,6 +236,11 @@ private fun LoginProblem.sentence(): String = when (this) {
     is LoginProblem.TooManyTries ->
         waitSeconds?.let { pluralStringResource(R.plurals.problem_too_many_tries_wait, it.toInt(), it.toInt()) }
             ?: stringResource(R.string.problem_too_many_tries)
+    is LoginProblem.CodeDoesNotWork -> stringResource(R.string.problem_code_does_not_work)
+    is LoginProblem.TooManyDevices -> stringResource(R.string.problem_too_many_devices)
+    is LoginProblem.NoAccount -> stringResource(R.string.problem_no_account)
+    is LoginProblem.OtherServer -> stringResource(R.string.problem_other_server, there, here)
+    is LoginProblem.OtherAccount -> stringResource(R.string.problem_other_account, whose, login)
     is LoginProblem.NoLibrary -> if (name == null) stringResource(R.string.problem_no_library) else stringResource(R.string.problem_no_library_named, name!!)
     is LoginProblem.PhoneCannotKeepIt -> stringResource(R.string.problem_phone_cannot_keep_it)
     is LoginProblem.Refused -> error

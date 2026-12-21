@@ -9,9 +9,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import uniffi.fotela_app_core.AddPhoneLink
 import uniffi.fotela_app_core.CoreException
+import uniffi.fotela_app_core.DeviceCodeFailure
+import uniffi.fotela_app_core.DeviceLogin
 import uniffi.fotela_app_core.EventKind
 import uniffi.fotela_app_core.LibraryInfo
+import uniffi.fotela_app_core.deviceCodeBody
+import uniffi.fotela_app_core.deviceCodeFailure
 import uniffi.fotela_app_core.deviceLoginBody
 import uniffi.fotela_app_core.devicePath
 import uniffi.fotela_app_core.devicesPath
@@ -19,6 +24,9 @@ import uniffi.fotela_app_core.discoveryPath
 import uniffi.fotela_app_core.librariesPath
 import uniffi.fotela_app_core.readDeviceLogin
 import uniffi.fotela_app_core.readLibraries
+import uniffi.fotela_app_core.sameAccount
+import uniffi.fotela_app_core.sameServer
+import uniffi.fotela_app_core.serverName
 import uniffi.fotela_app_core.serverTakesUploads
 
 /** Who is logged in on this phone, and where its photos go. */
@@ -68,6 +76,21 @@ sealed class LoginProblem(cause: Throwable? = null) : IOException(cause?.message
 
     class TooManyTries(val waitSeconds: Long?) : LoginProblem()
 
+    /** The code is unknown, used, cancelled or too old: the page has to make a new one. */
+    class CodeDoesNotWork : LoginProblem()
+
+    /** The account has as many devices as it may. The code is used up all the same. */
+    class TooManyDevices : LoginProblem()
+
+    /** The server has no accounts at all. */
+    class NoAccount : LoginProblem()
+
+    /** To log in again, a code of the server at [there], and this phone's is [here]. Nothing was sent. */
+    class OtherServer(val there: String, val here: String) : LoginProblem()
+
+    /** To log in again, a code of someone else, [whose]. The phone is still logged in as it was, [login]. */
+    class OtherAccount(val whose: String, val login: String) : LoginProblem()
+
     /** Logged in, but there is no library to send to: none at all, or no longer the one called [name]. */
     class NoLibrary(val name: String?) : LoginProblem()
 
@@ -92,18 +115,43 @@ class Accounts(
 
     suspend fun logIn(address: String, login: String, password: String): Account {
         val name = login.trim()
-        return logIn(address, name, password, "logged in as $name", null) { it.firstOrNull(::takesPhotos) }
+        return logIn(address, null, { name }) { it.withPassword(name, password) }
     }
+
+    /** With the code in [link], which this uses up. Ask the person first: nothing was sent to that server yet. */
+    suspend fun logIn(link: AddPhoneLink): Account = logIn(link.origin, null, { it.account.login }) { it.withCode(link.code) }
 
     /**
      * A new token for the same server, login and library. What was chosen, what is waiting and the
      * event log stay, so what was taken in the meantime is still sent.
      */
-    suspend fun logInAgain(password: String): Account {
+    suspend fun logInAgain(password: String): Account = again { withPassword(it.login, password) }
+
+    /** The same with a code, which has to be of the same server and account: anyone's can be shown to the camera. */
+    suspend fun logInAgain(link: AddPhoneLink): Account {
+        check(link, again = true)
+        return again(byCode = true) { withCode(link.code) }
+    }
+
+    /**
+     * What is wrong with a scanned or opened [link] before the person is asked about it, thrown as a
+     * [LoginProblem]: an address the app may not use, or [again], another server. Sends nothing.
+     */
+    fun check(link: AddPhoneLink, again: Boolean) {
+        serverAt(link.origin)
+        val here = store.account?.server
+        if (again && here != null && !sameServer(link.origin, here)) throw LoginProblem.OtherServer(link.serverName, serverName(here))
+    }
+
+    private suspend fun again(byCode: Boolean = false, trade: suspend Server.(Account) -> DeviceLogin): Account {
         val old = checkNotNull(store.account) { "nobody was logged in" }
-        val new = logIn(old.server, old.login, password, "logged in again as ${old.login}", old.libraryName) { all ->
-            all.firstOrNull { it.slug == old.library && takesPhotos(it) }
-        }
+        // The address and the login name stay as they were kept, and not as a code has them: with the
+        // library they name the event log, which has what is waiting.
+        val new = logIn(old.server, old, { device ->
+            val answered = device.account
+            if (byCode && !sameAccount(answered, old.login)) throw LoginProblem.OtherAccount(answered.name ?: answered.login, old.login)
+            old.login
+        }) { it.trade(old) }
         // Most likely the server has dropped the old device already; if not, it goes now.
         server()?.let { drop(it, old.deviceId) }
         return new
@@ -121,13 +169,40 @@ class Accounts(
 
     private fun takesPhotos(library: LibraryInfo) = library.uploads && library.level != "reader"
 
+    private fun serverAt(address: String): Server = try {
+        connect(address.trim())
+    } catch (e: CoreException.Invalid) {
+        throw LoginProblem.Address(e.reason)
+    } catch (e: IllegalArgumentException) {
+        throw LoginProblem.Address(e.message ?: "not an address")
+    }
+
+    private suspend fun Server.withPassword(login: String, password: String): DeviceLogin =
+        readDeviceLogin(post(devicesPath(), deviceLoginBody(login, password, deviceName)))
+
+    private suspend fun Server.withCode(code: String): DeviceLogin = readDeviceLogin(
+        try {
+            post(devicesPath(), deviceCodeBody(code, deviceName))
+        } catch (e: ServerException) {
+            throw when (val why = deviceCodeFailure(e.status.toUShort(), e.code, e.retryAfterSeconds)) {
+                DeviceCodeFailure.CodeDoesNotWork -> LoginProblem.CodeDoesNotWork()
+                DeviceCodeFailure.TooManyDevices -> LoginProblem.TooManyDevices()
+                DeviceCodeFailure.NoAccount -> LoginProblem.NoAccount()
+                is DeviceCodeFailure.Wait -> LoginProblem.TooManyTries(why.seconds)
+                DeviceCodeFailure.Other -> e
+            }
+        },
+    )
+
+    /**
+     * [old] is the account to log in again; without one the phone gets an account and a library.
+     * [login] is the name to keep, and may refuse the account that answered.
+     */
     private suspend fun logIn(
         address: String,
-        login: String,
-        password: String,
-        line: String,
-        libraryName: String?,
-        choose: (List<LibraryInfo>) -> LibraryInfo?,
+        old: Account?,
+        login: (DeviceLogin) -> String,
+        trade: suspend (Server) -> DeviceLogin,
     ): Account = try {
         // Before anything else: a failure after the login would leave a device on the server.
         withContext(Dispatchers.IO) {
@@ -137,20 +212,16 @@ class Accounts(
                 throw LoginProblem.PhoneCannotKeepIt(e)
             }
         }
-        val server = try {
-            connect(address.trim())
-        } catch (e: CoreException.Invalid) {
-            throw LoginProblem.Address(e.reason)
-        } catch (e: IllegalArgumentException) {
-            throw LoginProblem.Address(e.message ?: "not an address")
-        }
+        val server = serverAt(address)
         discover(server)
-        val device = readDeviceLogin(server.post(devicesPath(), deviceLoginBody(login, password, deviceName)))
+        val device = trade(server)
         val loggedIn = server.withToken(device.token)
         var kept = false
         try {
-            val library = choose(readLibraries(loggedIn.get(librariesPath()))) ?: throw LoginProblem.NoLibrary(libraryName)
-            val account = Account(server.base.toString(), login, device.deviceId, library.slug, library.name)
+            val name = login(device)
+            val library = readLibraries(loggedIn.get(librariesPath())).firstOrNull { takesPhotos(it) && (old == null || it.slug == old.library) }
+                ?: throw LoginProblem.NoLibrary(old?.libraryName)
+            val account = Account(server.base.toString(), name, device.deviceId, library.slug, library.name)
             withContext(NonCancellable + Dispatchers.IO) {
                 try {
                     store.save(account, device.token)
@@ -158,7 +229,7 @@ class Accounts(
                     throw LoginProblem.PhoneCannotKeepIt(e)
                 }
                 kept = true
-                log.add("app", EventKind.LOGGED_IN, "$line, library ${library.slug}")
+                log.add("app", EventKind.LOGGED_IN, "logged in ${if (old == null) "" else "again "}as ${account.login}, library ${library.slug}")
             }
             account
         } finally {

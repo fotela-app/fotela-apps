@@ -42,6 +42,15 @@ class AccountRoutesTest {
     }
 
     @Test
+    fun `a new password is sent alone, or with the current one`() = runBlocking {
+        repeat(2) { answers("", 204) }
+        client.setNewPassword("a new password")
+        client.setNewPassword("a new password", "the old one")
+        assertEquals("""{"new":"a new password"}""", sorted(fake.takeRequest().body!!.utf8()))
+        assertEquals("""{"current":"the old one","new":"a new password"}""", sorted(fake.takeRequest().body!!.utf8()))
+    }
+
+    @Test
     fun `a password the core refuses is not sent`() {
         assertThrows(NotUnderstood::class.java) { runBlocking { client.setNewPassword("short") } }
         assertEquals(0, fake.requestCount)

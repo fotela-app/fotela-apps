@@ -24,6 +24,13 @@
         <item quantity="other">Too many tries. Wait %d seconds, then try again.</item>
     </plurals>
     <string name="problem_too_many_tries">Too many tries. Try again later.</string>
+    <string name="problem_code_does_not_work">This code no longer works. Make a new one on your computer.</string>
+    <string name="problem_too_many_devices">Your account has as many devices as it can have. Revoke one on your computer, under Settings, Devices, then make a new code.</string>
+    <string name="problem_no_account">This server has no accounts to log in to.</string>
+    <!-- The server of the code, and this phone's. -->
+    <string name="problem_other_server">This code is for %1$s, and this phone sends its photos to %2$s. It was not used.</string>
+    <!-- Whose code it was, and whom this phone belongs to. -->
+    <string name="problem_other_account">That was the code of %1$s. This phone still belongs to %2$s, and what waits to be sent is still here. Make a code as %2$s.</string>
     <string name="problem_no_library">This account has no library to send photos to.</string>
     <string name="problem_no_library_named">This account can no longer add photos to %1$s.</string>
     <string name="problem_phone_cannot_keep_it">This phone could not keep its key safely, so it is not logged in.</string>

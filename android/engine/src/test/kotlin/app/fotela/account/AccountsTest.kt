@@ -24,10 +24,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import uniffi.fotela_app_core.AddPhoneLink
 import uniffi.fotela_app_core.EventKind
 import uniffi.fotela_app_core.devicePath
 import uniffi.fotela_app_core.devicesPath
+import uniffi.fotela_app_core.needsCurrentPassword
 import uniffi.fotela_app_core.readDevices
+import uniffi.fotela_app_core.serverName
 
 private class Memory(var works: Boolean = true) : AccountStore {
     override var account: Account? = null
@@ -44,6 +47,9 @@ private class Memory(var works: Boolean = true) : AccountStore {
 
     override fun remove() { account = null; token = null }
 }
+
+private val CODE = "pc1_" + "0a".repeat(32)
+private const val MINE = """{"libraries":[{"library_id":"L","slug":"family","name":"Family","level":"owner","uploads":true,"dated":0,"undated":0,"trashed":0}]}"""
 
 class AccountsTest {
     @get:Rule val folder = TemporaryFolder()
@@ -121,6 +127,118 @@ class AccountsTest {
         assertEquals(token, store.token)
         assertEquals(listOf(first.deviceId), real.devices)
     }
+
+    @Test
+    fun `a code logs in once, as the account that made it`() = runBlocking {
+        val real = real()
+        val link = real.phoneLink()
+        val account = accounts.logIn(link)
+        assertEquals(RealServer.LOGIN, account.login)
+        assertEquals("family", account.library)
+        assertEquals(account, store.account)
+        assertTrue(accounts.server()!!.get("api/v1/session").contains(RealServer.LOGIN))
+        assertTrue(needsCurrentPassword(readDevices(accounts.server()!!.get(devicesPath())), account.deviceId))
+
+        accounts.logOut()
+        refused<LoginProblem.CodeDoesNotWork> { accounts.logIn(link) }
+        assertNull(store.account)
+        assertEquals(emptyList<String>(), real.devices)
+    }
+
+    @Test
+    fun `a code logs in again and keeps what the record is found by`() = runBlocking {
+        val real = real()
+        val first = accounts.logIn(real.address, RealServer.LOGIN.uppercase(), RealServer.PASSWORD)
+        log.add("app", EventKind.LOG_IN, "the server no longer accepts this phone's token")
+
+        val again = accounts.logInAgain(real.phoneLink())
+        assertNotEquals(first.deviceId, again.deviceId)
+        assertEquals(first.copy(deviceId = again.deviceId), again)
+        assertEquals(listOf(again.deviceId), real.devices)
+        assertNull(log.ledger().needsLogin())
+    }
+
+    @Test
+    fun `someone else's code does not log in again, and leaves them no device`() = runBlocking {
+        val real = real()
+        real.stop()
+        real.command("account", "create", "bea", input = RealServer.PASSWORD + "\n")
+        real.start()
+        val first = accounts.logIn(real.address, RealServer.LOGIN, RealServer.PASSWORD)
+        val token = store.token
+        log.add("app", EventKind.LOG_IN, "the server no longer accepts this phone's token")
+
+        val problem = refused<LoginProblem.OtherAccount> { accounts.logInAgain(real.phoneLink("bea")) }
+        assertEquals("bea", problem.whose)
+        assertEquals(RealServer.LOGIN, problem.login)
+        assertEquals(first, store.account)
+        assertEquals(token, store.token)
+        assertTrue(log.ledger().needsLogin() != null)
+        assertEquals(listOf(first.deviceId), real.devices)
+        assertEquals(emptyList<String>(), readDevices(real.logIn(login = "bea").get(devicesPath())).devices())
+    }
+
+    @Test
+    fun `the device made with someone else's code is dropped with its own token`() {
+        val address = answers(discovery, json("""{"token":"fd1_new","device_id":"D2","account":{"account_id":"B","login":"bea","name":"Bea"}}"""), MockResponse(204))
+        val old = Account("$address/", "lee", "D1", "family", "Family")
+        store.save(old, "fd1_old")
+        assertEquals("Bea", refused<LoginProblem.OtherAccount> { accounts.logInAgain(link(address)) }.whose)
+        assertEquals(old, store.account)
+        assertEquals("fd1_old", store.token)
+        val asked = List(3) { fake.takeRequest() }
+        assertEquals("""{"code":"$CODE","name":"Test phone"}""", asked[1].body!!.utf8())
+        assertEquals("DELETE /${devicePath("D2")}", "${asked[2].method} ${asked[2].url.encodedPath}")
+        assertEquals("Bearer fd1_new", asked[2].headers["Authorization"])
+        assertEquals(3, fake.requestCount)
+    }
+
+    @Test
+    fun `a code of another server or of an address the app may not use is refused before anything is sent`() {
+        val address = answers()
+        store.save(Account("$address/", "lee", "D1", "family", "Family"), "fd1_old")
+        val other = link("https://photos.example")
+        for (login in listOf<suspend () -> Unit>({ accounts.check(other, again = true) }, { accounts.logInAgain(other) })) {
+            val problem = refused<LoginProblem.OtherServer>(login)
+            assertEquals("photos.example", problem.there)
+            assertEquals(address.removePrefix("http://"), problem.here)
+        }
+        accounts.check(link(address), again = true)
+        accounts.check(other, again = false)
+        refused<LoginProblem.Address> { accounts.check(link("http://photos.example"), again = false) }
+        refused<LoginProblem.Address> { accounts.logIn(link("http://photos.example")) }
+        assertEquals(0, fake.requestCount)
+    }
+
+    @Test
+    fun `each refusal of a code is told apart`() {
+        fun no(status: Int, code: String, wait: Long? = null) =
+            MockResponse(status, if (wait == null) headersOf() else headersOf("Retry-After", "$wait"), """{"error":"no","code":"$code"}""")
+        val address = answers(
+            discovery, no(404, "not_found"), discovery, no(409, "too_many_devices"), discovery, no(409, "no_account"),
+            discovery, no(429, "too_many_attempts", 30), discovery, no(400, "bad_request"),
+        )
+        val login: suspend () -> Unit = { accounts.logIn(link(address)) }
+        refused<LoginProblem.CodeDoesNotWork>(login)
+        refused<LoginProblem.TooManyDevices>(login)
+        refused<LoginProblem.NoAccount>(login)
+        assertEquals(30L, refused<LoginProblem.TooManyTries>(login).waitSeconds)
+        // A server from before codes knows no such field.
+        assertEquals("no", refused<LoginProblem.Refused>(login).error)
+        assertNull(store.account)
+    }
+
+    @Test
+    fun `neither a code nor a token is in the record`() = runBlocking {
+        val address = answers(discovery, device, json(MINE), discovery, device, json(MINE), MockResponse(204))
+        accounts.logIn(link(address))
+        accounts.logInAgain(link(address))
+        val kept = File(folder.root, "log.jsonl").readText()
+        assertTrue(kept.contains("logged in as lee, library family") && kept.contains("logged in again as lee, library family"))
+        assertFalse(kept.contains(CODE) || kept.contains("pc1_") || kept.contains("fd1_"))
+    }
+
+    private fun link(address: String) = AddPhoneLink(address, serverName(address), CODE)
 
     @Test
     fun `logging out takes the phone off the server, and works when the server is away`() = runBlocking {
