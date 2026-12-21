@@ -45,11 +45,12 @@ stops at one that is not on the list in `../deny.toml`.
 A release is an APK signed with the release key, made by `android/release.sh` into
 `android/build/fotela-<version>.apk`. The key is made once and kept outside the repository; with
 another key a phone refuses the update, and the only way back is to uninstall the app. Keep a copy
-of the key file and its password somewhere safe besides this computer.
+of the key file and its password somewhere safe besides this computer. `keytool` is the JDK's, the one
+the build uses: macOS's own `/usr/bin/keytool` only says there is no Java.
 
 ```sh
 mkdir -p ~/.android-keys && chmod 700 ~/.android-keys
-keytool -genkeypair -keystore ~/.android-keys/fotela-release.p12 -storetype PKCS12 \
+"$JAVA_HOME/bin/keytool" -genkeypair -keystore ~/.android-keys/fotela-release.p12 -storetype PKCS12 \
     -alias fotela -keyalg RSA -keysize 4096 -validity 36500 -dname "CN=fotela"
 ```
 
