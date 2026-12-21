@@ -211,19 +211,22 @@ class AccountsTest {
     }
 
     @Test
-    fun `each login on each server has a record of its own, and gets it back`() {
+    fun `each login and library on each server has a record of its own, and gets it back`() {
         val log = eventLogs(File(folder.root, "logs")) { store.account }
         val file = PhoneFile("1", "1", "one.jpg", java.time.Instant.EPOCH, "Camera")
         val lee = Account("https://one.example/", "lee", "D1", "family", "Family")
         store.account = lee
         log.add("app", EventKind.SENT, file, outcome = "imported", isFinal = true)
         assertFalse(log.ledger().wanted(file.key))
-        for (other in listOf(lee.copy(server = "https://two.example/"), lee.copy(login = "kim"))) {
+        // Another server, another login, and another library chosen to send to: all still want it.
+        for (other in listOf(lee.copy(server = "https://two.example/"), lee.copy(login = "kim"), lee.copy(library = "other", libraryName = "Other"))) {
             store.account = other
             assertTrue(log.ledger().wanted(file.key))
         }
-        // Another device and library of the same login: logged out and in again.
-        store.account = lee.copy(deviceId = "D2", library = "other")
-        assertFalse(log.ledger().wanted(file.key))
+        // Logged out and in again (another device), or the first library chosen again.
+        for (again in listOf(lee.copy(deviceId = "D2"), lee.copy(libraryName = "Family renamed"))) {
+            store.account = again
+            assertFalse(log.ledger().wanted(file.key))
+        }
     }
 }

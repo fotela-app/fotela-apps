@@ -53,11 +53,13 @@ class EventLog(private val now: () -> Instant = Instant::now, private val curren
 }
 
 /**
- * One record for each login on each server, in [folder]. What one server has says nothing about
- * another: with one record for all, a photo sent to the first would never be sent to the second.
+ * One record for each login and library on each server, in [folder]. What one has says nothing
+ * about another: with one record for all, a photo sent to the first would never be sent to the
+ * second, also after the person chose another library to send to. Logging in again, or choosing
+ * the same library again, finds its record.
  */
 fun eventLogs(folder: File, account: () -> Account?) = EventLog(current = {
-    val whose = account()?.let { "${it.server}\n${it.login}" }
+    val whose = account()?.let { "${it.server}\n${it.login}\n${it.library}" }
     val name = whose?.let { ContentHasher().use { h -> h.update(it.toByteArray()); h.finish() }.take(16) } ?: "nobody"
     folder.mkdirs()
     File(folder, "$name.jsonl")
