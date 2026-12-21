@@ -40,6 +40,29 @@ From an emulator this computer is `10.0.2.2`: start the server with
 Every build reads the licence of each library that ships (`../scripts/android-licences.py`) and
 stops at one that is not on the list in `../deny.toml`.
 
+## Releasing
+
+A release is an APK signed with the release key, made by `android/release.sh` into
+`android/build/fotela-<version>.apk`. The key is made once and kept outside the repository; with
+another key a phone refuses the update, and the only way back is to uninstall the app. Keep a copy
+of the key file and its password somewhere safe besides this computer.
+
+```sh
+mkdir -p ~/.android-keys && chmod 700 ~/.android-keys
+keytool -genkeypair -keystore ~/.android-keys/fotela-release.p12 -storetype PKCS12 \
+    -alias fotela -keyalg RSA -keysize 4096 -validity 36500 -dname "CN=fotela"
+```
+
+Then, for each release (with `versionCode` and `versionName` in `app/build.gradle.kts` raised):
+
+```sh
+android/release.sh   # asks for the key's password
+```
+
+It builds the core again, builds the app, aligns it and signs it, and checks that the key's
+certificate is the one in `release-certificate.sha256`: a release signed with another key is not
+made. The first run prints the certificate to check in there.
+
 ## Sending in the background
 
 `engine`'s `Runner` sends while anybody wants it: the open app, or one of Android's jobs
