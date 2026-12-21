@@ -2,6 +2,7 @@ import SwiftUI
 
 struct LoginView: View {
     @Bindable var model: AppModel
+    let scan: CodeScan
     @State private var server = "https://"
     @State private var login = ""
     @State private var password = ""
@@ -24,8 +25,7 @@ struct LoginView: View {
                     .padding(.top, 24)
                     .padding(.bottom, 8)
 
-                    // Logged in, the setup sheet goes on to its next screen by itself.
-                    ScanCodeButton(model: model, onDone: {})
+                    ScanCodeButton(model: model, scan: scan)
                     LoginDivider(text: "Or type it in")
 
                     VStack(spacing: 0) {
@@ -136,8 +136,14 @@ struct LogInAgainView: View {
     @Bindable var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var password = ""
+    @State private var scan = CodeScan()
 
     var body: some View {
+        NavigationStack { form }
+            .scans(scan, model: model) { dismiss() }
+    }
+
+    private var form: some View {
         ScrollView {
             VStack(spacing: 14) {
                 if let s = model.settings {
@@ -148,7 +154,7 @@ struct LogInAgainView: View {
                         .padding(.horizontal, 16)
                         .padding(.top, 24)
                         .padding(.bottom, 8)
-                    ScanCodeButton(model: model, onDone: { dismiss() })
+                    ScanCodeButton(model: model, scan: scan)
                     LoginDivider(text: "Or type your password")
                     VStack(spacing: 0) {
                         LoginField(label: "Password") {

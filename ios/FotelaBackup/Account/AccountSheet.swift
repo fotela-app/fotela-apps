@@ -85,7 +85,7 @@ struct AccountSheet: View {
             } message: { scopeMessage }
             .navigationDestination(isPresented: $showingNotSent) { NotSentView(model: model) }
             .sheet(isPresented: $loggingInAgain) {
-                NavigationStack { LogInAgainView(model: model) }
+                LogInAgainView(model: model)
             }
             #if DEBUG
             .navigationDestination(isPresented: Binding(get: { debugOpen != nil && debugOpen != "invite" },

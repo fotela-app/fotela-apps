@@ -313,22 +313,33 @@ states reached for real rather than forced, VoiceOver, and anything on a phone.
 Logging in with a code, the current password and an administrator's own password (2026-12-21) were
 walked through in the iOS 27.2 simulator (Debug build) by a UI test that taps, against local servers
 from fotela's `add-a-phone` and `administrator-password-again` branches over plain http. Links were
-opened as the system opens them: with the app closed, over the login screen, over the account sheet
-and over an open question. Tried: logging in; a used code; a server that does not answer; a link the
-app does not know; a logged-in phone, whose code then still worked elsewhere; "Log in again" with
-another server's code, another account's (its device was gone again from that account) and its own,
-after which the two photos that waited were sent; the typed login, wrong and right; each question
-cancelled and swiped away. The scanner's screens and sentences were seen with `FOTELA_DEBUG_SCAN` and
-the refused camera with `FOTELA_DEBUG_CAMERA`. A new password on a phone added by a code: wrong, right,
-too many attempts, and the field appearing when only the server asks; and without the field on a phone
-that typed its password. The role and the reset link: cancelled, wrong and right; an administrator's
-invitation: cancelled and right, its link gone when opened again; the roles and invitations compared with
-the server's own lists. All three also on a server that refuses `current` as an unknown key, where nothing is
-asked. Seen in light, dark and at the largest text size.
+opened as the system opens them: with the app closed, over the login screen, over the scanner, over the
+account sheet and over an open question. Tried:
+
+- Logging in with a code: a used code; a server that does not answer; too many attempts, and the same
+  code used after the wait; a link the app does not know; a logged-in phone, whose code still worked
+  elsewhere; no connection to the server before the yes; the code in none of the app's files or log
+  lines; the question cancelled, swiped away, and kept while the phone turned dark and its text grew.
+- "Log in again" with another server's code, another account's (its device was gone again from that
+  account), its own code and the typed password, after which the photos that waited were sent. The typed
+  first login, wrong and right.
+- The scanner's screen and sentences with `FOTELA_DEBUG_SCAN`, and the refused and restricted camera with
+  `FOTELA_DEBUG_CAMERA`.
+- A new password on a phone added by a code: wrong, right, too many attempts, and the field appearing when
+  only the server asks; and without the field on a phone that typed its password.
+- The role: cancelled, swiped away, wrong, too many attempts and right. The reset link: cancelled, wrong and
+  right. An administrator's invitation: cancelled and right, its link gone when opened again. The roles and
+  invitations were compared with the server's own lists. All three also on a server that refuses `current`
+  as an unknown key, where nothing is asked.
+
+The screens and messages were seen in light, dark and at the largest text size; there the scanner's own
+words stop growing before the accessibility sizes, or they would cover what the camera sees.
 
 Not yet, because the simulator has no camera: **the scanner itself**, that is VisionKit reading the code
 off a screen, the system's camera question, and Open Settings after a refusal; the Camera app opening the
-link and its "Open in fotela?" question; VoiceOver; 50 devices on one account; https; and anything on a phone.
+link and its "Open in fotela?" question. Nor: a code of an account that may not upload to any library, a
+device that cannot be removed again after someone else's code, 50 devices on one account, VoiceOver, https,
+and anything on a phone.
 
 Known gap: with access limited to selected photos and "everything", the older photos are listed
 once, from those selected then. Photos selected later, or full access granted later, do not add

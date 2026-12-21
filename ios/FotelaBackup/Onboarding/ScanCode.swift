@@ -2,24 +2,55 @@ import AVFoundation
 import SwiftUI
 import VisionKit
 
-/// "Scan a code" and the scanner behind it: logging in with the code the page shows under "Add a
-/// phone". The camera is asked for when the button is tapped, not before; where it cannot be used
-/// the button says so and the login below stays.
+/// Whether the scanner is open on a login screen, or why it cannot be.
+@MainActor @Observable
+final class CodeScan {
+    fileprivate var scanning = false
+    fileprivate var refusal: CameraRefusal?
+
+    fileprivate func open() async {
+        refusal = await CameraRefusal.ask()
+        scanning = refusal == nil
+    }
+
+    fileprivate func unavailable() async {
+        scanning = false
+        refusal = await CameraRefusal.ask() ?? .cannotScan
+    }
+}
+
+extension View {
+    /// Where the scanner of `scan` comes up. Outside a `NavigationStack`: inside one SwiftUI may make
+    /// a full-screen cover anew when the phone turns dark, and the question over it is lost.
+    func scans(_ scan: CodeScan, model: AppModel, onDone: @escaping () -> Void) -> some View {
+        fullScreenCover(isPresented: Bindable(scan).scanning) {
+            ScannerView(model: model, onUnavailable: { Task { await scan.unavailable() } },
+                        onCancel: { scan.scanning = false }, onDone: {
+                scan.scanning = false
+                onDone()
+            })
+        }
+        // A link opened meanwhile asks its own question, over the login screen.
+        .onChange(of: model.openedInSetup?.id) { _, opened in if opened != nil { scan.scanning = false } }
+    }
+}
+
+/// "Scan a code": logging in with the code the page shows under "Add a phone". The camera is asked
+/// for when the button is tapped, not before; where it cannot be used the button says so and the
+/// login below stays.
 struct ScanCodeButton: View {
     let model: AppModel
-    let onDone: () -> Void
+    let scan: CodeScan
     @Environment(\.openURL) private var openURL
-    @State private var scanning = false
-    @State private var refusal: CameraRefusal?
 
     var body: some View {
         VStack(spacing: 10) {
-            Button { Task { await open() } } label: {
+            Button { Task { await scan.open() } } label: {
                 Label("Scan a code", systemImage: "qrcode.viewfinder")
             }
             .buttonStyle(.wideFill)
             .disabled(model.busy)
-            if let refusal {
+            if let refusal = scan.refusal {
                 Text(refusal.text)
                     .font(.callout)
                     .foregroundStyle(Palette.ink)
@@ -39,22 +70,6 @@ struct ScanCodeButton: View {
         }
         .multilineTextAlignment(.center)
         .padding(.horizontal, 16)
-        // A link opened meanwhile asks its own question, over the login screen.
-        .onChange(of: model.openedInSetup?.id) { _, opened in if opened != nil { scanning = false } }
-        .fullScreenCover(isPresented: $scanning) {
-            ScannerView(model: model, onUnavailable: {
-                scanning = false
-                Task { refusal = await CameraRefusal.ask() ?? .cannotScan }
-            }, onCancel: { scanning = false }, onDone: {
-                scanning = false
-                onDone()
-            })
-        }
-    }
-
-    private func open() async {
-        refusal = await CameraRefusal.ask()
-        scanning = refusal == nil
     }
 }
 
