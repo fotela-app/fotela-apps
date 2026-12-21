@@ -5,8 +5,6 @@ struct LibraryClient: Sendable {
     var base: URL
     var token: String
 
-    private struct Failure: Decodable { var error: String; var code: String? }
-
     /// The request for a path the core gave (it may carry a `?query`).
     func request(_ path: String) -> URLRequest {
         var request = URLRequest(url: URL(string: path, relativeTo: base)?.absoluteURL ?? base)
@@ -21,10 +19,7 @@ struct LibraryClient: Sendable {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else {
-            let f = try? JSONDecoder().decode(Failure.self, from: data)
-            throw ServerError(status: status, code: f?.code, message: f?.error ?? "no error text")
-        }
+        guard (200..<300).contains(status) else { throw ServerError(response, body: data) }
         return data
     }
 
@@ -38,10 +33,7 @@ struct LibraryClient: Sendable {
         request.httpBody = Data(body.utf8)
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else {
-            let f = try? JSONDecoder().decode(Failure.self, from: data)
-            throw ServerError(status: status, code: f?.code, message: f?.error ?? "no error text")
-        }
+        guard (200..<300).contains(status) else { throw ServerError(response, body: data) }
         return status == 204 ? Data() : data
     }
 
@@ -144,10 +136,7 @@ struct LibraryClient: Sendable {
         request.timeoutInterval = 60
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else {
-            let f = try? JSONDecoder().decode(Failure.self, from: data)
-            throw ServerError(status: status, code: f?.code, message: f?.error ?? "no error text")
-        }
+        guard (200..<300).contains(status) else { throw ServerError(response, body: data) }
         return try readSearchPage(json: String(decoding: data, as: UTF8.self))
     }
 
@@ -177,10 +166,7 @@ struct LibraryClient: Sendable {
         request.httpBody = Data(try changeBody(opId: opId, change: change).utf8)
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else {
-            let f = try? JSONDecoder().decode(Failure.self, from: data)
-            throw ServerError(status: status, code: f?.code, message: f?.error ?? "no error text")
-        }
+        guard (200..<300).contains(status) else { throw ServerError(response, body: data) }
         return try readChangeAnswer(json: String(decoding: data, as: UTF8.self))
     }
 

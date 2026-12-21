@@ -15,7 +15,7 @@ struct FamilyPersonView: View {
     @State private var accounts: [ManagedAccount] = []
     @State private var family: Family?
     @State private var ownId: String?
-    @State private var devices: [Device] = []
+    @State private var devices: [DeviceInfo] = []
     @State private var photoNames: [String] = []
     @State private var loaded = false
     @State private var gone = false
@@ -24,7 +24,7 @@ struct FamilyPersonView: View {
 
     @State private var end: EndChoice = .never
     @State private var relating = false
-    @State private var askingDevice: Device?
+    @State private var askingDevice: DeviceInfo?
     @State private var askingOff = false
     @State private var askingReset = false
     @State private var askingRemove = false
@@ -235,8 +235,8 @@ struct FamilyPersonView: View {
         }
     }
 
-    private func lastUsed(_ device: Device) -> String {
-        guard let text = device.last_used, let date = Dates.utcText(text) else {
+    private func lastUsed(_ device: DeviceInfo) -> String {
+        guard let text = device.lastUsed, let date = Dates.utcText(text) else {
             return "Never used since the server started"
         }
         let when = Date.now.timeIntervalSince(date) < 60 ? "just now" : date.formatted(.relative(presentation: .named))
@@ -420,13 +420,13 @@ struct FamilyPersonView: View {
         await change(.grants(grants: grants), part: .grants)
     }
 
-    private func removeDevice(_ device: Device) async {
+    private func removeDevice(_ device: DeviceInfo) async {
         guard let client = state.client else { return }
         busy = true
         problems[.devices] = nil
         var failure: Error?
         do {
-            try await client.removeAccountDevice(accountId, deviceId: device.device_id)
+            try await client.removeAccountDevice(accountId, deviceId: device.deviceId)
         } catch {
             failure = error
         }

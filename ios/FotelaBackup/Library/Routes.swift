@@ -43,9 +43,8 @@ extension LibraryClient {
         try readResetLink(json: try await postText(accountResetPath(accountId: accountId)))
     }
 
-    func accountDevices(_ accountId: String) async throws -> [Device] {
-        struct Devices: Decodable { var devices: [Device] }
-        return try JSONDecoder().decode(Devices.self, from: try await get(accountDevicesPath(accountId: accountId))).devices
+    func accountDevices(_ accountId: String) async throws -> [DeviceInfo] {
+        try readDevices(json: try await getText(accountDevicesPath(accountId: accountId)))
     }
 
     func removeAccountDevice(_ accountId: String, deviceId: String) async throws {

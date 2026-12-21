@@ -7,20 +7,20 @@ import SwiftUI
 struct DevicesView: View {
     let model: AppModel
 
-    @State private var devices: [Device] = []
+    @State private var devices: [DeviceInfo] = []
     @State private var loaded = false
     @State private var problem: String?
     /// The device whose Revoke was tapped, while the question is on screen.
-    @State private var asking: Device?
+    @State private var asking: DeviceInfo?
     /// The device being revoked now, so its row says so and no second revoke starts.
     @State private var revoking: String?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// This phone first, the rest in the order the server gives them. The settings are read every
     /// time, because logging in again gives this phone another device id.
-    private var rows: [Device] {
+    private var rows: [DeviceInfo] {
         guard let mine = model.settings?.deviceID else { return devices }
-        return devices.filter { $0.device_id == mine } + devices.filter { $0.device_id != mine }
+        return devices.filter { $0.deviceId == mine } + devices.filter { $0.deviceId != mine }
     }
 
     private var server: Server? {
@@ -60,8 +60,8 @@ struct DevicesView: View {
         }
     }
 
-    @ViewBuilder private func row(_ device: Device) -> some View {
-        let mine = device.device_id == model.settings?.deviceID
+    @ViewBuilder private func row(_ device: DeviceInfo) -> some View {
+        let mine = device.deviceId == model.settings?.deviceID
         // At the accessibility sizes the glyph, the words and the badge or Revoke stack, so the
         // name keeps the width.
         let stacked = dynamicTypeSize.isAccessibilitySize
@@ -81,7 +81,7 @@ struct DevicesView: View {
                     .foregroundStyle(Palette.tintInk)
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background(Palette.tint, in: Capsule())
-            } else if revoking == device.device_id {
+            } else if revoking == device.deviceId {
                 ProgressView()
             } else {
                 Button("Revoke") { asking = device }
@@ -112,12 +112,12 @@ struct DevicesView: View {
 
     /// Revokes, then reads the list again: a device revoked from somewhere else goes too. What went
     /// wrong is put back after the reading, so a reading that works does not hide it.
-    private func revoke(_ device: Device) async {
+    private func revoke(_ device: DeviceInfo) async {
         guard let server else { return }
-        revoking = device.device_id
+        revoking = device.deviceId
         var failure: String?
         do {
-            try await server.revoke(deviceID: device.device_id)
+            try await server.revoke(deviceID: device.deviceId)
         } catch {
             failure = error.localizedDescription
         }
@@ -127,14 +127,14 @@ struct DevicesView: View {
     }
 
     /// "Used <how long ago> · added <date>", or "Not used since the server started · added <date>".
-    private static func when(_ device: Device) -> String {
+    private static func when(_ device: DeviceInfo) -> String {
         // The year only when it is not this one: "Dec 18", "Mar 3, 2025".
         let added = Dates.utcText(device.created).map { date in
             Calendar.current.isDate(date, equalTo: .now, toGranularity: .year)
                 ? date.formatted(.dateTime.month(.abbreviated).day())
                 : date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted))
         } ?? device.created
-        guard let seen = device.last_used else {
+        guard let seen = device.lastUsed else {
             return "Not used since the server started · \(Self.added(added))"
         }
         return "Used \(used(seen)) · \(Self.added(added))"

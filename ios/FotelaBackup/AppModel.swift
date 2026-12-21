@@ -131,7 +131,7 @@ final class AppModel {
                 throw ServerError(status: 0, code: nil, message: "this account cannot upload to any library")
             }
             try Token.save(device.token)
-            let s = Settings(server: base, login: login, deviceID: device.deviceID, slug: library.slug, libraryName: library.name)
+            let s = Settings(server: base, login: login, deviceID: device.deviceId, slug: library.slug, libraryName: library.name)
             try s.save()
             settings = s
             needsLogin = false
@@ -164,7 +164,7 @@ final class AppModel {
             // The old device is most likely revoked already; if not, it goes now.
             let old = s.deviceID
             try? await server.logOut(deviceID: old)
-            s.deviceID = device.deviceID
+            s.deviceID = device.deviceId
             try s.save()
             settings = s
             needsLogin = false
