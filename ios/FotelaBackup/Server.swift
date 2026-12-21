@@ -41,6 +41,11 @@ extension ServerError {
         self.init(status: http?.statusCode ?? 0, code: answer.code, message: answer.error ?? "no error text",
                   retryAfter: http?.value(forHTTPHeaderField: "Retry-After").flatMap(Int64.init))
     }
+
+    /// What it says of the account's own password, on a request that carries it or should have.
+    var aboutCurrentPassword: CurrentPasswordFailure {
+        currentPasswordFailure(status: UInt16(clamping: status), code: code, retryAfter: retryAfter)
+    }
 }
 
 struct Library: Decodable, Sendable, Identifiable, Hashable {

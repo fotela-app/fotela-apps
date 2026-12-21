@@ -30,10 +30,11 @@ extension LibraryClient {
         _ = try await post(signInApprovePath(), body: signInApproveBody(code: code, number: number))
     }
 
-    /// Sets this account's password without the current one: only a device token may. Every
-    /// other device and browser of the account is signed out; this phone keeps its token.
-    func setNewPassword(_ new: String) async throws {
-        _ = try await post(ownPasswordPath(), body: try newPasswordBody(new: new))
+    /// Sets this account's password. Without `current` only a device that logged in with the
+    /// password may; any other is answered `current_needed`. Every other device and browser of the
+    /// account is signed out; this phone keeps its token.
+    func setNewPassword(_ new: String, current: String?) async throws {
+        _ = try await post(ownPasswordPath(), body: try newPasswordBody(new: new, current: current))
     }
 }
 
