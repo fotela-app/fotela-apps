@@ -58,6 +58,7 @@ struct FittedSheet<Content: View>: View {
 struct SheetWords: View {
     let title: String
     let text: String
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(spacing: 8) {
@@ -68,7 +69,8 @@ struct SheetWords: View {
         }
         .foregroundStyle(Palette.ink)
         .multilineTextAlignment(.center)
-        .padding(.horizontal, 16)
+        // The full width at the accessibility sizes, where a long word would break.
+        .padding(.horizontal, dynamicTypeSize.isAccessibilitySize ? 0 : 16)
     }
 }
 

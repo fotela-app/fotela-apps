@@ -144,6 +144,8 @@ struct LogInAgainView: View {
                     Text("\(s.login) on \(serverName(address: s.server.absoluteString))")
                         .font(.body)
                         .foregroundStyle(Palette.muted)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 16)
                         .padding(.top, 24)
                         .padding(.bottom, 8)
                     ScanCodeButton(model: model, onDone: { dismiss() })
