@@ -5,8 +5,9 @@
 
 <libraries> has one `group:artifact:version` to a line. Each one's licence is read from the POM
 Gradle downloaded with it (or its parent's), and has to be on the allow-list in deny.toml, the same
-as for the Rust crates: any other is an error, and so is a library without one. A library that names
-several is under all of them, unless EITHER says it is a choice. The output names every library with
+as for the Rust crates, or be accepted for that library in EXCEPTIONS: any other is an error, and so
+is a library without one. A library that names several is under all of them, unless EITHER says it is
+a choice. The output names every library with
 its licence, then gives each licence text and notice once.
 """
 
@@ -32,12 +33,16 @@ KNOWN = {
 # Offered under any one of the licences its POM names.
 EITHER = {"net.java.dev.jna:jna"}
 
-# A part under a licence of its own that does not ship: app/build.gradle.kts leaves its file out,
-# and a screen test looks for it in the installed app.
-LEFT_OUT = {"androidx.camera:camera-core": ("libyuv", "BSD-3-Clause")}
+# Not on the list in deny.toml, and allowed for one library only, so that the next one under it is
+# still looked at. BSD-3-Clause: permissive, attribution only; CameraX has libyuv under it. Accepted
+# by the user on 2026-12-21.
+EXCEPTIONS = {"androidx.camera:camera-core": {"BSD-3-Clause"}}
 
-# Compiled into another library, which its POM does not say.
-INSIDE = {"net.java.dev.jna:jna": ("libffi", "MIT", HERE / "libffi.txt")}
+# Compiled into another library, which does not bring its licence text.
+INSIDE = {
+    "net.java.dev.jna:jna": ("libffi", "MIT", HERE / "libffi.txt"),
+    "androidx.camera:camera-core": ("libyuv", "BSD-3-Clause", HERE / "libyuv.txt"),
+}
 
 TEXT = re.compile(r"(^|/)(licen[cs]e|notice|copying)[^/]*$", re.I)
 
@@ -69,6 +74,11 @@ def texts(files, coordinates):
                         yield z.read(name).decode("utf-8", "replace").strip()
 
 
+def inside_licence(library):
+    """The licence whose text INSIDE has for this library."""
+    return INSIDE.get(":".join(library[:2]), (None, None, None))[1]
+
+
 def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
@@ -82,13 +92,14 @@ def main():
     for library in libraries:
         names = licences(files, library)
         known = [KNOWN.get(name.lower(), name) for name in names]
-        choice = ":".join(library[:2]) in EITHER
-        _, not_shipped = LEFT_OUT.get(":".join(library[:2]), (None, None))
-        needed = [k for k in known if k in allowed][:1] if choice else [k for k in known if k != not_shipped]
-        if not needed or any(k not in allowed for k in needed):
+        name = ":".join(library[:2])
+        choice = name in EITHER
+        accepted = {*allowed, *EXCEPTIONS.get(name, ())}
+        needed = [k for k in known if k in accepted][:1] if choice else known
+        if not needed or any(k not in accepted for k in needed):
             refused.append(f"{':'.join(library)} ({(' or ' if choice else ' and ').join(names) or 'no licence named'})")
             continue
-        taken[library] = " and ".join(needed)
+        taken[library] = needed
         for text in texts(files, library):
             by_text.setdefault(text, []).append(":".join(library[:2]))
     if refused:
@@ -96,21 +107,20 @@ def main():
 
     for name, (inside, licence, file) in INSIDE.items():
         if any(":".join(library[:2]) == name for library in libraries):
-            if licence not in allowed:
+            if licence not in {*allowed, *EXCEPTIONS.get(name, ())}:
                 sys.exit(f"{inside}, inside {name}, is {licence}")
             by_text.setdefault(file.read_text().strip(), []).append(f"{inside}, inside {name}")
 
     apache = next((t for t in by_text if "Apache License" in t and "END OF TERMS AND CONDITIONS" in t), None)
-    if "Apache-2.0" in taken.values() and apache is None:
+    if apache is None and any("Apache-2.0" in needed for needed in taken.values()):
         sys.exit("no library brings the text of Apache-2.0")
-    missing = set(taken.values()) - {"Apache-2.0"}
+    missing = {k for library, needed in taken.items() for k in needed if k not in ("Apache-2.0", inside_licence(library))}
     if missing:
         sys.exit(f"add how the texts of {', '.join(sorted(missing))} are found")
 
-    print("The libraries in the Android app, each used unchanged but for the parts said to be left out:\n")
-    for library, licence in taken.items():
-        part, _ = LEFT_OUT.get(":".join(library[:2]), (None, None))
-        print(f"  {':'.join(library)}  ({licence}{f'; {part} is left out' if part else ''})")
+    print("The libraries in the Android app, each used unchanged:\n")
+    for library, needed in taken.items():
+        print(f"  {':'.join(library)}  ({' and '.join(needed)})")
     line = "-" * 72
     for text, names in by_text.items():
         heading = "Every library above that is under Apache-2.0" if text == apache else ", ".join(dict.fromkeys(names))

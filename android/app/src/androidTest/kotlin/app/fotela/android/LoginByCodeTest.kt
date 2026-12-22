@@ -46,7 +46,6 @@ import java.net.ServerSocket
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import java.util.zip.ZipFile
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -405,7 +404,7 @@ class LoginByCodeTest {
         assertEquals(0, requests.size)
     }
 
-    // The decoder, and what the app has with it.
+    // The decoder.
 
     @Test
     fun a_code_is_read_from_the_grey_values_of_a_frame_whose_rows_are_longer_than_the_picture() {
@@ -417,13 +416,6 @@ class LoginByCodeTest {
         for (y in 0 until side) for (x in 0 until side) grey[(y + 90) * row + x + 170] = if (code[x, y]) 40 else (220).toByte()
         assertEquals(link("https://photos.example"), qrText(grey, row, width, height))
         assertNull(qrText(ByteArray(grey.size) { (200).toByte() }, row, width, height))
-    }
-
-    @Test
-    fun the_app_does_not_have_the_part_of_camerax_that_is_under_another_licence() {
-        val names = ZipFile(instrumentation.targetContext.applicationInfo.sourceDir).use { zip -> zip.entries().asSequence().map { it.name }.toList() }
-        assertTrue(names.any { it.endsWith("libsurface_util_jni.so") })
-        assertEquals(emptyList<String>(), names.filter { "image_processing_util" in it || "yuv" in it })
     }
 
     private fun shoot(name: String) {

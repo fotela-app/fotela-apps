@@ -43,12 +43,6 @@ android {
         assets.directories.add(rootProject.file("core/generated/assets").path)
     }
 
-    packaging {
-        // CameraX's code to convert and turn frames, which the scanner does not ask for. It has libyuv
-        // in it, under BSD-3-Clause, which is not on the list in deny.toml.
-        jniLibs.excludes += "**/libimage_processing_util_jni.so"
-    }
-
     compileOptions {
         sourceCompatibility = JavaVersion.toVersion(libs.versions.jdk.get())
         targetCompatibility = JavaVersion.toVersion(libs.versions.jdk.get())
@@ -136,7 +130,7 @@ abstract class LibraryLicences @Inject constructor(private val exec: ExecOperati
 
 val libraryLicences = tasks.register<LibraryLicences>("libraryLicences") {
     root = configurations.named("releaseRuntimeClasspath").flatMap { it.incoming.resolutionResult.rootComponent }
-    script.from(rootProject.file("../scripts/android-licences.py"), rootProject.file("../scripts/libffi.txt"), rootProject.file("../deny.toml"))
+    script.from(rootProject.file("../scripts/android-licences.py"), rootProject.file("../scripts/libffi.txt"), rootProject.file("../scripts/libyuv.txt"), rootProject.file("../deny.toml"))
     own.from(rootProject.file("../LICENSE"), rootProject.file("../APP-STORE-PERMISSION"))
     gradleHome = gradle.gradleUserHomeDir
 }

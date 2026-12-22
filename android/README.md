@@ -47,8 +47,7 @@ adb -s emulator-5554 shell "am start -a android.intent.action.VIEW -d 'fotela://
 
 Every build reads the licence of each library that ships (`../scripts/android-licences.py`) and
 stops at one that is not on the list in `../deny.toml`. CameraX is Apache-2.0 but for libyuv
-(BSD-3-Clause), which is in one library the scanner does not need; `app/build.gradle.kts` leaves
-that library out.
+(BSD-3-Clause), which is accepted for CameraX only, in that script.
 
 ## Releasing
 

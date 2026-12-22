@@ -226,6 +226,8 @@ class ServerAboutTest {
         show { LicenceScreen(Licence.Inside, onBack = {}) }
         rule.waitUntil(20_000) { rule.onAllNodesWithTag(LICENCE_TAG).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag(LICENCE_TAG).performScrollToNode(hasText("com.squareup.okhttp3", substring = true))
+        // Compiled into CameraX, which does not bring its text.
+        rule.onNodeWithTag(LICENCE_TAG).performScrollToNode(hasText("The LibYuv Project Authors", substring = true))
     }
 
     @Test

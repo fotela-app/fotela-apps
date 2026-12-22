@@ -1,6 +1,5 @@
 package app.fotela.android.ui.scan
 
-import android.annotation.SuppressLint
 import android.util.Size
 import androidx.camera.compose.CameraXViewfinder
 import androidx.camera.core.CameraSelector
@@ -94,16 +93,10 @@ private fun of(error: CameraState.StateError) = when (error.code) {
     else -> CameraTrouble.DoesNotStart
 }
 
-/**
- * Frames large enough for a code across a third of the picture, the newest only. A few phones move
- * the colours by a pixel, which CameraX would put right with the code the app leaves out (see
- * app/build.gradle.kts); only the grey values are read here.
- */
-@SuppressLint("RestrictedApi")
+/** Frames large enough for a code across a third of the picture, the newest only. */
 private fun frames() = ImageAnalysis.Builder()
     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
     .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
-    .setOnePixelShiftEnabled(false)
     .setResolutionSelector(
         ResolutionSelector.Builder()
             .setResolutionStrategy(ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
