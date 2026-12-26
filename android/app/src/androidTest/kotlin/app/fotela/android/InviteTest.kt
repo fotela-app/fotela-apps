@@ -238,6 +238,22 @@ class InviteTest {
     }
 
     @Test
+    fun an_administrator_whom_a_service_signs_in_is_sent_to_the_page_and_not_called_no_administrator() {
+        routes()
+        fake.onPost("/api/v1/invitations", SIGN_IN_AGAIN, 403)
+        open()
+        type("Ada")
+        tap("Role")
+        choose("Administrator")
+        create()
+        shown("Do this on fotela’s web page. You sign in again there first.")
+        rule.onNodeWithText("Only an administrator can invite.").assertDoesNotExist()
+        assertEquals("no password is asked for", 0, rule.onAllNodes(isDialog()).fetchSemanticsNodes().size)
+        assertEquals(1, sent().size)
+        shown("Ada")
+    }
+
+    @Test
     fun giving_up_on_the_password_makes_no_invitation_and_keeps_the_form() {
         inviteAnAdministrator()
         inDialog("Cancel").performClick()

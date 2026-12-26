@@ -113,3 +113,6 @@ class FakeServer : AutoCloseable {
         }.toByteArray()
     }
 }
+
+/** What a server answers an administrator whom a sign-in service signs in, on what gives power away. */
+internal const val SIGN_IN_AGAIN = """{"error":"sign in again with the sign-in service first","code":"sign_in_again"}"""

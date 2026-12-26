@@ -45,27 +45,37 @@ struct FamilyPersonView: View {
     }
 
     var body: some View {
-        List {
-            if gone {
-                Section { Text("This account is no longer there.").foregroundStyle(Palette.muted) }
-            } else if let account, let controls {
-                head(account)
-                Section {
-                    // Nobody is related to themselves: on their own page only "In photos" shows.
-                    if accountId == ownId {
-                        EmptyView()
-                    } else if let member {
-                        Button { relating = true } label: { FamilyWords.relationRow(member) }
-                            .foregroundStyle(Palette.ink)
-                    } else {
-                        Text("Not related to you yet").scaledFont(17).foregroundStyle(Palette.ink)
-                    }
-                    FamilyWords.photosRow(photoNames)
-                } footer: { problem(.relation) }
-                canSee(account, controls)
-                accountSection(account, controls)
-            } else if !loaded {
-                ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
+        ScrollViewReader { page in
+            List {
+                if gone {
+                    Section { Text("This account is no longer there.").foregroundStyle(Palette.muted) }
+                } else if let account, let controls {
+                    head(account)
+                    Section {
+                        // Nobody is related to themselves: on their own page only "In photos" shows.
+                        if accountId == ownId {
+                            EmptyView()
+                        } else if let member {
+                            Button { relating = true } label: { FamilyWords.relationRow(member) }
+                                .foregroundStyle(Palette.ink)
+                        } else {
+                            Text("Not related to you yet").scaledFont(17).foregroundStyle(Palette.ink)
+                        }
+                        FamilyWords.photosRow(photoNames)
+                    } footer: { problem(.relation) }
+                    canSee(account, controls)
+                    accountSection(account, controls)
+                } else if !loaded {
+                    ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                }
+            }
+            // It stands under the last button, which can be below the screen. A list scrolls to a row
+            // and not to a footer, and only as far as it was long before the words were laid out.
+            .task(id: problems[.account]) {
+                guard let text = problems[.account] else { return }
+                AccessibilityNotification.Announcement(text).post()
+                try? await Task.sleep(for: .milliseconds(100))
+                withAnimation { page.scrollTo(Part.account, anchor: .top) }
             }
         }
         .scrollContentBackground(.hidden)
@@ -280,6 +290,7 @@ struct FamilyPersonView: View {
                 }
                 .foregroundStyle(Palette.ink)
                 .disabled(controls.locked)
+                .id(Part.account)
                 if controls.canRemove {
                     Button("Remove \(account.name)…", role: .destructive) { startRemove(account) }
                 }

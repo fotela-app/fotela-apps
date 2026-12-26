@@ -199,6 +199,7 @@ fun MenuButton(tint: Color = colours.ink, items: @Composable ColumnScope.(close:
 @Composable
 fun failureText(problem: IOException): String = when {
     problem is ServerException && problem.needsLogin -> stringResource(R.string.server_log_in_again)
+    problem is ServerException && problem.signInAgain -> stringResource(R.string.server_sign_in_again)
     problem is ServerException -> stringResource(R.string.server_refused, problem.error ?: problem.status.toString())
     // The core's own sentence: what was typed cannot be sent.
     problem is NotUnderstood -> problem.message ?: stringResource(R.string.server_unreachable)

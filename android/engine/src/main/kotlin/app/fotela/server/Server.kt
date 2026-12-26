@@ -45,6 +45,9 @@ class ServerException(
     /** The server no longer accepts this phone's token. */
     val needsLogin get() = status == 401 && codeNeedsLogin(code)
 
+    /** The server wants who a sign-in service signs in to sign in there again, which only its page can. */
+    val signInAgain get() = status == 403 && code == "sign_in_again"
+
     /**
      * Says nothing about what was asked: the server is busy or broken, or something in its place asks
      * for a password. fotela names a code with every 401, so one without is not fotela's.

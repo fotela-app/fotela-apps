@@ -10,7 +10,9 @@ import SwiftUI
     static func status(_ error: Error) -> Int? { (error as? ServerError)?.status }
 
     /// A 403 or 404 on a page that was open: what it showed has gone, or is no longer ours to see.
+    /// Not where the server only wants the person to sign in again.
     static func gone(_ error: Error) -> Bool {
+        if (error as? ServerError)?.signInAgain == true { return false }
         let code = status(error)
         return code == 403 || code == 404
     }

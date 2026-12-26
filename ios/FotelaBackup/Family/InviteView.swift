@@ -256,7 +256,7 @@ struct InviteView: View {
         } catch let e as ServerError {
             switch e.status {
             case 400: problem = "The server did not accept this invitation."
-            case 403: problem = "Only an administrator can invite."
+            case 403 where !e.signInAgain: problem = "Only an administrator can invite."
             default: problem = LibraryState.message(e)
             }
         } catch {

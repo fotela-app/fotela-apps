@@ -24,6 +24,7 @@
 
     <string name="not_read_title">Not loaded</string>
     <string name="server_unreachable">The server can’t be reached.</string>
+    <string name="server_sign_in_again">Do this on fotela’s web page. You sign in again there first.</string>
     <string name="server_refused">The server refused: %1$s</string>
     <string name="server_log_in_again">The server asks this phone to log in again.</string>
 

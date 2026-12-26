@@ -12,6 +12,9 @@ struct ServerError: Error, LocalizedError {
     /// has no password here, and the server's answer to theirs is the same as to a wrong one.
     var service: String? = nil
 
+    /// The server wants who a sign-in service signs in to sign in there again, which only its page can.
+    var signInAgain: Bool { status == 403 && code == "sign_in_again" }
+
     /// The words of a wait: "Too many attempts. Try again in 2 minutes."
     static func wait(_ seconds: Int64?) -> String {
         guard let seconds, seconds > 0 else { return "Too many attempts. Wait a moment and try again." }
@@ -28,6 +31,7 @@ struct ServerError: Error, LocalizedError {
             "The login name or the password is wrong." + (service.map { " If you sign in with \($0), scan a code instead." } ?? "")
         case (401, _): "The server asks to log in again."
         case (403, "wrong_host"): "The server is not set up to be reached by this address (its --origin)."
+        case (403, "sign_in_again"): "Do this on fotela's web page. You sign in again there first."
         case (409, "no_account"): "The server has no account yet. Set one up on the server first."
         case (409, "too_many_devices"): "This account already has 50 devices. Remove one on the server's page."
         case (429, _): Self.wait(retryAfter)
