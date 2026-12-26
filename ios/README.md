@@ -257,7 +257,7 @@ the QR code above all). The core's tests cover the link, the bodies and the answ
 cover the routes.
 
 Plain http (2026-12-17): in the 27.2 simulator a build with this setting loaded
-`http://192.168.1.26:8490/api/v1` and `http://100.113.44.104:8490/api/v1` from a fotela `serve`
+`/api/v1` over plain http at a home-network address and at a Tailscale address, from a fotela `serve`
 listening on 0.0.0.0; the core's tests cover which addresses the login takes. Not yet: logging in
 over http by hand (the simulator window could not be driven in that session), anything on a
 phone (the local network question above all), and whether Apple's background uploads accept an
