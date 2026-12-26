@@ -137,11 +137,13 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
 
     private nonisolated static func loop(settings: Settings, token: String, go: GoFlag) async {
         guard let cutoff = settings.cutoff else { return }
+        // The log of the account this loop sends for, also if the person logs in elsewhere meanwhile.
+        let log = EventLog.of(settings)
         let uploads: URL
         do {
             uploads = settings.server.appending(path: try uploadPath(slug: settings.slug))
         } catch {
-            note("no upload route for library \(settings.slug): \(error)")
+            note("no upload route for library \(settings.slug): \(error)", in: log)
             return
         }
         let server = Server(base: settings.server, token: token)
@@ -162,18 +164,20 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
                 do {
                     answer = try await server.has(slug: settings.slug, hashes: Array(Set(group.map(\.hash))))
                 } catch {
-                    if let e = error as? ServerError, e.status == 401 || codeNeedsLogin(code: e.code) {
+                    // Only fotela's own `log_in`: a 401 without it comes from something in between,
+                    // a proxy asking for its own password, and says nothing about this phone's token.
+                    if let e = error as? ServerError, e.needsLogin {
                         discard(group[...])
                         // As for an upload's log_in: only for the token still in use.
-                        if Token.load() == token, Ledger(events: EventLog.readAll()).needsLogin() == nil {
-                            EventLog.append(Event(t: Date(), who: "fg", kind: .logIn,
+                        if Token.load() == token, Ledger(events: log.readAll()).needsLogin() == nil {
+                            log.append(Event(t: Date(), who: "fg", kind: .logIn,
                                                   detail: "the server refused this phone's token on has", code: e.code))
                         }
                         return false
                     }
                     if !noted {
                         noted = true
-                        note("the check with the server failed, asking again every 30 s: \(error.localizedDescription)")
+                        note("the check with the server failed, asking again every 30 s: \(error.localizedDescription)", in: log)
                     }
                     try? await Task.sleep(for: .seconds(30))
                     guard go.go else { discard(group[...]); return false }
@@ -186,12 +190,12 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
                 let resource = item.resource
                 if purged.contains(item.hash) {
                     try? FileManager.default.removeItem(at: item.file)
-                    EventLog.append(Event(t: Date(), who: "fg", kind: .failed, asset: resource.assetLocalIdentifier,
+                    log.append(Event(t: Date(), who: "fg", kind: .failed, asset: resource.assetLocalIdentifier,
                                           resource: String(resource.type.rawValue), name: resource.fileName,
                                           outcome: "skipped", isFinal: true, detail: "deleted for good on the server"))
                 } else if !send.contains(item.hash) {
                     try? FileManager.default.removeItem(at: item.file)
-                    EventLog.append(Event(t: Date(), who: "fg", kind: .present, asset: resource.assetLocalIdentifier,
+                    log.append(Event(t: Date(), who: "fg", kind: .present, asset: resource.assetLocalIdentifier,
                                           resource: String(resource.type.rawValue), name: resource.fileName,
                                           assetId: answer.found[item.hash],
                                           detail: "the server has it (checked with has)"))
@@ -206,14 +210,14 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
                     request.setValue(item.hash, forHTTPHeaderField: "Fotela-Content-Hash")
                     await shared.queue(request, file: item.file, described: Described(
                         job: "fg-\(UUID().uuidString)", key: item.key, asset: resource.assetLocalIdentifier,
-                        resource: String(resource.type.rawValue), name: resource.fileName), taken: item.taken)
+                        resource: String(resource.type.rawValue), name: resource.fileName), taken: item.taken, log: log)
                 }
             }
             return true
         }
 
         while go.go {
-            let ledger = Ledger(events: EventLog.readAll())
+            let ledger = Ledger(events: log.readAll())
             // A refused token, or a server that does not answer: nothing new is made.
             // A refused token: nothing new is made until the person logs in again.
             if ledger.needsLogin() != nil { return }
@@ -250,12 +254,12 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
                 return Batch(ids: ids, fromBacklog: fromBacklog, note: text)
             }
             guard let found else {
-                note("the job loop held the list for too long")
+                note("the job loop held the list for too long", in: log)
                 return
             }
             if let text = found.note, !noted {
                 noted = true
-                note(text)
+                note(text, in: log)
             }
             if found.ids.isEmpty { return }
 
@@ -268,7 +272,7 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
                 for resource in resources {
                     let key = Upload.key(resource)
                     guard ledger.wanted(key: key), !busy.contains(key) else { continue }
-                    guard await waitWhileHot(go) else { discard(group[...]); return }
+                    guard await waitWhileHot(go, log: log) else { discard(group[...]); return }
                     do {
                         let file = Self.file(for: key)
                         let read = try await Originals.export(resource, to: file, allowNetwork: true)
@@ -277,7 +281,7 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
                         groupSize += read.bytes
                     } catch {
                         unreadable.insert(key)
-                        EventLog.append(Event(t: Date(), who: "fg", kind: .failed, asset: resource.assetLocalIdentifier,
+                        log.append(Event(t: Date(), who: "fg", kind: .failed, asset: resource.assetLocalIdentifier,
                                               resource: String(resource.type.rawValue), name: resource.fileName,
                                               isFinal: true, detail: "could not read the original: \(error.localizedDescription)"))
                     }
@@ -285,7 +289,7 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
                 // Between photos, so a Live Photo's two halves go together.
                 if group.count >= groupFiles || groupSize >= groupBytes {
                     guard await send(group) else { return }
-                    if found.fromBacklog, !(await handOver(group.map(\.resource.assetLocalIdentifier))) { return }
+                    if found.fromBacklog, !(await handOver(group.map(\.resource.assetLocalIdentifier), log: log)) { return }
                     group = []
                     groupSize = 0
                 }
@@ -295,13 +299,13 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
             // Photos from the backlog join the list, which now holds their queued files as
             // unwanted and the rest as settled: each group's as soon as it is sent, so the count
             // of photos left moves with them, and here the rest of the round's.
-            if found.fromBacklog, !(await handOver(found.ids)) { return }
+            if found.fromBacklog, !(await handOver(found.ids, log: log)) { return }
         }
     }
 
     /// Moves photos from the backlog to the list of waiting ones. False when the list could not
     /// be had.
-    private nonisolated static func handOver(_ ids: [String]) async -> Bool {
+    private nonisolated static func handOver(_ ids: [String], log: EventLog.Log) async -> Bool {
         guard !ids.isEmpty else { return true }
         guard await JobPump.locked({ () -> Void in
             // Logged out meanwhile: the list was removed and must stay removed.
@@ -310,7 +314,7 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
             d.handOver(ids)
             try? d.save()
         }) != nil else {
-            note("the job loop held the list for too long")
+            note("the job loop held the list for too long", in: log)
             return false
         }
         return true
@@ -323,13 +327,13 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
 
     /// Waits while the phone is too hot, so reading and sending do not heat it further. False
     /// when the loop was stopped meanwhile.
-    private nonisolated static func waitWhileHot(_ go: GoFlag) async -> Bool {
+    private nonisolated static func waitWhileHot(_ go: GoFlag, log: EventLog.Log) async -> Bool {
         var waited = false
         while go.go && ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue {
             if !waited {
                 waited = true
                 await MainActor.run { shared.cooling = true }
-                note("the phone is hot: sending waits until it cools")
+                note("the phone is hot: sending waits until it cools", in: log)
             }
             try? await Task.sleep(for: .seconds(10))
         }
@@ -347,8 +351,21 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
         return out
     }
 
-    private nonisolated static func note(_ text: String) {
-        EventLog.append(Event(t: Date(), who: "fg", kind: .note, detail: text))
+    private nonisolated static func note(_ text: String, in log: EventLog.Log) {
+        log.append(Event(t: Date(), who: "fg", kind: .note, detail: text))
+    }
+
+    /// Why an upload did not reach fotela, or nil when it did. Something between the phone and
+    /// the server (a hotel's login page, a proxy) can answer 2xx in fotela's place: believed, its
+    /// photo would be taken for sent and never sent again. fotela says how each upload ended.
+    nonisolated static func problem(error: Error?, status: Int?, headers: [String: String]) -> String? {
+        if let error { return error.localizedDescription }
+        guard let status else { return "no answer" }
+        guard (200..<300).contains(status) else { return "the server answered \(status)" }
+        if case .missing = readUploadAnswer(headers: headers).outcome {
+            return "the answer is not fotela's: it says nothing of the upload (no Fotela-Outcome)"
+        }
+        return nil
     }
 
     // MARK: files
@@ -375,6 +392,13 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
         var asset: String?
         var resource: String?
         var name: String?
+        /// The name of the account's log in the App Group container. A task of a build from before
+        /// each account had its own has none: its answer goes to the log of whoever is logged in.
+        var log: String?
+
+        var eventLog: EventLog.Log {
+            log.map { EventLog.Log(file: Store.container.appending(path: $0)) } ?? EventLog.current
+        }
     }
 
     /// A description as JSON, or as "<job> <key>", which builds before 2026-12-08 wrote.
@@ -385,7 +409,10 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
         return Described(job: String(text[..<space]), key: String(text[text.index(after: space)...]))
     }
 
-    private func queue(_ request: URLRequest, file: URL, described: Described, taken: Date?) {
+    private func queue(_ request: URLRequest, file: URL, described: Described, taken: Date?, log: EventLog.Log) {
+        var described = described
+        // Its answer goes to the log of the account it was sent for, whenever it comes.
+        described.log = log.file.lastPathComponent
         // Stopped since the loop last looked: an upload started now could escape `cancelAll`, or
         // go beside a job made for the same file once the app has left the screen.
         guard go?.go == true, let text = try? String(decoding: JSONEncoder().encode(described), as: UTF8.self) else {
@@ -397,7 +424,7 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
         inFlight.insert(described.key)
         sending = inFlight.count
         // Logged before the task starts, so its answer always finds this event.
-        EventLog.append(Event(t: Date(), who: "fg", kind: .queued, asset: described.asset, resource: described.resource,
+        log.append(Event(t: Date(), who: "fg", kind: .queued, asset: described.asset, resource: described.resource,
                               name: described.name, taken: taken, job: described.job))
         task.resume()
     }
@@ -424,25 +451,29 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
         let status = http?.statusCode
         var described = Self.described(task.taskDescription)
         let sentWith = task.originalRequest?.value(forHTTPHeaderField: "Authorization")
-        let problem = error?.localizedDescription ?? (status.map { (200..<300).contains($0) ? nil : "the server answered \($0)" } ?? "no answer")
+        let problem = Self.problem(error: error, status: status, headers: headers)
+        let log = described?.eventLog ?? EventLog.current
         // Cancelled, by a pause or by the system: this says nothing about the file, which stays wanted.
         let cancelled = (error as? URLError)?.code == .cancelled
         if let key = described?.key { try? FileManager.default.removeItem(at: Self.file(for: key)) }
         // Only a task an older build made says no more than its job: its file is in the log.
-        if let old = described, old.asset == nil, let queued = Ledger(events: EventLog.readAll()).queued(job: old.job) {
+        if let old = described, old.asset == nil, let queued = Ledger(events: log.readAll()).queued(job: old.job) {
             described?.asset = queued.asset
             described?.resource = queued.resource
             described?.name = queued.name
         }
         let answer = readUploadAnswer(headers: headers)
-        EventLog.append(Event(t: Date(), who: "fg", kind: cancelled ? .cancelled : problem == nil ? .sent : .failed,
+        log.append(Event(t: Date(), who: "fg", kind: cancelled ? .cancelled : problem == nil ? .sent : .failed,
                               asset: described?.asset, resource: described?.resource, name: described?.name,
                               outcome: headers["fotela-outcome"], assetId: answer.assetId, isFinal: true,
                               serverDate: headers["date"], detail: problem, job: described?.job, code: answer.code))
-        // The token this upload carried is still the phone's current one: it was revoked.
+        // The token this upload carried is still the phone's current one: it was revoked. An
+        // older token's refusal (an account logged out of, a login made again) says nothing of
+        // the one in use, and must not stop what is being sent with it.
         let refused = problem != nil && codeNeedsLogin(code: answer.code)
-        if refused, sentWith == Token.load().map({ "Bearer \($0)" }), Ledger(events: EventLog.readAll()).needsLogin() == nil {
-            EventLog.append(Event(t: Date(), who: "fg", kind: .logIn,
+            && sentWith == Token.load().map({ "Bearer \($0)" })
+        if refused, Ledger(events: log.readAll()).needsLogin() == nil {
+            log.append(Event(t: Date(), who: "fg", kind: .logIn,
                                   detail: "the server refused this phone's token on an upload (log_in)", code: answer.code))
         }
         Task { @MainActor in

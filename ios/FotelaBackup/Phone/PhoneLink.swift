@@ -22,7 +22,8 @@ enum PhoneLink {
               let answer = try? await Server(base: settings.server, token: token).has(slug: settings.slug, hashes: [hash])
         else { return .unknown }
         guard let id = answer.found[hash] else { return .absent }
-        EventLog.append(Event(t: Date(), who: "app", kind: .present, asset: resource.assetLocalIdentifier,
+        // In the log of the account that asked, also if the person logged in elsewhere meanwhile.
+        EventLog.of(settings).append(Event(t: Date(), who: "app", kind: .present, asset: resource.assetLocalIdentifier,
                               resource: String(resource.type.rawValue), name: resource.originalFilename,
                               assetId: id, detail: "the server has it (looked up when opened)"))
         return .found(id)

@@ -157,7 +157,7 @@ final class LibraryState {
     }
 
     static func message(_ error: Error) -> String {
-        if let e = error as? ServerError, e.status == 401 { return "The server asks to log in again. Open your account at the top of Photos." }
+        if let e = error as? ServerError, e.needsLogin { return "The server asks to log in again. Open your account at the top of Photos." }
         return error.localizedDescription
     }
 }

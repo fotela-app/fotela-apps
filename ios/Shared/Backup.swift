@@ -50,6 +50,8 @@ struct JobPump {
     /// the app, faster while open, sends their files itself. One the system is sending now
     /// starts again from the app.
     var takeBack = false
+    /// The log of the account this run is for, also if the person logs in elsewhere meanwhile.
+    var log: EventLog.Log { EventLog.of(settings) }
 
     /// Time for making new jobs in one run; Apple publishes no budget.
     static let budget: TimeInterval = 15
@@ -82,7 +84,7 @@ struct JobPump {
             note("no upload route for library \(settings.slug): \(error)")
             return .failure
         }
-        var ledger = Ledger(events: EventLog.readAll())
+        var ledger = Ledger(events: log.readAll())
 
         // 1. Finished jobs: retry what failed for a passing reason, acknowledge the rest, and
         //    record what happened only once the change is made.
@@ -96,13 +98,16 @@ struct JobPump {
         // that carries an older token (made before logging in again) is retried with the new one.
         var refusedLogin = false
         PHAssetResourceUploadJob.fetchJobs(action: .acknowledge, options: nil).enumerateObjects { job, _, _ in
-            let refusal = job.state == .failed
+            // Made for another server, before the person logged out and in elsewhere: only
+            // acknowledged. Retried, it would carry this account's token to that server.
+            let ours = Self.goes(Self.destination(of: job), to: settings.server)
+            let refusal = ours && job.state == .failed
                 && codeNeedsLogin(code: readUploadAnswer(headers: Self.headers(of: job) ?? [:]).code)
             let stale = Self.carriesOtherToken(job, token: token)
             if refusal && !stale { refusedLogin = true }
             // While a refusal stands, the token in use is refused: nothing is retried with it.
             let worth = ledger.needsLogin() != nil ? false : (refusal ? stale : Self.worthRetrying(job))
-            let retry = retryable.contains(job.localIdentifier) && worth
+            let retry = ours && retryable.contains(job.localIdentifier) && worth
             // Paused, a job worth retrying is left for the first run after resume: a retry would
             // send it, and acknowledging it instead would count fotela's answer against its file.
             if paused && retry { return }
@@ -130,14 +135,14 @@ struct JobPump {
                         }
                     }
                 }
-                records.forEach(EventLog.append)
+                records.forEach(log.append)
                 // Not if the person logged in again while this run was going: the token it holds is
                 // then an old one, and its refusal must not stop the loop again.
                 if refusedLogin && ledger.needsLogin() == nil && Token.load() == token {
-                    EventLog.append(Event(t: Date(), who: who, kind: .logIn,
+                    log.append(Event(t: Date(), who: who, kind: .logIn,
                                           detail: "the server refused this phone's token on an upload (log_in)"))
                 }
-                ledger = Ledger(events: EventLog.readAll())
+                ledger = Ledger(events: log.readAll())
             } catch {
                 note("acknowledging \(finished.count) finished jobs failed: \(error)")
             }
@@ -165,7 +170,7 @@ struct JobPump {
                     }
                 }
             }
-            EventLog.append(Event(t: Date(), who: who, kind: .slept, count: 0,
+            log.append(Event(t: Date(), who: who, kind: .slept, count: 0,
                                   detail: "completed; paused, cancelled \(cancelled), finished \(finished.count)"))
             return .completed
         }
@@ -173,7 +178,7 @@ struct JobPump {
         // Until the person logs in again, only finished jobs are dealt with: anything made now
         // would carry the refused token.
         if let refused = ledger.needsLogin() {
-            EventLog.append(Event(t: Date(), who: who, kind: .slept, count: 0,
+            log.append(Event(t: Date(), who: who, kind: .slept, count: 0,
                                   detail: "completed; waiting for the person to log in again (refused \(refused.t.formatted(.iso8601))), finished \(finished.count)"))
             return .completed
         }
@@ -241,7 +246,7 @@ struct JobPump {
         // The app is open and sends what is waiting itself: no new job, so no file goes twice.
         // When it leaves the screen it ends this and runs the loop, which then makes them.
         if AppSending.isOn {
-            EventLog.append(Event(t: Date(), who: who, kind: .slept, count: 0,
+            log.append(Event(t: Date(), who: who, kind: .slept, count: 0,
                                   detail: "completed; the app is sending, finished \(finished.count), cancelled \(stuck.count), waiting \(discovery.pending.count)"))
             return .completed
         }
@@ -328,7 +333,7 @@ struct JobPump {
         // a file waits for the next photo, the app being opened, or "Send what's missing".
         let deferred = answeredNow.filter { ledger.wanted(key: $0) }.count
         let more = (outOfTime && room > 0 && !(discovery.pending.isEmpty && discovery.backlog.isEmpty)) || deferred > 0
-        EventLog.append(Event(t: Date(), who: who, kind: .slept, count: UInt32(made),
+        log.append(Event(t: Date(), who: who, kind: .slept, count: UInt32(made),
                               detail: "\(more ? "processing" : "completed"); limit \(PHAssetResourceUploadJob.jobLimit), in use \(used), finished \(finished.count) (retried \(finished.filter(\.retry).count)), made \(made), cancelled \(stuck.count), deferred \(deferred), waiting \(discovery.pending.count), \(String(format: "%.1f", Date().timeIntervalSince(started))) s"))
         return more ? .processing : .completed
     }
@@ -388,8 +393,10 @@ struct JobPump {
     /// Before iOS 26.4 a job has no identifier the log knows (no placeholder when it is made), so
     /// a finished job is matched to its file by the resource it carries, through the `queued`
     /// event the log has for that file. From 26.4 the log's job identifiers are used, never this.
-    static func queuedByResource(_ job: PHAssetResourceUploadJob, ledger: Ledger) -> Event? {
+    static func queuedByResource(_ job: PHAssetResourceUploadJob, ledger: Ledger, server: URL) -> Event? {
         if #available(iOS 26.4, *) { return nil }
+        // Another account's job for the same photo would pass for this account's.
+        guard goes(destination(of: job), to: server) else { return nil }
         let resource = job.resource
         let key = resourceKey(asset: resource.assetLocalIdentifier, resource: String(resource.type.rawValue))
         return ledger.awaitingAnswer(now: Date(), withinSecs: UInt64.max).last { $0.key == key }
@@ -423,7 +430,7 @@ struct JobPump {
             return .refused
         }
         for (item, job) in zip(items, jobIDs) {
-            EventLog.append(Event(t: Date(), who: who, kind: .queued, asset: item.resource.assetLocalIdentifier,
+            log.append(Event(t: Date(), who: who, kind: .queued, asset: item.resource.assetLocalIdentifier,
                                   resource: String(item.resource.type.rawValue), name: item.resource.fileName,
                                   taken: item.taken, job: job))
         }
@@ -437,8 +444,11 @@ struct JobPump {
     }
 
     private func event(for job: PHAssetResourceUploadJob, retried: Bool, ledger: Ledger) -> Event {
-        let queued = ledger.queued(job: job.localIdentifier) ?? Self.queuedByResource(job, ledger: ledger)
-        let headers = Self.headers(of: job)
+        let queued = ledger.queued(job: job.localIdentifier) ?? Self.queuedByResource(job, ledger: ledger, server: settings.server)
+        // Names as fotela wrote them, whatever their case once they reach here.
+        let headers = Self.headers(of: job).map { fields in
+            fields.reduce(into: [String: String]()) { lowered, field in lowered[field.0.lowercased()] = field.1 }
+        }
         let code = readUploadAnswer(headers: headers ?? [:]).code
         var detail: [String] = []
         if #available(iOS 26.4, *), let error = job.error as NSError? {
@@ -448,12 +458,8 @@ struct JobPump {
             detail.append("headers: " + headers.keys.sorted().joined(separator: ","))
         }
         if queued == nil { detail.append("job not in the log") }
-        // A job cancelled here (stuck for a day) is noted, not counted as a failure of its file.
-        let kind: EventKind = switch job.state {
-        case .succeeded: .sent
-        case .failed: .failed
-        default: .note
-        }
+        let (kind, why) = Self.kind(of: job.state, headers: headers)
+        if let why { detail.append(why) }
         detail.insert("job \(job.state.rawValue)", at: 0)
         return Event(t: Date(), who: who, kind: kind, asset: queued?.asset, resource: queued?.resource, name: queued?.name,
                      outcome: headers?["fotela-outcome"], assetId: headers?["fotela-asset"], isFinal: !retried,
@@ -462,7 +468,59 @@ struct JobPump {
     }
 
     private func note(_ text: String) {
-        EventLog.append(Event(t: Date(), who: who, kind: .note, detail: text))
+        log.append(Event(t: Date(), who: who, kind: .note, detail: text))
+    }
+
+    /// Whether a job's request goes to `server`. A request that cannot be read is taken to:
+    /// before, every job was this account's.
+    static func goes(_ destination: URLRequest?, to server: URL) -> Bool {
+        guard let url = destination?.url else { return true }
+        return url.scheme?.lowercased() == server.scheme?.lowercased()
+            && url.host()?.lowercased() == server.host()?.lowercased()
+            && (url.port ?? defaultPort(url)) == (server.port ?? defaultPort(server))
+    }
+
+    private static func defaultPort(_ url: URL) -> Int? {
+        switch url.scheme?.lowercased() {
+        case "https": 443
+        case "http": 80
+        default: nil
+        }
+    }
+
+    /// Cancels every job the system has not finished, when the person logs out: the jobs carry
+    /// this account's token to its server, and their answers would come when another account
+    /// may be logged in. Before iOS 26.5 the system does not list them, and they go on; a run
+    /// for another account then only acknowledges them.
+    static func cancelUnfinished() {
+        guard #available(iOS 26.5, *) else { return }
+        var unfinished: [PHAssetResourceUploadJob] = []
+        PHAssetResourceUploadJob.fetchJobs(action: .process, options: nil).enumerateObjects { job, _, _ in
+            if job.state != .cancelled { unfinished.append(job) }
+        }
+        guard !unfinished.isEmpty else { return }
+        try? PHPhotoLibrary.shared().performChangesAndWait {
+            for job in unfinished { PHAssetResourceUploadJobChangeRequest(for: job)?.cancel() }
+        }
+    }
+
+    /// What a finished job is logged as, and why when it is not what the system says. A job
+    /// cancelled here (stuck for a day) is noted, not counted as a failure of its file.
+    ///
+    /// The system's "succeeded" only means some 2xx came back. Something between the phone and
+    /// the server (a hotel's login page, a proxy) can answer that in fotela's place, and the photo
+    /// would then be taken for sent and never sent again; fotela says how each upload ended. So a
+    /// success whose answer can be read and says nothing of the upload is a failure that says
+    /// nothing about the file either: it is sent again. Before iOS 26.4 the answer cannot be read,
+    /// and the system's word is all there is.
+    static func kind(of state: PHAssetResourceUploadJob.State, headers: [String: String]?) -> (EventKind, String?) {
+        switch state {
+        case .succeeded:
+            guard let headers, !headers.isEmpty, case .missing = readUploadAnswer(headers: headers).outcome else { return (.sent, nil) }
+            return (.failed, "the answer is not fotela's: it says nothing of the upload (no Fotela-Outcome)")
+        case .failed: return (.failed, nil)
+        default: return (.note, nil)
+        }
     }
 }
 

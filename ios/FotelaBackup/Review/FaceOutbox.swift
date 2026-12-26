@@ -127,15 +127,16 @@ final class FaceOutbox {
         }
     }
 
-    /// A network error, 5xx or 429: the answer may yet be recorded, so the same op id goes again.
+    /// A network error, 5xx, 429, or a 401 that is not fotela's (something in between asking for
+    /// its own password): the answer may yet be recorded, so the same op id goes again.
     private static func resendable(_ error: Error) -> Bool {
         if error is URLError { return true }
         guard let server = error as? ServerError else { return false }
-        return server.status >= 500 || server.status == 429 || server.status == 0
+        return server.status >= 500 || server.status == 429 || server.status == 0 || server.notFotelas401
     }
 
     /// Logged out: nothing more can be sent, and nothing is dropped.
-    private static func stopsAtOnce(_ error: Error) -> Bool { (error as? ServerError)?.status == 401 }
+    private static func stopsAtOnce(_ error: Error) -> Bool { (error as? ServerError)?.needsLogin == true }
 
     /// The sentence to show: the server's own for an answer it refused.
     private static func sentence(_ error: Error) -> String {
