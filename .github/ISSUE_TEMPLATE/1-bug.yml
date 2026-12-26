@@ -1,0 +1,105 @@
+name: Bug report
+description: One of the apps behaves differently from what its README says.
+title: ""
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please read CONTRIBUTING.md first: it says what a bug report needs.
+
+        Do not attach private photos, or screenshots that show a real library or real people. A
+        screenshot against a library of a few synthetic or free photos is better.
+
+  - type: dropdown
+    id: app
+    attributes:
+      label: App
+      options:
+        - iPhone
+        - Android
+        - Both
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw, with the words the app showed.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What you tapped, in order, from a screen anyone can find.
+      placeholder: |
+        1. Open Albums
+        2. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: App version and where it came from
+      description: Under About. App Store, TestFlight, the APK from a release, or built from source.
+      placeholder: 0.1.0, APK from the release
+    validations:
+      required: true
+
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and system version
+      placeholder: Pixel 8, Android 16
+    validations:
+      required: true
+
+  - type: input
+    id: server
+    attributes:
+      label: Server version
+      description: The output of `fotela --version` on the server, if one is set up.
+    validations:
+      required: false
+
+  - type: dropdown
+    id: reach
+    attributes:
+      label: How the phone reaches the server
+      options:
+        - The home network (http)
+        - Tailscale
+        - https through a reverse proxy
+        - No server set up
+        - Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: backup
+    attributes:
+      label: For a backup problem
+      description: Was the app open, closed, or the phone locked? What did the app's backup status say (last photo sent, waiting, failed)?
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before sending
+      options:
+        - label: I removed private photos, addresses and account details from everything above.
+          required: true
+        - label: I read CONTRIBUTING.md.
+          required: true
