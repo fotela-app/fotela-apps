@@ -98,7 +98,9 @@ made. The first run prints the certificate to check in there.
 - The person's own password is sent as `current` only after the server asked for it. Server 0.1.0
   refuses a request with a field it does not know.
 - Who a sign-in service signs in (`outside` in the app contract) has no password on the server: they log in
-  with a code, and are offered no new password and no reset link.
+  with a code, and are offered no new password and no reset link. An administrator among them makes or
+  invites an administrator, and makes a reset link, on fotela's web page only: the server answers a phone
+  403 `sign_in_again`, and the app says where to do it.
 - Libraries are aligned for phones with 16 KB pages; `build-core.sh` checks the core's.
 
 ## Tested and not

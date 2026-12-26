@@ -340,6 +340,9 @@ with a UI test that taps, against fotela's `main` with a stand-in for the servic
 to the code, at the first login and at "Log in again"; a code logs in, also after the phone was revoked; the
 account sheet says where the password is changed; an administrator is offered no reset link for them. Someone
 with a password on the same server is still offered both. `FOTELA_DEBUG_SCAN` stood in for the camera.
+Such an administrator who makes or invites an administrator, or makes a reset link, is told to do it on
+fotela's web page, on the page that was open, and nothing is changed; that was against a server which asks
+for it (403 `sign_in_again`).
 
 Not yet, because the simulator has no camera: **the scanner itself**, that is VisionKit reading the code
 off a screen, the system's camera question, and Open Settings after a refusal; the Camera app opening the

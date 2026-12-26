@@ -159,9 +159,10 @@ fun InviteScreen(account: ServerAccount, onDone: () -> Unit) {
                 .padding(horizontal = 24.dp, vertical = 12.dp),
         ) {
             if (problem != null) {
-                val why = when ((problem as? ServerException)?.status) {
-                    400 -> stringResource(R.string.invite_not_accepted)
-                    403 -> stringResource(R.string.invite_only_administrator)
+                val refused = problem as? ServerException
+                val why = when {
+                    refused?.status == 400 -> stringResource(R.string.invite_not_accepted)
+                    refused?.status == 403 && !refused.signInAgain -> stringResource(R.string.invite_only_administrator)
                     else -> failureText(problem)
                 }
                 Text(why, Modifier.padding(bottom = 8.dp), color = colours.danger, style = MaterialTheme.typography.bodyMedium)

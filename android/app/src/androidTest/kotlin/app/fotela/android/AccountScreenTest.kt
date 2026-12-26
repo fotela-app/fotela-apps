@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
@@ -406,6 +407,35 @@ class AccountScreenTest {
         inDialog("Make a reset link").performClick()
         until("the sheet is shown") { rule.onAllNodesWithContentDescription("QR code of the link").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(listOf("{}", """{"current":"mine"}"""), fake.posted.filter { it.first == "$ACCOUNTS/a2/reset" }.map { it.second })
+    }
+
+    @Test
+    fun an_administrator_whom_a_service_signs_in_is_sent_to_the_page_and_asked_for_no_password() {
+        person("a2", "Noor")
+        person("me", "Me", role = "administrator")
+        serve()
+        for (path in listOf("$ACCOUNTS/a2", "$ACCOUNTS/a2/reset")) fake.onPost(path, SIGN_IN_AGAIN, 403)
+        val sentence = "Do this on fotela’s web page. You sign in again there first."
+        // Large words, so that the sentence is below the screen until the page goes to it.
+        scale = 2f
+        show()
+        waitFor("Role")
+        rule.onNodeWithText("Role").performScrollTo().performClick()
+        inDialog("Administrator").performClick()
+        waitFor(sentence)
+        rule.onNodeWithText(sentence).assertIsDisplayed()
+        assertTrue(rule.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty())
+        fake.onPost("$ACCOUNTS/a2/reset", "{}", 503)
+        rule.onNodeWithText("Make a reset link").performScrollTo().performClick()
+        inDialog("Make a reset link").performClick()
+        until("the first sentence went") { !shows(sentence) }
+        fake.onPost("$ACCOUNTS/a2/reset", SIGN_IN_AGAIN, 403)
+        rule.onNodeWithText("Make a reset link").performScrollTo().performClick()
+        inDialog("Make a reset link").performClick()
+        waitFor(sentence)
+        rule.onNodeWithText(sentence).assertIsDisplayed()
+        assertTrue(rule.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty())
+        assertEquals("member", accounts.getValue("a2").getString("role"))
     }
 
     @Test
