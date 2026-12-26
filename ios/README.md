@@ -312,7 +312,7 @@ states reached for real rather than forced, VoiceOver, and anything on a phone.
 
 Logging in with a code, the current password and an administrator's own password (2026-12-21) were
 walked through in the iOS 27.2 simulator (Debug build) by a UI test that taps, against local servers
-from fotela's `add-a-phone` and `administrator-password-again` branches over plain http. Links were
+of fotela over plain http, one of them a build that asks for the administrator's own password. Links were
 opened as the system opens them: with the app closed, over the login screen, over the scanner, over the
 account sheet and over an open question. Tried:
 
