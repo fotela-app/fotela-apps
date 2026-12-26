@@ -23,10 +23,12 @@ import uniffi.fotela_app_core.signInLookPath
 suspend fun LibraryClient.setOwnName(name: String) = ask({ ownNamePath() }, { ownNameBody(name) }) {}
 
 /**
- * Sets a password without the one before, which only a phone's token may. Every other device and
- * browser is logged out; this phone stays.
+ * Sets a password. A phone that logged in with the password needs no [current] one, any other does;
+ * [currentPasswordFailure] tells what a refusal says about it. Every other device and browser is
+ * logged out; this phone stays.
  */
-suspend fun LibraryClient.setNewPassword(new: String) = ask({ ownPasswordPath() }, { newPasswordBody(new) }) {}
+suspend fun LibraryClient.setNewPassword(new: String, current: String? = null) =
+    ask({ ownPasswordPath() }, { newPasswordBody(new, current) }) {}
 
 /** The phones and programs logged in to this account, this one among them. */
 suspend fun LibraryClient.devices(): List<DeviceInfo> = read({ devicesPath() }, how = ::readDevices)

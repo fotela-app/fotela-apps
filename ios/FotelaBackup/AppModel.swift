@@ -46,6 +46,12 @@ final class AppModel {
     var busy = false
     /// Whether the sheet that sets up sync (log in, then which photos) is open.
     var setupOpen = false
+    /// The link the app was opened with, while its sheet is up: over the setup sheet when that is
+    /// open, else over the tabs.
+    var openedInSetup: OpenedLink?
+    var opened: OpenedLink?
+    /// The account the first login on this phone answered with, for the setup screen to name. Not saved.
+    private(set) var account: DeviceAccount?
     /// The server no longer accepts this phone's token (an upload or the app's check was answered
     /// `log_in`), and the person has not logged in again since. From the event log.
     var needsLogin = false
@@ -121,26 +127,34 @@ final class AppModel {
                 throw ServerError(status: 0, code: nil, message: "the address must start with https:// or http://")
             }
             // The keychain first: a failure after the login would leave a device on the server.
-            try Token.save("probe")
-            Token.remove()
-            var server = Server(base: base)
+            try Token.check()
+            let server = Server(base: base)
             try await server.discover()
-            let device = try await server.logIn(login: login, password: password, deviceName: "\(UIDevice.current.model) (fotela)")
-            server.token = device.token
-            guard let library = try await server.libraries().first(where: \.takesUploads) else {
-                throw ServerError(status: 0, code: nil, message: "this account cannot upload to any library")
-            }
-            try Token.save(device.token)
-            let s = Settings(server: base, login: login, deviceID: device.deviceID, slug: library.slug, libraryName: library.name)
-            try s.save()
-            settings = s
-            needsLogin = false
-            log(.loggedIn, "logged in as \(login), library \(library.slug)")
-            refresh()
-            asksWhoYouAre = true
+            let device = try await server.logIn(login: login, password: password, deviceName: Self.deviceName)
+            try await begin(device, login: login, on: server)
         } catch {
             problem = error.localizedDescription
         }
+    }
+
+    private static var deviceName: String { "\(UIDevice.current.model) (fotela)" }
+
+    /// The first login on this phone, answered with `device`: its library, token and settings.
+    private func begin(_ device: DeviceLogin, login: String, on server: Server) async throws {
+        var server = server
+        server.token = device.token
+        guard let library = try await server.libraries().first(where: \.takesUploads) else {
+            throw ServerError(status: 0, code: nil, message: "this account cannot upload to any library")
+        }
+        try Token.save(device.token)
+        let s = Settings(server: server.base, login: login, deviceID: device.deviceId, slug: library.slug, libraryName: library.name)
+        try s.save()
+        settings = s
+        account = device.account
+        needsLogin = false
+        log(.loggedIn, "logged in as \(login), library \(library.slug)")
+        refresh()
+        asksWhoYouAre = true
     }
 
     /// After the server stopped accepting this phone's token: a new token for the same server,
@@ -148,40 +162,115 @@ final class AppModel {
     /// log stay, so photos taken in the meantime are still sent. Jobs made with the old token are
     /// retried or made again with the new one by the job loop.
     func logInAgain(password: String) async {
-        guard var s = settings else { return }
+        guard let s = settings else { return }
         busy = true
         defer { busy = false }
         problem = nil
         do {
-            var server = Server(base: s.server)
+            let server = Server(base: s.server)
             try await server.discover()
-            let device = try await server.logIn(login: s.login, password: password, deviceName: "\(UIDevice.current.model) (fotela)")
-            server.token = device.token
-            guard let library = try await server.libraries().first(where: { $0.slug == s.slug }), library.takesUploads else {
-                throw ServerError(status: 0, code: nil, message: "this account can no longer upload to the library \(s.libraryName)")
-            }
-            try Token.save(device.token)
-            // The old device is most likely revoked already; if not, it goes now.
-            let old = s.deviceID
-            try? await server.logOut(deviceID: old)
-            s.deviceID = device.deviceID
-            try s.save()
-            settings = s
-            needsLogin = false
-            log(.loggedIn, "logged in again as \(s.login)")
-            // A read already going would bring back the need to log in.
-            refresh()
-            let token = device.token
-            let current = s
-            // The app sends while open; the job loop deals with the jobs made with the old token
-            // and, while the app sends, makes none.
-            startForeground()
-            if extensionUsable {
-                await Task.detached { _ = JobPump(settings: current, token: token, who: "app").run() }.value
-            }
-            refresh()
+            let device = try await server.logIn(login: s.login, password: password, deviceName: Self.deviceName)
+            try await goOn(as: device, settings: s)
         } catch {
             problem = error.localizedDescription
+        }
+    }
+
+    /// Goes on with the new token of `device` where the settings `s` left off.
+    private func goOn(as device: DeviceLogin, settings s: Settings) async throws {
+        var s = s
+        let server = Server(base: s.server, token: device.token)
+        guard let library = try await server.libraries().first(where: { $0.slug == s.slug }), library.takesUploads else {
+            throw ServerError(status: 0, code: nil, message: "this account can no longer upload to the library \(s.libraryName)")
+        }
+        try Token.save(device.token)
+        // The old device is most likely revoked already; if not, it goes now.
+        let old = s.deviceID
+        try? await server.logOut(deviceID: old)
+        s.deviceID = device.deviceId
+        try s.save()
+        settings = s
+        needsLogin = false
+        log(.loggedIn, "logged in again as \(s.login)")
+        // A read already going would bring back the need to log in.
+        refresh()
+        let token = device.token
+        let current = s
+        // The app sends while open; the job loop deals with the jobs made with the old token
+        // and, while the app sends, makes none.
+        startForeground()
+        if extensionUsable {
+            await Task.detached { _ = JobPump(settings: current, token: token, who: "app").run() }.value
+        }
+        refresh()
+    }
+
+    /// A link the app was opened with: from the Camera, or "Open in fotela" on the page.
+    func open(_ url: URL) {
+        let link = OpenedLink(link: readFotelaLink(text: url.absoluteString))
+        if case .phone = link.link, !loggedIn { setupOpen = true }
+        if setupOpen { openedInSetup = link } else { opened = link }
+    }
+
+    /// Why a code of "Add a phone" is not for this phone, found without a word to any server.
+    func refusal(of link: AddPhoneLink) -> CodeProblem? {
+        do { try checkServerAddress(address: link.origin) } catch let CoreError.Invalid(message) {
+            return CodeProblem(text: "The address in the code, \(link.origin), will not do: \(message).")
+        } catch {
+            return CodeProblem(text: error.localizedDescription)
+        }
+        guard loggedIn, let s = settings else { return nil }
+        let base = s.server.absoluteString
+        guard needsLogin else {
+            return CodeProblem(title: "Already logged in",
+                               text: "This phone syncs to \(serverName(address: base)) as \(s.login), and the code was not used. To use another account, log out of this phone first.")
+        }
+        guard sameServer(origin: link.origin, base: base) else {
+            // The same name twice says nothing: then the two differ in http and https.
+            let names = (link.serverName, serverName(address: base))
+            let (other, own) = names.0 == names.1 ? (link.origin, base) : names
+            return CodeProblem(title: "A code of another server",
+                               text: "This code is for \(other). This phone syncs to \(own): open fotela there and show a code.")
+        }
+        return nil
+    }
+
+    /// Logs in with a code of "Add a phone", once the person has said yes to its server: the first
+    /// login of this phone, or again where the server stopped accepting it. Nil when logged in.
+    func logIn(with link: AddPhoneLink) async -> CodeProblem? {
+        if let refusal = refusal(of: link) { return refusal }
+        guard !busy, let base = URL(string: link.origin) else { return CodeProblem(text: "fotela is busy. Try again.", codeLeft: true) }
+        busy = true
+        defer { busy = false }
+        problem = nil
+        let server = Server(base: base)
+        let device: DeviceLogin
+        do {
+            try await server.discover()
+            // The keychain before the code: a failure after it would use it up for nothing.
+            if !loggedIn { try Token.check() }
+            device = try await server.logIn(code: link.code, deviceName: Self.deviceName)
+        } catch {
+            return CodeProblem(error, origin: link.origin)
+        }
+        // The code is used up from here, and the server has a device for this phone.
+        do {
+            if loggedIn, let s = settings {
+                guard sameAccount(answered: device.account, login: s.login) else {
+                    throw CodeProblem(title: "A code of another account",
+                                      text: "This is a code of \(device.account.words). This phone stays with \(s.login), and what waits to be sent stays. Show a code while logged in as \(s.login).")
+                }
+                try await goOn(as: device, settings: s)
+            } else {
+                try await begin(device, login: device.account.login, on: server)
+            }
+            return nil
+        } catch {
+            // Not left behind on the account: this phone never uses the device it was given.
+            let removed = (try? await Server(base: base, token: device.token).revoke(deviceID: device.deviceId)) != nil
+            var problem = error as? CodeProblem ?? CodeProblem(text: error.localizedDescription)
+            if !removed { problem.text += "\n\nThe server still lists this phone for \(device.account.words): revoke it there, under Devices." }
+            return problem
         }
     }
 
@@ -193,6 +282,7 @@ final class AppModel {
         stopForeground()
         Token.remove()
         Settings.remove()
+        account = nil
         Discovery.remove()
         try? Pause.set(false)
         paused = Pause.isOn

@@ -5,6 +5,7 @@ import uniffi.fotela_app_core.AccountChange
 import uniffi.fotela_app_core.CollectAnswer
 import uniffi.fotela_app_core.CollectChange
 import uniffi.fotela_app_core.CollectLink
+import uniffi.fotela_app_core.CurrentPasswordFailure
 import uniffi.fotela_app_core.DeviceInfo
 import uniffi.fotela_app_core.Family
 import uniffi.fotela_app_core.FamilyMember
@@ -37,6 +38,7 @@ import uniffi.fotela_app_core.collectChangeBody
 import uniffi.fotela_app_core.collectLinkPath
 import uniffi.fotela_app_core.collectPath
 import uniffi.fotela_app_core.collectRemovePath
+import uniffi.fotela_app_core.currentPasswordFailure
 import uniffi.fotela_app_core.familyMePath
 import uniffi.fotela_app_core.familyMemberPath
 import uniffi.fotela_app_core.familyMemberRemovePath
@@ -79,6 +81,7 @@ import uniffi.fotela_app_core.readSharedLists
 import uniffi.fotela_app_core.readWaiting
 import uniffi.fotela_app_core.relateBody
 import uniffi.fotela_app_core.removeBody
+import uniffi.fotela_app_core.resetLinkBody
 import uniffi.fotela_app_core.sharedPath
 import uniffi.fotela_app_core.sharedSeenPath
 import uniffi.fotela_app_core.waitingPath
@@ -86,19 +89,27 @@ import uniffi.fotela_app_core.waitingPath
 // What the client asks about the people of the server: their accounts, the family, invitations,
 // and what is shared with whom. None of these is asked a second time by itself.
 
-// The accounts, for an administrator.
+// The accounts, for an administrator. Where someone is given power over the server, it wants the
+// administrator's own password as `current`. A server from before that refuses the field like any it
+// does not know, so it is left out until the server has asked for it: see [currentPassword].
+
+/** What this failure says of the `current` password; null when it says nothing of it. */
+fun Throwable.currentPassword(): CurrentPasswordFailure? = (this as? ServerException)
+    ?.let { currentPasswordFailure(it.status.toUShort(), it.code, it.retryAfterSeconds) }
+    ?.takeIf { it != CurrentPasswordFailure.Other }
 
 suspend fun LibraryClient.accounts(): List<ManagedAccount> = read({ accountsPath() }, how = ::readAccounts)
 
-suspend fun LibraryClient.changeAccount(id: String, change: AccountChange): ManagedAccount =
-    ask({ accountPath(id) }, { accountChangeBody(change) }, ::readAccountAnswer)
+suspend fun LibraryClient.changeAccount(id: String, change: AccountChange, current: String? = null): ManagedAccount =
+    ask({ accountPath(id) }, { accountChangeBody(change, current) }, ::readAccountAnswer)
 
 /** [newOwners] get the libraries that only this account owns. */
 suspend fun LibraryClient.removeAccount(id: String, newOwners: List<NewOwner>): ManagedAccount =
     ask({ accountRemovePath(id) }, { removeBody(newOwners) }, ::readAccountAnswer)
 
 /** A link that sets a new password once. Its token is in no other answer: it is shown and not kept. */
-suspend fun LibraryClient.makeResetLink(id: String): ResetLink = ask({ accountResetPath(id) }, how = ::readResetLink)
+suspend fun LibraryClient.makeResetLink(id: String, current: String? = null): ResetLink =
+    ask({ accountResetPath(id) }, { if (current == null) "{}" else resetLinkBody(current) }, ::readResetLink)
 
 suspend fun LibraryClient.accountDevices(id: String): List<DeviceInfo> = read({ accountDevicesPath(id) }, how = ::readDevices)
 
@@ -108,10 +119,10 @@ suspend fun LibraryClient.removeAccountDevice(id: String, device: String) = ask(
 
 suspend fun LibraryClient.invitations(): List<Invitation> = read({ invitationsPath() }, how = ::readInvitations)
 
-suspend fun LibraryClient.invite(request: InvitationRequest): InvitationMade =
-    ask({ invitationsPath() }, { invitationBody(request) }, ::readInvitationMade)
+suspend fun LibraryClient.invite(request: InvitationRequest, current: String? = null): InvitationMade =
+    ask({ invitationsPath() }, { invitationBody(request, current) }, ::readInvitationMade)
 
-/** One invitation, with its token for as long as it can be used. */
+/** One invitation, with its token for as long as it can be used. An administrator's has it only when it is made. */
 suspend fun LibraryClient.invitation(link: String): InvitationAgain = read({ invitationPath(link) }, how = ::readInvitationAgain)
 
 suspend fun LibraryClient.withdrawInvitation(link: String): Invitation = ask({ invitationRemovePath(link) }, how = ::readInvitationAnswer)

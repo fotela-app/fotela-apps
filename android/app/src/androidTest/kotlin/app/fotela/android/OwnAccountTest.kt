@@ -30,6 +30,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.fotela.android.data.ServerAccount
 import app.fotela.android.ui.FotelaTheme
+import app.fotela.android.ui.PasswordRow
 import app.fotela.android.ui.account.DevicesScreen
 import app.fotela.android.ui.account.NewPasswordScreen
 import app.fotela.android.ui.account.OwnNameScreen
@@ -95,7 +96,7 @@ class OwnAccountTest {
     private fun name(screen: ServerAccount = account()) = show { OwnNameScreen(screen) { closed++ } }
 
     private fun password(login: String = "ada") =
-        show { NewPasswordScreen(account(), login, { closed++ }) { next -> answer = next; { asked++; next(owner) } } }
+        show { NewPasswordScreen(account(), login, "d1", { closed++ }) { next -> answer = next; { asked++; next(owner) } } }
 
     private fun devices(thisPhone: String = "d1") = show { DevicesScreen(account(), thisPhone) { closed++ } }
 
@@ -180,6 +181,66 @@ class OwnAccountTest {
         assertEquals(listOf("""{"new":"$horse"}"""), sent(passwordPath))
         rule.onNodeWithText("Done").performClick()
         assertEquals(1, closed)
+    }
+
+    @Test
+    fun who_signs_in_with_another_service_is_told_where_the_password_is_and_offered_no_new_one() {
+        var opened = 0
+        show { PasswordRow(elsewhere = true) { opened++ } }
+        rule.onNodeWithText("You sign in with another service. Change it there.").assertExists().performClick()
+        rule.onNodeWithText("New password").assertDoesNotExist()
+        assertEquals(0, opened)
+        show { PasswordRow(elsewhere = false) { opened++ } }
+        rule.onNodeWithText("New password").performClick()
+        assertEquals(1, opened)
+    }
+
+    private fun byCode() = fake.on(devicesPath, """{"devices":[{"device_id":"d1","name":"Ada’s phone","created":"2026-12-21T09:00:00Z","by":"code"}]}""")
+
+    private fun typeCurrent(text: String) = type("Current password", text)
+
+    @Test
+    fun a_phone_added_by_a_code_asks_for_the_current_password_and_sends_it() {
+        byCode()
+        fake.onPost(passwordPath)
+        password()
+        shown("Current password")
+        fill()
+        rule.onNodeWithText("Set the new password").assertIsNotEnabled()
+        typeCurrent("the old one")
+        press()
+        shown("New password set")
+        assertEquals("""{"current":"the old one","new":"$horse"}""", sent(passwordPath).single().trim('{', '}').split(',').sorted().joinToString(",", "{", "}"))
+    }
+
+    @Test
+    fun a_phone_that_logged_in_with_the_password_is_not_asked_for_it() {
+        threePhones()
+        password()
+        rule.waitUntil("the devices were read", 5_000) { fake.asked.any { it.endsWith(devicesPath) } }
+        rule.waitForIdle()
+        rule.onNodeWithText("Current password").assertDoesNotExist()
+    }
+
+    @Test
+    fun a_server_that_wants_the_current_password_after_all_gets_it_and_a_wrong_one_is_said() {
+        fake.onPost(passwordPath, """{"error":"no","code":"current_needed"}""", 400)
+        password()
+        fill()
+        press()
+        shown("The server also wants your current password.")
+        fake.onPost(passwordPath, """{"error":"no","code":"wrong_current"}""", 403)
+        typeCurrent("not it")
+        press()
+        shown("That is not your password.")
+        fake.onPost(passwordPath, """{"error":"no","code":"too_many_attempts"}""", 429)
+        press()
+        shown("Too many tries. Try again later.")
+        fake.onPost(passwordPath)
+        typeCurrent("the old one")
+        press()
+        shown("New password set")
+        assertEquals(listOf(false, true, true, true), sent(passwordPath).map { "current" in it })
     }
 
     @Test
@@ -347,7 +408,7 @@ class OwnAccountTest {
         password()
         fill()
         // The test's lock never answers by itself: the answer comes after the phone was turned.
-        show { NewPasswordScreen(account(), "ada", { closed++ }) { next -> answer = next; { asked++ } } }
+        show { NewPasswordScreen(account(), "ada", "d1", { closed++ }) { next -> answer = next; { asked++ } } }
         press()
         assertEquals(1, asked)
         turn()
@@ -373,24 +434,29 @@ class OwnAccountTest {
 
     @Test fun zz_shot_name() = looks("name", { OwnNameScreen(account()) {} }) { typeName("Noor"); shown("How you are shown") }
 
-    @Test fun zz_shot_password_empty() = looks("password-empty", { NewPasswordScreen(account(), "ada", {}) }) { shown("At least 8 characters.") }
+    @Test fun zz_shot_password_empty() = looks("password-empty", { NewPasswordScreen(account(), "ada", "d1", {}) }) { shown("At least 8 characters.") }
 
-    @Test fun zz_shot_password_filled() = looks("password-filled", { NewPasswordScreen(account(), "ada", {}) }) { fill() }
+    @Test fun zz_shot_password_filled() = looks("password-filled", { NewPasswordScreen(account(), "ada", "d1", {}) }) { fill() }
 
-    @Test fun zz_shot_password_different() = looks("password-different", { NewPasswordScreen(account(), "ada", {}) }) {
+    @Test fun zz_shot_password_different() = looks("password-different", { NewPasswordScreen(account(), "ada", "d1", {}) }) {
         fill("abcdefgh", "abcdefgi")
         shown(checkNewPassword("abcdefgh", "abcdefgi")!!)
     }
 
-    @Test fun zz_shot_password_not_owner() = looks("password-not-owner", { NewPasswordScreen(account(), "ada", {}) { next -> { next(Owner.NotConfirmed) } } }) {
+    @Test fun zz_shot_password_not_owner() = looks("password-not-owner", { NewPasswordScreen(account(), "ada", "d1", {}) { next -> { next(Owner.NotConfirmed) } } }) {
         fill()
         press()
         shown("Not confirmed.")
     }
 
+    @Test fun zz_shot_password_by_code() {
+        byCode()
+        looks("password-by-code", { NewPasswordScreen(account(), "ada", "d1", {}) }) { shown("Current password") }
+    }
+
     @Test fun zz_shot_password_done() {
         fake.onPost(passwordPath)
-        looks("password-done", { NewPasswordScreen(account(), "ada", {}) { next -> { next(Owner.Proved) } } }) {
+        looks("password-done", { NewPasswordScreen(account(), "ada", "d1", {}) { next -> { next(Owner.Proved) } } }) {
             // The view model keeps it done from one look to the next.
             if (rule.onAllNodesWithText("Set the new password").fetchSemanticsNodes().isNotEmpty()) {
                 fill()

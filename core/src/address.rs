@@ -57,13 +57,13 @@ mod tests {
     #[test]
     fn https_is_accepted_for_any_host() {
         assert!(ok("https://photos.example"));
-        assert!(ok("https://porch.tail5f0a.ts.net:8446"));
+        assert!(ok("https://photos.example-tailnet.ts.net:8446"));
         assert!(ok("https://8.8.8.8"));
     }
 
     #[test]
     fn http_is_accepted_for_home_network_addresses() {
-        assert!(ok("http://192.168.1.26:8470"));
+        assert!(ok("http://192.168.1.10:8470"));
         assert!(ok("http://10.0.0.5:8470"));
         assert!(ok("http://172.16.0.1"));
         assert!(ok("http://172.31.255.255"));
@@ -72,12 +72,12 @@ mod tests {
         assert!(ok("http://[fe80::1]:8470"));
         assert!(ok("http://[fd00::1]"));
         assert!(ok("http://[::1]:8470"));
-        assert!(ok(" http://192.168.1.26:8470/ "));
+        assert!(ok(" http://192.168.1.10:8470/ "));
     }
 
     #[test]
     fn http_is_accepted_for_tailscale_addresses() {
-        assert!(ok("http://100.113.44.104:8470"));
+        assert!(ok("http://100.101.102.103:8470"));
         assert!(ok("http://100.64.0.1"));
         assert!(ok("http://100.127.255.255"));
         assert!(ok("http://[fd7a:115c:a1e0::1]:8470"));
@@ -98,16 +98,16 @@ mod tests {
         assert!(!ok("http://100.128.0.1"));
         assert!(!ok("http://172.32.0.1"));
         assert!(!ok("http://[2001:db8::1]"));
-        assert!(!ok("http://porch.tail5f0a.ts.net:8470"));
+        assert!(!ok("http://photos.example-tailnet.ts.net:8470"));
         assert!(!ok("http://local"));
         assert!(!ok("http://evil.local.example"));
     }
 
     #[test]
     fn an_address_that_is_not_http_or_https_is_refused() {
-        assert!(!ok("ftp://192.168.1.26"));
-        assert!(!ok("192.168.1.26:8470"));
+        assert!(!ok("ftp://192.168.1.10"));
+        assert!(!ok("192.168.1.10:8470"));
         assert!(!ok("http://"));
-        assert!(!ok("http://user@192.168.1.26"));
+        assert!(!ok("http://user@192.168.1.10"));
     }
 }

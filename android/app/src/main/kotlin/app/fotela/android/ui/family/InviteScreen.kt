@@ -58,6 +58,8 @@ import app.fotela.android.ui.Icons
 import app.fotela.android.ui.ListRow
 import app.fotela.android.ui.Opens
 import app.fotela.android.ui.Read
+import app.fotela.android.ui.account.Question
+import app.fotela.android.ui.account.rememberOwnPassword
 import app.fotela.android.ui.colours
 import app.fotela.android.ui.failureText
 import app.fotela.android.ui.rememberAsking
@@ -86,6 +88,9 @@ import uniffi.fotela_app_core.relationWord
 // The invitation made is held here, in memory, with its token: never in saved state, a route or a file.
 internal class MadeInvitation : ViewModel() {
     var value by mutableStateOf<InvitationMade?>(null)
+
+    /** The server gives its link out this once: it asked for a password before it made it. */
+    var shownOnce by mutableStateOf(false)
 }
 
 /** What a person can be to somebody, as the server's invitation names it. */
@@ -107,6 +112,7 @@ private const val LEVEL = "level:"
 fun InviteScreen(account: ServerAccount, onDone: () -> Unit) {
     val asking = rememberAsking("invite")
     val made = viewModel(key = "invite/made") { MadeInvitation() }
+    val password = rememberOwnPassword("invite")
     val family = rememberReading(account, "invite/family") { it.family() }
     val groups = rememberReading(account, "invite/groups") { it.groups() }
 
@@ -142,7 +148,9 @@ fun InviteScreen(account: ServerAccount, onDone: () -> Unit) {
             name.trim(), if (administrator) "administrator" else "member", if (administrator) emptyList() else sent,
             groups.value.orEmpty().map { it.groupId }.filter { it in ticked }, ownLibrary, accountEnds, relation,
         )
-        made.value = account.change { it.invite(request) }
+        made.value = password.with { current ->
+            account.change { it.invite(request, current) }.also { made.shownOnce = current != null }
+        }
     }
 
     InviteFrame(if (now == null) stringResource(R.string.invite_title) else "", onDone, if (now == null) colours.bg else colours.surface, bottomBar = {
@@ -164,7 +172,7 @@ fun InviteScreen(account: ServerAccount, onDone: () -> Unit) {
         }
     }) { inner ->
         if (now != null) {
-            InvitationOf(account, now.invitation, now.token, asking.working == TAKE_BACK, asking.problemOf(TAKE_BACK), inner) { takeBack(account, asking, now.invitation.linkId) }
+            InvitationOf(account, now.invitation, now.token, made.shownOnce, asking.working == TAKE_BACK, asking.problemOf(TAKE_BACK), inner) { takeBack(account, asking, now.invitation.linkId) }
         } else Column(Modifier.padding(inner).verticalScroll(rememberScrollState())) {
             OutlinedTextField(
                 name, { name = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -203,6 +211,10 @@ fun InviteScreen(account: ServerAccount, onDone: () -> Unit) {
             }
         }
     }
+
+    password.Question(
+        stringResource(R.string.invite_administrator_title, name.trim()), stringResource(R.string.account_of_administrator_detail), stringResource(R.string.invite_create),
+    )
 
     val wordsFor = KINDS.map { relationWord(it, null) ?: it }
     when {
@@ -268,7 +280,9 @@ fun InvitationScreen(account: ServerAccount, linkId: String, onDone: () -> Unit)
         if (gone) Note(R.string.invitation_gone, inner) else Read(reading, { refresh.refresh() }) { found ->
             val token = found.token
             if (token != null) {
-                InvitationOf(account, found.invitation, token, asking.working == TAKE_BACK, asking.problemOf(TAKE_BACK), inner) { takeBack(account, asking, linkId) }
+                InvitationOf(account, found.invitation, token, false, asking.working == TAKE_BACK, asking.problemOf(TAKE_BACK), inner) { takeBack(account, asking, linkId) }
+            } else if (found.invitation.state == "live") {
+                InvitationHeld(found.invitation, asking.working == TAKE_BACK, asking.problemOf(TAKE_BACK), { takeBack(account, asking, linkId) }, Modifier.padding(inner))
             } else {
                 val words = when (found.invitation.state) {
                     "used" -> R.string.invitation_used
@@ -289,13 +303,14 @@ private fun InvitationOf(
     account: ServerAccount,
     invitation: Invitation,
     token: String,
+    shownOnce: Boolean,
     working: Boolean,
     problem: IOException?,
     inner: PaddingValues,
     onTakeBack: () -> Unit,
 ) {
     val link = remember(account.client, token) { invitationLink(account.client.server.base.toString(), token) }
-    Column(Modifier.padding(inner).verticalScroll(rememberScrollState())) { InvitationCard(invitation, link, working, problem, onTakeBack) }
+    Column(Modifier.padding(inner).verticalScroll(rememberScrollState())) { InvitationCard(invitation, link, working, problem, onTakeBack, shownOnce = shownOnce) }
 }
 
 @Composable

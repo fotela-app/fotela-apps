@@ -6,6 +6,7 @@ import SwiftUI
 struct SyncSetupSheet: View {
     @Bindable var model: AppModel
     @Environment(\.dismiss) private var dismiss
+    @State private var scan = CodeScan()
 
     var body: some View {
         NavigationStack {
@@ -14,14 +15,17 @@ struct SyncSetupSheet: View {
                     // Not now, or a swipe down, leaves sync off; it is switched on later in the account sheet.
                     SetupView(model: model) { dismiss() }
                 } else {
-                    LoginView(model: model)
+                    LoginView(model: model, scan: scan)
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                         }
                 }
             }
         }
+        // Logged in, this sheet goes on to its next screen by itself.
+        .scans(scan, model: model) {}
         .onAppear { model.problem = nil }
+        .sheet(item: $model.openedInSetup) { OpenedLinkSheet(model: model, opened: $0) }
     }
 }
 

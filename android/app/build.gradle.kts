@@ -74,6 +74,15 @@ dependencies {
     implementation(libs.media3.okhttp)
     implementation(libs.exifinterface)
     implementation(libs.zxing.core)
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
+    implementation(libs.camera.compose) {
+        // Annotations for compilers, which guava names and Media3 leaves out as well.
+        exclude("org.checkerframework", "checker-qual")
+        exclude("com.google.errorprone", "error_prone_annotations")
+        exclude("com.google.code.findbugs", "jsr305")
+        exclude("com.google.j2objc", "j2objc-annotations")
+    }
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.test)
@@ -121,7 +130,7 @@ abstract class LibraryLicences @Inject constructor(private val exec: ExecOperati
 
 val libraryLicences = tasks.register<LibraryLicences>("libraryLicences") {
     root = configurations.named("releaseRuntimeClasspath").flatMap { it.incoming.resolutionResult.rootComponent }
-    script.from(rootProject.file("../scripts/android-licences.py"), rootProject.file("../scripts/libffi.txt"), rootProject.file("../deny.toml"))
+    script.from(rootProject.file("../scripts/android-licences.py"), rootProject.file("../scripts/libffi.txt"), rootProject.file("../scripts/libyuv.txt"), rootProject.file("../deny.toml"))
     own.from(rootProject.file("../LICENSE"), rootProject.file("../APP-STORE-PERMISSION"))
     gradleHome = gradle.gradleUserHomeDir
 }

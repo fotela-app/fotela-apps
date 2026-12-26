@@ -15,7 +15,7 @@ struct FamilyPersonView: View {
     @State private var accounts: [ManagedAccount] = []
     @State private var family: Family?
     @State private var ownId: String?
-    @State private var devices: [Device] = []
+    @State private var devices: [DeviceInfo] = []
     @State private var photoNames: [String] = []
     @State private var loaded = false
     @State private var gone = false
@@ -24,13 +24,14 @@ struct FamilyPersonView: View {
 
     @State private var end: EndChoice = .never
     @State private var relating = false
-    @State private var askingDevice: Device?
+    @State private var askingDevice: DeviceInfo?
     @State private var askingOff = false
     @State private var askingReset = false
     @State private var askingRemove = false
     @State private var choosingOwners = false
     @State private var ownersChosen = false
     @State private var owners: [String: String] = [:]
+    @State private var own = OwnPassword()
     /// The reset link, with its token, while the sheet that shows it is open: nowhere else.
     @State private var reset: ResetLink?
 
@@ -76,6 +77,7 @@ struct FamilyPersonView: View {
         .disabled(busy)
         .task(id: state.generation) { await load() }
         .refreshable { await load() }
+        .asks(own)
         .sheet(isPresented: $relating) {
             if let member {
                 RelationSheet(state: state, memberId: member.memberId, name: member.name, family: $family)
@@ -235,8 +237,8 @@ struct FamilyPersonView: View {
         }
     }
 
-    private func lastUsed(_ device: Device) -> String {
-        guard let text = device.last_used, let date = Dates.utcText(text) else {
+    private func lastUsed(_ device: DeviceInfo) -> String {
+        guard let text = device.lastUsed, let date = Dates.utcText(text) else {
             return "Never used since the server started"
         }
         let when = Date.now.timeIntervalSince(date) < 60 ? "just now" : date.formatted(.relative(presentation: .named))
@@ -246,8 +248,9 @@ struct FamilyPersonView: View {
     @ViewBuilder private func accountSection(_ account: ManagedAccount, _ controls: PersonControls) -> some View {
         if controls.administer {
             Section {
+                // Shows what the server holds: a cancelled question leaves it as it was.
                 Picker("Role", selection: Binding(get: { account.role }, set: { role in
-                    Task { await change(.role(role: role)) }
+                    Task { await setRole(role, name: account.name) }
                 })) {
                     Text("Member").tag("member")
                     Text("Administrator").tag("administrator")
@@ -384,14 +387,28 @@ struct FamilyPersonView: View {
         }
     }
 
-    /// Sends one change, then reads again whatever the answer was.
+    private func setRole(_ role: String, name: String) async {
+        guard role == "administrator" else { return await change(.role(role: role)) }
+        let words = OwnPassword.Words(title: "Make \(name) an administrator?",
+                                      reason: "They will see every library and can change everything here: people, libraries, backup. Your own password is needed.",
+                                      button: "Make administrator")
+        await changing(.account) { client in
+            _ = try await own.send(words) { try await client.changeAccount(accountId, .role(role: role), current: $0) }
+        }
+    }
+
     private func change(_ change: AccountChange, part: Part = .account) async {
+        await changing(part) { client in _ = try await client.changeAccount(accountId, change) }
+    }
+
+    /// Sends one change, then reads again whatever the answer was.
+    private func changing(_ part: Part, _ send: (LibraryClient) async throws -> Void) async {
         guard let client = state.client else { return }
         busy = true
         problems[part] = nil
         var failure: Error?
         do {
-            _ = try await client.changeAccount(accountId, change)
+            try await send(client)
         } catch {
             failure = error
         }
@@ -420,13 +437,13 @@ struct FamilyPersonView: View {
         await change(.grants(grants: grants), part: .grants)
     }
 
-    private func removeDevice(_ device: Device) async {
+    private func removeDevice(_ device: DeviceInfo) async {
         guard let client = state.client else { return }
         busy = true
         problems[.devices] = nil
         var failure: Error?
         do {
-            try await client.removeAccountDevice(accountId, deviceId: device.device_id)
+            try await client.removeAccountDevice(accountId, deviceId: device.deviceId)
         } catch {
             failure = error
         }
@@ -442,7 +459,10 @@ struct FamilyPersonView: View {
         busy = true
         problems[.account] = nil
         do {
-            reset = try await client.makeResetLink(accountId)
+            let words = OwnPassword.Words(title: "Your password",
+                                          reason: "Whoever has the link can log in as \(account?.name ?? "them"), so making it needs your own password.",
+                                          button: "Make a reset link")
+            reset = try await own.send(words) { try await client.makeResetLink(accountId, current: $0) }
         } catch {
             if isGone(error) { leave() } else { problems[.account] = LibraryState.message(error) }
         }

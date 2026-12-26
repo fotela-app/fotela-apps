@@ -58,7 +58,7 @@ class SignInTest {
         rule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) {
                 FotelaTheme(dark) {
-                    SignInScreen(links.opened!!, signer, onClose = { closed++ }, ownerCheck = { answer -> { asked++; answer(owner) } })
+                    SignInScreen(links.browser!!, signer, onClose = { closed++ }, ownerCheck = { answer -> { asked++; answer(owner) } })
                 }
             }
         }
@@ -146,13 +146,6 @@ class SignInTest {
     }
 
     @Test
-    fun a_link_of_something_else_and_a_phone_without_a_login_ask_the_server_nothing() {
-        show("fotela://sign-in#c=nothing")
-        shown("Not a sign-in link")
-        assertEquals(0, fake.posted.size)
-    }
-
-    @Test
     fun a_phone_without_a_login_says_to_set_up_sync_first() {
         show(signer = Signer.Nobody)
         shown("Set up sync on this phone first.")
@@ -174,7 +167,7 @@ class SignInTest {
         owner = Owner.NotConfirmed
         asks()
         fun content(activity: ComponentActivity) = activity.setContent {
-            FotelaTheme { SignInScreen(links.opened!!, signer, onClose = {}, ownerCheck = { answer -> { asked++; answer(owner) } }) }
+            FotelaTheme { SignInScreen(links.browser!!, signer, onClose = {}, ownerCheck = { answer -> { asked++; answer(owner) } }) }
         }
         rule.activityRule.scenario.onActivity(::content)
         shown("Which number")

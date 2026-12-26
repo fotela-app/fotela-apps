@@ -1,26 +1,6 @@
 import LocalAuthentication
 import SwiftUI
 
-/// A sign-in link the app was opened with (`fotela://sign-in#o=…&c=…`, from a browser's QR code),
-/// or why it cannot be used. The code lives only here and in the sheet's state.
-struct OpenedSignIn: Identifiable {
-    let id = UUID()
-    var link: SignInLink?
-    var problem: String?
-
-    init(url: URL, loggedIn: Bool) {
-        guard let link = try? readSignInLink(link: url.absoluteString) else {
-            problem = "This is not a fotela sign-in link."
-            return
-        }
-        guard loggedIn else {
-            problem = "Set up sync on this phone first. A browser is signed in as the account this phone uses."
-            return
-        }
-        self.link = link
-    }
-}
-
 /// Asks for Face ID, Touch ID or the phone's passcode. Nil when the owner proved it, otherwise
 /// what to tell them.
 @MainActor
@@ -50,10 +30,11 @@ extension LibraryClient {
         _ = try await post(signInApprovePath(), body: signInApproveBody(code: code, number: number))
     }
 
-    /// Sets this account's password without the current one: only a device token may. Every
-    /// other device and browser of the account is signed out; this phone keeps its token.
-    func setNewPassword(_ new: String) async throws {
-        _ = try await post(ownPasswordPath(), body: try newPasswordBody(new: new))
+    /// Sets this account's password. Without `current` only a device that logged in with the
+    /// password may; any other is answered `current_needed`. Every other device and browser of the
+    /// account is signed out; this phone keeps its token.
+    func setNewPassword(_ new: String, current: String?) async throws {
+        _ = try await post(ownPasswordPath(), body: try newPasswordBody(new: new, current: current))
     }
 }
 
@@ -203,21 +184,5 @@ struct SignInSheet: View {
         } catch {
             phase = .problem(LibraryState.message(error))
         }
-    }
-}
-
-/// One link that cannot be used, said in a sheet.
-struct SignInProblemSheet: View {
-    let text: String
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text(text).scaledFont(17).foregroundStyle(Palette.ink)
-            Button("Close") { dismiss() }.buttonStyle(.wideSoft)
-        }
-        .padding(20)
-        .presentationDetents([.medium])
-        .background(Palette.bg)
     }
 }

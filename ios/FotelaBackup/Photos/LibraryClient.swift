@@ -5,8 +5,6 @@ struct LibraryClient: Sendable {
     var base: URL
     var token: String
 
-    private struct Failure: Decodable { var error: String; var code: String? }
-
     /// The request for a path the core gave (it may carry a `?query`).
     func request(_ path: String) -> URLRequest {
         var request = URLRequest(url: URL(string: path, relativeTo: base)?.absoluteURL ?? base)
@@ -21,10 +19,7 @@ struct LibraryClient: Sendable {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else {
-            let f = try? JSONDecoder().decode(Failure.self, from: data)
-            throw ServerError(status: status, code: f?.code, message: f?.error ?? "no error text")
-        }
+        guard (200..<300).contains(status) else { throw ServerError(response, body: data) }
         return data
     }
 
@@ -38,10 +33,7 @@ struct LibraryClient: Sendable {
         request.httpBody = Data(body.utf8)
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else {
-            let f = try? JSONDecoder().decode(Failure.self, from: data)
-            throw ServerError(status: status, code: f?.code, message: f?.error ?? "no error text")
-        }
+        guard (200..<300).contains(status) else { throw ServerError(response, body: data) }
         return status == 204 ? Data() : data
     }
 
@@ -144,22 +136,16 @@ struct LibraryClient: Sendable {
         request.timeoutInterval = 60
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else {
-            let f = try? JSONDecoder().decode(Failure.self, from: data)
-            throw ServerError(status: status, code: f?.code, message: f?.error ?? "no error text")
-        }
+        guard (200..<300).contains(status) else { throw ServerError(response, body: data) }
         return try readSearchPage(json: String(decoding: data, as: UTF8.self))
     }
 
     /// Who the token belongs to, from `GET /api/v1/session`: the display name, and whether the
-    /// account is an administrator. Nil when the server knows no account for it.
-    func account() async throws -> (name: String, administrator: Bool)? {
-        struct Session: Decodable {
-            struct Account: Decodable { var name: String?; var login: String; var role: String? }
-            var account: Account?
-        }
-        let s = try JSONDecoder().decode(Session.self, from: try await get("api/v1/session"))
-        return s.account.map { ($0.name ?? $0.login, $0.role == "administrator") }
+    /// account is an administrator, or signed in by a sign-in service. Nil when the server knows no
+    /// account for it.
+    func account() async throws -> (name: String, administrator: Bool, outside: Bool)? {
+        try readSession(json: String(decoding: try await get(sessionPath()), as: UTF8.self))
+            .map { ($0.name ?? $0.login, $0.role == "administrator", $0.outside) }
     }
 
     /// `GET /api/v1/server`, for an administrator: the server's version, uptime, resources and
@@ -177,10 +163,7 @@ struct LibraryClient: Sendable {
         request.httpBody = Data(try changeBody(opId: opId, change: change).utf8)
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else {
-            let f = try? JSONDecoder().decode(Failure.self, from: data)
-            throw ServerError(status: status, code: f?.code, message: f?.error ?? "no error text")
-        }
+        guard (200..<300).contains(status) else { throw ServerError(response, body: data) }
         return try readChangeAnswer(json: String(decoding: data, as: UTF8.self))
     }
 

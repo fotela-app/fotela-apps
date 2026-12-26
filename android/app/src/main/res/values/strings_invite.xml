@@ -26,6 +26,7 @@
     <string name="invite_level_none">None</string>
     <string name="invite_level_reader">Can view</string>
     <string name="invite_level_writer">Can add</string>
+    <string name="invite_administrator_title">Invite %1$s as an administrator?</string>
     <string name="invite_create">Create invitation</string>
     <string name="invite_not_accepted">The server did not accept this invitation.</string>
     <string name="invite_only_administrator">Only an administrator can invite.</string>
@@ -33,6 +34,8 @@
     <string name="invitation_title">%1$s’s invitation</string>
     <string name="invitation_scan">%1$s points a phone’s camera at this, then chooses a login and password.</string>
     <string name="invitation_ends">Works once, until %1$s.</string>
+    <string name="invitation_shown_once">This link is shown only now. If it is lost, take the invitation back and make a new one.</string>
+    <string name="invitation_held">%1$s has not used this invitation yet. An administrator’s link is shown only when it is made. If it is lost, take the invitation back and make a new one.</string>
     <string name="invitation_take_back">Take the invitation back</string>
     <string name="invitation_take_back_question">Take back %1$s’s invitation?</string>
     <string name="invitation_take_back_text">The link stops working at once.</string>

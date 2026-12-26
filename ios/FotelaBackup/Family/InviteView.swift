@@ -28,6 +28,9 @@ struct InviteView: View {
     @State private var problem: String?
     @State private var making = false
     @State private var made: InvitationMade?
+    @State private var own = OwnPassword()
+    /// Whether the link is shown only now: a server that asked for the password does not give it again.
+    @State private var shownOnce = false
 
     private var nameProblem: String? { name.isEmpty ? nil : checkName(name: name) }
     private var acceptable: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && checkName(name: name) == nil }
@@ -38,7 +41,8 @@ struct InviteView: View {
             Group {
                 if let made, let base = state.client?.base.absoluteString {
                     ScrollView {
-                        InvitationCard(invitation: made.invitation, link: invitationLink(server: base, token: made.token)) {
+                        InvitationCard(invitation: made.invitation, link: invitationLink(server: base, token: made.token),
+                                       shownOnce: shownOnce) {
                             await takeBack(made.invitation.linkId)
                         }
                         .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
@@ -69,6 +73,7 @@ struct InviteView: View {
             }
         }
         .presentationDetents([.large])
+        .asks(own)
         .task(id: state.generation) { await load() }
     }
 
@@ -234,9 +239,20 @@ struct InviteView: View {
                 accountEnds: try Ends.time(end),
                 relation: relation
             )
-            made = try await client.invite(request)
             problem = nil
-            state.changed()
+            if administrator {
+                let words = OwnPassword.Words(title: "Invite \(request.name) as an administrator?",
+                                              reason: "They will see every library and can change everything here: people, libraries, backup. Your own password is needed.",
+                                              button: "Create invitation")
+                made = try await own.send(words) { current in
+                    let made = try await client.invite(request, current: current)
+                    shownOnce = current != nil
+                    return made
+                }
+            } else {
+                made = try await client.invite(request)
+            }
+            if made != nil { state.changed() }
         } catch let e as ServerError {
             switch e.status {
             case 400: problem = "The server did not accept this invitation."

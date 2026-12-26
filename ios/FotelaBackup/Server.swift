@@ -6,17 +6,49 @@ struct ServerError: Error, LocalizedError {
     var status: Int
     var code: String?
     var message: String
+    /// `Retry-After` in seconds, where the server sent one.
+    var retryAfter: Int64?
+    /// On a refused login, the sign-in service of the server, where there is one. Who it signs in
+    /// has no password here, and the server's answer to theirs is the same as to a wrong one.
+    var service: String? = nil
+
+    /// The words of a wait: "Too many attempts. Try again in 2 minutes."
+    static func wait(_ seconds: Int64?) -> String {
+        guard let seconds, seconds > 0 else { return "Too many attempts. Wait a moment and try again." }
+        let time = Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide, maximumUnitCount: 1,
+                                                              fractionalPart: .hide(rounded: .up)))
+        return "Too many attempts. Try again in \(time)."
+    }
 
     var errorDescription: String? {
         switch (status, code) {
-        case (401, "wrong_login"): "The login name or the password is wrong."
+        // The app's own refusal: no server answered.
+        case (0, _): message.prefix(1).uppercased() + message.dropFirst()
+        case (401, "wrong_login"):
+            "The login name or the password is wrong." + (service.map { " If you sign in with \($0), scan a code instead." } ?? "")
         case (401, _): "The server asks to log in again."
         case (403, "wrong_host"): "The server is not set up to be reached by this address (its --origin)."
         case (409, "no_account"): "The server has no account yet. Set one up on the server first."
         case (409, "too_many_devices"): "This account already has 50 devices. Remove one on the server's page."
-        case (429, _): "Too many attempts. Wait a moment and try again."
+        case (429, _): Self.wait(retryAfter)
         default: "The server answered \(status)\(code.map { " (\($0))" } ?? ""): \(message)"
         }
+    }
+}
+
+extension ServerError {
+    /// What an answer of 400 or more says. One that is not fotela's, such as a proxy's page, has only
+    /// its status.
+    init(_ response: URLResponse, body: Data) {
+        let http = response as? HTTPURLResponse
+        let answer = readErrorAnswer(body: String(decoding: body, as: UTF8.self))
+        self.init(status: http?.statusCode ?? 0, code: answer.code, message: answer.error ?? "no error text",
+                  retryAfter: http?.value(forHTTPHeaderField: "Retry-After").flatMap(Int64.init))
+    }
+
+    /// What it says of the account's own password, on a request that carries it or should have.
+    var aboutCurrentPassword: CurrentPasswordFailure {
+        currentPasswordFailure(status: UInt16(clamping: status), code: code, retryAfter: retryAfter)
     }
 }
 
@@ -30,16 +62,8 @@ struct Library: Decodable, Sendable, Identifiable, Hashable {
     var takesUploads: Bool { uploads && level != "reader" }
 }
 
-/// One phone or program logged in to the account, from `GET /api/v1/devices`.
-struct Device: Decodable, Sendable, Identifiable, Hashable {
-    var device_id: String
-    var name: String
-    /// When it logged in: RFC 3339 in UTC, to the second.
-    var created: String
-    /// When the server last saw its token, the same way. Absent when it has not been used since
-    /// the server started, which is all the server remembers.
-    var last_used: String?
-    var id: String { device_id }
+extension DeviceInfo: Identifiable {
+    public var id: String { deviceId }
 }
 
 struct Server: Sendable {
@@ -47,11 +71,8 @@ struct Server: Sendable {
     var token: String?
 
     private struct Discovery: Decodable { var versions: [Int]; var features: [String] }
-    private struct Login: Decodable { var token: String; var device_id: String }
     private struct Libraries: Decodable { var libraries: [Library] }
-    private struct Devices: Decodable { var devices: [Device] }
     private struct Session: Decodable { struct Account: Decodable { var login: String }; var account: Account? }
-    private struct Failure: Decodable { var error: String; var code: String? }
 
     /// `GET /api/v1`: the server must speak version 1 and take uploads.
     func discover() async throws {
@@ -61,10 +82,27 @@ struct Server: Sendable {
         }
     }
 
-    func logIn(login: String, password: String, deviceName: String) async throws -> (token: String, deviceID: String) {
-        let body = try JSONSerialization.data(withJSONObject: ["login": login, "password": password, "name": deviceName])
-        let l: Login = try await send("POST", "api/v1/devices", body: body)
-        return (l.token, l.device_id)
+    func logIn(login: String, password: String, deviceName: String) async throws -> DeviceLogin {
+        do {
+            return try await logIn(body: deviceLoginBody(login: login, password: password, deviceName: deviceName))
+        } catch var error as ServerError where error.code == "wrong_login" {
+            // Without an answer nothing is said of a service: the login was refused either way.
+            error.service = try? await signInService()
+            throw error
+        }
+    }
+
+    private func signInService() async throws -> String? {
+        try readSignInService(json: String(decoding: try await raw("GET", sessionPath()), as: UTF8.self))
+    }
+
+    /// With the code of a link of "Add a phone", which works once.
+    func logIn(code: String, deviceName: String) async throws -> DeviceLogin {
+        try await logIn(body: deviceCodeBody(code: code, deviceName: deviceName))
+    }
+
+    private func logIn(body: String) async throws -> DeviceLogin {
+        try readDeviceLogin(json: String(decoding: try await raw("POST", devicesPath(), body: Data(body.utf8)), as: UTF8.self))
     }
 
     /// Whether the server knows this phone's token. Throws when the server does not answer.
@@ -87,9 +125,8 @@ struct Server: Sendable {
     }
 
     /// `GET /api/v1/devices`: this account's own devices, in the order the server gives them.
-    func devices() async throws -> [Device] {
-        let d: Devices = try await send("GET", "api/v1/devices")
-        return d.devices
+    func devices() async throws -> [DeviceInfo] {
+        try readDevices(json: String(decoding: try await raw("GET", devicesPath()), as: UTF8.self))
     }
 
     /// `DELETE /api/v1/devices/{id}`: takes a device's token away, so it must log in again. The
@@ -124,10 +161,7 @@ struct Server: Sendable {
         }
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else {
-            let f = try? JSONDecoder().decode(Failure.self, from: data)
-            throw ServerError(status: status, code: f?.code, message: f?.error ?? "no error text")
-        }
+        guard (200..<300).contains(status) else { throw ServerError(response, body: data) }
         return status == 204 ? Data() : data
     }
 }

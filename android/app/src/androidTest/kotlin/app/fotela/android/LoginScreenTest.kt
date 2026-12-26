@@ -17,6 +17,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.fotela.android.ui.FotelaTheme
 import app.fotela.android.ui.LoginAgainScreen
 import app.fotela.android.ui.LoginScreen
+import app.fotela.android.ui.account.OpenedLink
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -36,6 +37,7 @@ class LoginScreenTest {
     @get:Rule val screen = createAndroidComposeRule<MainActivity>()
 
     private val session get() = screen.activity.app.session
+    private val links = OpenedLink()
     private var done = mutableIntStateOf(0)
     private var closed = mutableIntStateOf(0)
 
@@ -52,6 +54,7 @@ class LoginScreenTest {
                         else json("""{"token":"fd1_x","device_id":"D1","account":{"account_id":"A","login":"lee"}}""")
                     path == "/api/v1/libraries" ->
                         json("""{"libraries":[{"library_id":"L","slug":"family","name":"Family","level":"owner","uploads":true,"dated":0,"undated":0,"trashed":0}]}""")
+                    path == "/api/v1/session" -> json("""{"no_login":false,"setup":false${service?.let { ""","sign_in":{"name":"$it"}""" }.orEmpty()}}""")
                     else -> json("""{"versions":[1],"features":["uploads"]}""")
                 }
             }
@@ -59,6 +62,9 @@ class LoginScreenTest {
         it.start()
     }
     private val address get() = "http://127.0.0.1:${server.port}"
+
+    /** The sign-in service the server names. */
+    @Volatile private var service: String? = null
 
     @After fun clean() {
         runBlocking { session.logOut() }
@@ -69,8 +75,8 @@ class LoginScreenTest {
     private fun show(again: Boolean = false) = screen.runOnUiThread {
         screen.activity.setContent {
             FotelaTheme {
-                if (again) LoginAgainScreen(onClose = { closed.intValue++ }, onDone = { done.intValue++ })
-                else LoginScreen(onClose = { closed.intValue++ }, onDone = { done.intValue++ })
+                if (again) LoginAgainScreen(links, onClose = { closed.intValue++ }, onDone = { done.intValue++ })
+                else LoginScreen(links, onClose = { closed.intValue++ }, onDone = { done.intValue++ })
             }
         }
     }
@@ -122,6 +128,17 @@ class LoginScreenTest {
         screen.onNode(hasSetTextAction() and hasText(address)).assertExists()
         field("Login name").performTextInput("x")
         screen.onNodeWithText("The login name or the password is wrong.").assertDoesNotExist()
+    }
+
+    @Test
+    fun where_a_service_signs_people_in_a_refused_password_points_to_the_code() {
+        service = "Example sign-in"
+        show()
+        fill(password = WRONG)
+        screen.onNodeWithText("Log in").performScrollTo().performClick()
+        val told = "The login name or the password is wrong. If you sign in with Example sign-in, scan a code instead."
+        screen.waitUntil(10_000) { screen.onAllNodes(hasText(told)).fetchSemanticsNodes().isNotEmpty() }
+        screen.onNodeWithText("Scan a code").assertExists()
     }
 
     @Test

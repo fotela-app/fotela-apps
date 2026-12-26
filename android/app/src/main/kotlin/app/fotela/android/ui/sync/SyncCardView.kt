@@ -201,7 +201,7 @@ private fun faceOf(card: SyncCard, library: String?, a: SyncCardActions, now: Lo
     is SyncCard.NeedsLocations -> Face(Icons.Place, Tone.Warn, stringResource(R.string.sync_needs_locations), stringResource(R.string.sync_needs_locations_detail), stringResource(R.string.sync_button_allow) to a.onAllow)
 }
 
-private tailrec fun Context.activity(): ComponentActivity? = when (this) {
+internal tailrec fun Context.activity(): ComponentActivity? = when (this) {
     is ComponentActivity -> this
     is ContextWrapper -> baseContext.activity()
     else -> null

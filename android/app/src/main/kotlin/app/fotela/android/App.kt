@@ -68,6 +68,9 @@ class App : Application(), SingletonImageLoader.Factory {
     val background by lazy { Background(this) }
     val libraries by lazy { Libraries(session.who, store, scope, session::refused) }
 
+    /** The link the app was opened with, for [MainActivity] to take. It has a code, so it is nowhere else. */
+    var openedWith: String? = null
+
     /** Counts on when the phone's clock is set. What was read, and answers sent, are compared by it. */
     val clock: () -> Long = SystemClock::elapsedRealtime
     val faceAnswers by lazy {

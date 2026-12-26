@@ -1,6 +1,7 @@
 package app.fotela.sync
 
 import app.fotela.server.Server
+import app.fotela.server.ServerException
 import java.io.File
 import java.net.ServerSocket
 import java.net.Socket
@@ -10,6 +11,7 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
+import uniffi.fotela_app_core.AddPhoneLink
 import uniffi.fotela_app_core.deviceLoginBody
 import uniffi.fotela_app_core.devicesPath
 import uniffi.fotela_app_core.readDeviceLogin
@@ -35,6 +37,8 @@ class RealServer private constructor(private val bin: String, private val data: 
         process = ProcessBuilder(
             bin, "serve", "--listen", "127.0.0.1:$port",
             "--origin", "http://127.0.0.1:$port", "--origin", "http://127.0.0.1:$networkPort",
+            // Without an address that is not this computer's own, it makes no code for a phone.
+            "--origin", "http://192.168.1.2:$port",
         ).redirectErrorStream(true)
             .redirectOutput(File(data.parentFile, "serve.log")).apply { environment()["FOTELA_DATA"] = data.path }.start()
         val until = System.nanoTime() + TimeUnit.SECONDS.toNanos(30)
@@ -54,9 +58,23 @@ class RealServer private constructor(private val bin: String, private val data: 
         process = null
     }
 
-    fun logIn(at: Int = port): Server = runBlocking {
+    fun logIn(at: Int = port, login: String = LOGIN): Server = runBlocking {
         val server = Server.at("http://127.0.0.1:$at")
-        server.withToken(readDeviceLogin(server.post(devicesPath(), deviceLoginBody(LOGIN, PASSWORD, "test"))).token)
+        server.withToken(readDeviceLogin(server.post(devicesPath(), deviceLoginBody(login, PASSWORD, "test"))).token)
+    }
+
+    /** A code of "Add a phone" for [login], as the page would show it. */
+    fun phoneLink(login: String = LOGIN): AddPhoneLink = runBlocking {
+        val answer = try {
+            logIn(login = login).post(devicesPath() + "/code", "{}")
+        } catch (e: ServerException) {
+            if (e.status != 404) throw e
+            check(System.getenv("FOTELA_TEST_SERVER") != "works") { "this fotela makes no codes for phones: a newer one is needed" }
+            println("NOT TESTED against a real server: this fotela makes no codes for phones")
+            assumeTrue(false)
+            error("skipped")
+        }
+        AddPhoneLink("http://127.0.0.1:$port", "127.0.0.1:$port", Regex("pc1_[0-9a-f]{64}").find(answer)!!.value)
     }
 
     /** The originals in the library, as the server stored them. */

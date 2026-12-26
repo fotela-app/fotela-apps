@@ -13,6 +13,20 @@ struct SetupView: View {
     @State private var photoCount: Int?
 
     var body: some View {
+        // The screen's height, and more where the text is larger: then it scrolls.
+        GeometryReader { proxy in
+            ScrollView { content.frame(minHeight: proxy.size.height, alignment: .topLeading) }
+                .scrollBounceBehavior(.basedOnSize)
+        }
+        .background(Palette.bg.ignoresSafeArea())
+        .task {
+            if model.photoAccess == .authorized || model.photoAccess == .limited {
+                photoCount = PHAsset.fetchAssets(with: nil).count
+            }
+        }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 10) {
                 Image(systemName: "icloud.and.arrow.up")
@@ -25,11 +39,13 @@ struct SetupView: View {
                     .scaledFont(28, weight: .bold)
                     .foregroundStyle(Palette.ink)
                 if let s = model.settings {
+                    // A code may have been someone else's: whose account this is, before anything is sent.
+                    Text("Logged in as \(Text(model.account?.words ?? s.login).bold()) on \(Text(serverName(address: s.server.absoluteString)).bold()).")
+                        .font(.body)
+                        .foregroundStyle(Palette.ink)
                     Text("New photos go to \(s.libraryName) on \(s.server.host() ?? s.server.absoluteString) on their own, also when fotela is closed.")
                         .font(.body)
                         .foregroundStyle(Palette.muted)
-                        // Wraps: the screen's height is shared, and the sentence would otherwise be cut to one line.
-                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding(.horizontal, 24)
@@ -56,7 +72,7 @@ struct SetupView: View {
                     .padding(.top, 14)
             }
 
-            Spacer()
+            Spacer(minLength: 24)
             if let problem = model.problem {
                 Text(problem)
                     .font(.callout)
@@ -88,13 +104,7 @@ struct SetupView: View {
         }
         .padding(.top, 70)
         .padding(.bottom, 34)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Palette.bg.ignoresSafeArea())
-        .task {
-            if model.photoAccess == .authorized || model.photoAccess == .limited {
-                photoCount = PHAsset.fetchAssets(with: nil).count
-            }
-        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
     /// Nothing with access to all photos: the heading already says what happens.

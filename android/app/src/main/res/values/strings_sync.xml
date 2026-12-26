@@ -61,7 +61,10 @@
     <string name="sync_button_open_settings">Open Settings</string>
 
     <string name="setup_mark_title">Sync this phone</string>
-    <string name="setup_lead">New photos go to %1$s on %2$s on their own, also when fotela is closed.</string>
+    <!-- The login name, and the server. -->
+    <string name="setup_logged_in">Logged in as %1$s on %2$s.</string>
+    <!-- The library. -->
+    <string name="setup_lead">New photos go to %1$s there on their own, also when fotela is closed.</string>
     <string name="setup_which_photos">Which photos</string>
     <string name="setup_everything">Everything, older photos too</string>
     <string name="setup_everything_checked">Older ones are checked with the server first, so what it already has is not sent again.</string>

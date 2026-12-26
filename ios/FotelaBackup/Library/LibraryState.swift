@@ -17,6 +17,8 @@ final class LibraryState {
     private(set) var accountName: String?
     /// Whether the account is an administrator, from the session; false until known.
     private(set) var administrator = false
+    /// Whether a sign-in service signs this account in: the server then has no password of theirs.
+    private(set) var outside = false
     private(set) var problem: String?
     private(set) var loadedOnce = false
     /// Goes up after every change made from this phone, and on pull to refresh.
@@ -68,6 +70,7 @@ final class LibraryState {
         thumbnails = parent.thumbnails
         accountName = parent.accountName
         administrator = parent.administrator
+        outside = parent.outside
         loadedOnce = parent.loadedOnce
         generation = parent.generation
     }
@@ -86,6 +89,7 @@ final class LibraryState {
             thumbnails = nil
             accountName = nil
             administrator = false
+            outside = false
             loadedOnce = false
             problem = nil
             // Logged out: the answers waiting are nobody's to send, and the library chosen to
@@ -109,6 +113,7 @@ final class LibraryState {
             libraries = found
             accountName = account?.name
             administrator = account?.administrator ?? false
+            outside = account?.outside ?? false
             problem = nil
         } catch {
             if Task.isCancelled || error is CancellationError { return }
@@ -145,6 +150,7 @@ final class LibraryState {
         if let client, let account = try? await client.account(), self.client?.token == client.token {
             accountName = account.name
             administrator = account.administrator
+            outside = account.outside
         }
         generation += 1
         if let parent { await parent.refresh() }

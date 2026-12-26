@@ -31,21 +31,24 @@ extension LibraryClient {
         try readAccounts(json: try await getText(accountsPath()))
     }
 
-    func changeAccount(_ accountId: String, _ change: AccountChange) async throws -> ManagedAccount {
-        try readAccountAnswer(json: try await postText(accountPath(accountId: accountId), try accountChangeBody(change: change)))
+    // `current` in these is the own password of the administrator who asks: `OwnPassword`.
+
+    func changeAccount(_ accountId: String, _ change: AccountChange, current: String? = nil) async throws -> ManagedAccount {
+        try readAccountAnswer(json: try await postText(accountPath(accountId: accountId),
+                                                       try accountChangeBody(change: change, current: current)))
     }
 
     func removeAccount(_ accountId: String, newOwners: [NewOwner]) async throws -> ManagedAccount {
         try readAccountAnswer(json: try await postText(accountRemovePath(accountId: accountId), removeBody(newOwners: newOwners)))
     }
 
-    func makeResetLink(_ accountId: String) async throws -> ResetLink {
-        try readResetLink(json: try await postText(accountResetPath(accountId: accountId)))
+    func makeResetLink(_ accountId: String, current: String?) async throws -> ResetLink {
+        try readResetLink(json: try await postText(accountResetPath(accountId: accountId),
+                                                   current.map(resetLinkBody(current:)) ?? "{}"))
     }
 
-    func accountDevices(_ accountId: String) async throws -> [Device] {
-        struct Devices: Decodable { var devices: [Device] }
-        return try JSONDecoder().decode(Devices.self, from: try await get(accountDevicesPath(accountId: accountId))).devices
+    func accountDevices(_ accountId: String) async throws -> [DeviceInfo] {
+        try readDevices(json: try await getText(accountDevicesPath(accountId: accountId)))
     }
 
     func removeAccountDevice(_ accountId: String, deviceId: String) async throws {
@@ -62,8 +65,8 @@ extension LibraryClient {
         try readInvitations(json: try await getText(invitationsPath()))
     }
 
-    func invite(_ request: InvitationRequest) async throws -> InvitationMade {
-        try readInvitationMade(json: try await postText(invitationsPath(), try invitationBody(request: request)))
+    func invite(_ request: InvitationRequest, current: String? = nil) async throws -> InvitationMade {
+        try readInvitationMade(json: try await postText(invitationsPath(), try invitationBody(request: request, current: current)))
     }
 
     func invitation(_ linkId: String) async throws -> InvitationAgain {
