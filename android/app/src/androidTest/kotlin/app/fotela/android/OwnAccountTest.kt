@@ -30,6 +30,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.fotela.android.data.ServerAccount
 import app.fotela.android.ui.FotelaTheme
+import app.fotela.android.ui.PasswordRow
 import app.fotela.android.ui.account.DevicesScreen
 import app.fotela.android.ui.account.NewPasswordScreen
 import app.fotela.android.ui.account.OwnNameScreen
@@ -180,6 +181,18 @@ class OwnAccountTest {
         assertEquals(listOf("""{"new":"$horse"}"""), sent(passwordPath))
         rule.onNodeWithText("Done").performClick()
         assertEquals(1, closed)
+    }
+
+    @Test
+    fun who_signs_in_with_another_service_is_told_where_the_password_is_and_offered_no_new_one() {
+        var opened = 0
+        show { PasswordRow(elsewhere = true) { opened++ } }
+        rule.onNodeWithText("You sign in with another service. Change it there.").assertExists().performClick()
+        rule.onNodeWithText("New password").assertDoesNotExist()
+        assertEquals(0, opened)
+        show { PasswordRow(elsewhere = false) { opened++ } }
+        rule.onNodeWithText("New password").performClick()
+        assertEquals(1, opened)
     }
 
     private fun byCode() = fake.on(devicesPath, """{"devices":[{"device_id":"d1","name":"Ada’s phone","created":"2026-12-21T09:00:00Z","by":"code"}]}""")

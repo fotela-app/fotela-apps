@@ -104,6 +104,18 @@ class AccountsTest {
     }
 
     @Test
+    fun `a refused login says which service else signs people in there`() {
+        val wrong = json("""{"error":"no","code":"wrong_login"}""", 401)
+        val session = json("""{"no_login":false,"setup":false,"sign_in":{"name":"Example sign-in"}}""")
+        val at = answers(discovery, wrong, session, discovery, wrong, json("""{"no_login":false,"setup":false}"""), discovery, wrong, MockResponse(500))
+        val service = { refused<LoginProblem.WrongLogin> { accounts.logIn(at, "lee", "not it") }.service }
+        assertEquals("Example sign-in", service())
+        assertNull(service())
+        assertNull("the server did not say", service())
+        assertNull(store.account)
+    }
+
+    @Test
     fun `logging in again replaces the device and ends the need to log in`() = runBlocking {
         val real = real()
         val first = accounts.logIn(real.address, RealServer.LOGIN, RealServer.PASSWORD)

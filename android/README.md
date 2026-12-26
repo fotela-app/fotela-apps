@@ -97,6 +97,8 @@ made. The first run prints the certificate to check in there.
   before it is used. `LinkActivity` takes the links, so that none stays in an intent Android keeps.
 - The person's own password is sent as `current` only after the server asked for it. Server 0.1.0
   refuses a request with a field it does not know.
+- Who a sign-in service signs in (`outside` in the app contract) has no password on the server: they log in
+  with a code, and are offered no new password and no reset link.
 - Libraries are aligned for phones with 16 KB pages; `build-core.sh` checks the core's.
 
 ## Tested and not
@@ -128,6 +130,11 @@ On an emulator with Android 16, against a real `fotela serve` (2026-12-21):
 - A new password from a phone a code added. Somebody made an administrator, an administrator invited
   and a reset link made, with the administrator's own password, against a server that asks for it
   and against 0.1.0, which does not.
+
+On an emulator with Android 14, against a server whose administrator a sign-in service signs in, with a
+stand-in for the service (2026-12-25): a password typed first, which is refused and points to the code; the
+code scanned from the server's page; photos sent; and under More, where the password is changed. Such a
+person logging in again was not tried there.
 
 Not tried: the scanner with a real camera and a real screen, a camera another app is using, a phone
 without a camera, and the links as another app's camera opens them. Also a real phone, Android 10 to

@@ -24,10 +24,12 @@ import uniffi.fotela_app_core.discoveryPath
 import uniffi.fotela_app_core.librariesPath
 import uniffi.fotela_app_core.readDeviceLogin
 import uniffi.fotela_app_core.readLibraries
+import uniffi.fotela_app_core.readSignInService
 import uniffi.fotela_app_core.sameAccount
 import uniffi.fotela_app_core.sameServer
 import uniffi.fotela_app_core.serverName
 import uniffi.fotela_app_core.serverTakesUploads
+import uniffi.fotela_app_core.sessionPath
 
 /** Who is logged in on this phone, and where its photos go. */
 data class Account(
@@ -72,7 +74,11 @@ sealed class LoginProblem(cause: Throwable? = null) : IOException(cause?.message
 
     class Redirected(val to: String?) : LoginProblem()
 
-    class WrongLogin : LoginProblem()
+    /**
+     * [service] is the sign-in service of the server, where there is one. Who it signs in has no
+     * password here, and the server's answer to theirs is the same as to a wrong one.
+     */
+    class WrongLogin(val service: String? = null) : LoginProblem()
 
     class TooManyTries(val waitSeconds: Long?) : LoginProblem()
 
@@ -177,8 +183,22 @@ class Accounts(
         throw LoginProblem.Address(e.message ?: "not an address")
     }
 
-    private suspend fun Server.withPassword(login: String, password: String): DeviceLogin =
-        readDeviceLogin(post(devicesPath(), deviceLoginBody(login, password, deviceName)))
+    private suspend fun Server.withPassword(login: String, password: String): DeviceLogin = readDeviceLogin(
+        try {
+            post(devicesPath(), deviceLoginBody(login, password, deviceName))
+        } catch (e: ServerException) {
+            throw if (e.code == "wrong_login") LoginProblem.WrongLogin(signInService()) else e
+        },
+    )
+
+    /** Null also when the server does not say: the login was refused either way. */
+    private suspend fun Server.signInService(): String? = try {
+        readSignInService(get(sessionPath()))
+    } catch (_: IOException) {
+        null
+    } catch (_: CoreException) {
+        null
+    }
 
     private suspend fun Server.withCode(code: String): DeviceLogin = readDeviceLogin(
         try {
@@ -242,7 +262,6 @@ class Accounts(
         throw LoginProblem.Redirected(e.location)
     } catch (e: ServerException) {
         throw when (e.code) {
-            "wrong_login" -> LoginProblem.WrongLogin()
             "too_many_attempts" -> LoginProblem.TooManyTries(e.retryAfterSeconds)
             else -> LoginProblem.Refused(e.error ?: e.message.orEmpty())
         }

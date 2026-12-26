@@ -125,6 +125,11 @@ pub struct DeviceAccount {
     pub name: Option<String>,
     #[serde(default)]
     pub role: Option<String>,
+    /// A sign-in service signs this person in: the account has no password on the server, and
+    /// gets none.
+    #[serde(default)]
+    #[uniffi(default = false)]
+    pub outside: bool,
 }
 
 /// Reads the answer of a device login.
@@ -155,6 +160,22 @@ pub fn read_session(json: String) -> Result<Option<DeviceAccount>, CoreError> {
         account: Option<DeviceAccount>,
     }
     Ok(read::<Raw>(&json)?.account)
+}
+
+/// The name of the sign-in service on the server's login page, from the answer of
+/// `GET /api/v1/session`; none where everybody has a password.
+#[uniffi::export]
+pub fn read_sign_in_service(json: String) -> Result<Option<String>, CoreError> {
+    #[derive(Deserialize)]
+    struct Raw {
+        #[serde(default)]
+        sign_in: Option<Service>,
+    }
+    #[derive(Deserialize)]
+    struct Service {
+        name: String,
+    }
+    Ok(read::<Raw>(&json)?.sign_in.map(|service| service.name))
 }
 
 /// One phone or program logged in to the account. Times are RFC 3339 in UTC.
@@ -294,12 +315,35 @@ mod tests {
     }
 
     #[test]
+    fn an_account_says_when_a_sign_in_service_signs_it_in_and_an_older_server_says_nothing() {
+        let account = |more: &str| {
+            let json = format!(r#"{{"account":{{"account_id":"A1","login":"anna"{more}}}}}"#);
+            read_session(json).unwrap().unwrap()
+        };
+        assert!(account(r#","outside":true"#).outside);
+        assert!(!account("").outside);
+        let login = r#"{"token":"fd1_x","device_id":"D1","account":{"account_id":"A1","login":"anna","outside":true}}"#;
+        assert!(read_device_login(login.into()).unwrap().account.outside);
+    }
+
+    #[test]
+    fn a_server_names_its_sign_in_service_to_who_is_not_logged_in() {
+        let service = |json: &str| read_sign_in_service(json.into()).unwrap();
+        assert_eq!(
+            service(r#"{"no_login":false,"setup":false,"sign_in":{"name":"Example sign-in"}}"#),
+            Some("Example sign-in".into())
+        );
+        assert_eq!(service(r#"{"no_login":false,"setup":false}"#), None);
+    }
+
+    #[test]
     fn the_account_a_phone_had_is_known_by_its_login_name_in_any_case() {
         let answered = |login: &str| DeviceAccount {
             account_id: "A1".into(),
             login: login.into(),
             name: None,
             role: None,
+            outside: false,
         };
         assert!(same_account(answered("anna"), "anna".into()));
         assert!(same_account(answered("anna"), " Anna ".into()));

@@ -9,6 +9,8 @@
     <string name="server">Server</string>
     <string name="devices">Devices</string>
     <string name="new_password">New password</string>
+    <string name="password">Password</string>
+    <string name="password_elsewhere">You sign in with another service. Change it there.</string>
     <string name="about">About fotela</string>
     <string name="log_out">Log out of this phone</string>
     <string name="log_out_question">Log out of this phone?</string>

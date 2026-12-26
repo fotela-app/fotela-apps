@@ -118,8 +118,14 @@ private fun OnTheServer(server: ServerAccount?, address: String, open: (String) 
     if (server == null) return
     val devices = rememberReading(server, "more/devices") { it.devices() }.value
     ListRow(stringResource(R.string.devices), icon = Icons.Devices, onClick = { open(Full.DEVICES) }) { Opens(devices?.let { number(it.size) }) }
-    ListRow(stringResource(R.string.new_password), icon = Icons.Key, onClick = { open(Full.PASSWORD) }) { Opens() }
+    PasswordRow(server.account?.outside == true) { open(Full.PASSWORD) }
 }
+
+/** The way to a new password, or [elsewhere] where it is changed: the server has none of that person's. */
+@Composable
+internal fun PasswordRow(elsewhere: Boolean, onOpen: () -> Unit) =
+    if (elsewhere) ListRow(stringResource(R.string.password), icon = Icons.Key, detail = stringResource(R.string.password_elsewhere))
+    else ListRow(stringResource(R.string.new_password), icon = Icons.Key, onClick = onOpen) { Opens() }
 
 @Composable
 private fun About(open: (String) -> Unit) {

@@ -33,6 +33,9 @@ pub struct ManagedAccount {
     pub ends: Option<String>,
     pub created: String,
     pub grants: Vec<Grant>,
+    /// A sign-in service signs this person in: there is no password here to reset.
+    #[uniffi(default = false)]
+    pub outside: bool,
 }
 
 /// A group an invitation adds the person to.
@@ -173,6 +176,8 @@ struct RawAccount {
     created: String,
     #[serde(default)]
     grants: Vec<RawGrant>,
+    #[serde(default)]
+    outside: bool,
 }
 
 #[derive(serde::Deserialize)]
@@ -305,6 +310,7 @@ fn account(raw: RawAccount) -> ManagedAccount {
         ends: raw.ends,
         created: raw.created,
         grants: raw.grants.into_iter().map(grant).collect(),
+        outside: raw.outside,
     }
 }
 
@@ -1117,7 +1123,7 @@ pub fn person_controls(
         administer,
         locked,
         can_remove: administer && !own && !locked,
-        can_reset: administer && this.is_some_and(|a| is_usable(a, now)),
+        can_reset: administer && this.is_some_and(|a| is_usable(a, now) && !a.outside),
     }
 }
 
@@ -1172,6 +1178,7 @@ mod tests {
             ends: None,
             created: "2026-01-01T00:00:00Z".into(),
             grants: Vec::new(),
+            outside: false,
         }
     }
 
@@ -1968,6 +1975,17 @@ mod tests {
             vec![acct("a1", "administrator"), off],
             NOW
         ));
+    }
+
+    #[test]
+    fn who_a_sign_in_service_signs_in_gets_no_reset_link() {
+        let json = r#"{"accounts":[
+            {"account_id":"a1","login":"anna","name":"Anna","role":"administrator","created":"2026-01-01T00:00:00Z"},
+            {"account_id":"a2","login":"ben","name":"Ben","role":"member","created":"2026-01-01T00:00:00Z","outside":true}]}"#;
+        let accounts = read_accounts(json.into()).unwrap();
+        let of = |id: &str| person_controls(viewer("a1", true), id.into(), accounts.clone(), NOW);
+        assert!(of("a1").can_reset);
+        assert!(!of("a2").can_reset && of("a2").administer && of("a2").can_remove);
     }
 
     #[test]

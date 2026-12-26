@@ -46,6 +46,8 @@
     <string name="problem_redirected_to">The server sends the app on to %1$s. Use that address.</string>
     <string name="problem_redirected">The server sends the app on to another address. Use that one.</string>
     <string name="problem_wrong_login">The login name or the password is wrong.</string>
+    <!-- The sign-in service on the server's login page. -->
+    <string name="problem_wrong_login_service">The login name or the password is wrong. If you sign in with %1$s, scan a code instead.</string>
     <plurals name="problem_too_many_tries_wait">
         <item quantity="one">Too many tries. Wait %d second, then try again.</item>
         <item quantity="other">Too many tries. Wait %d seconds, then try again.</item>

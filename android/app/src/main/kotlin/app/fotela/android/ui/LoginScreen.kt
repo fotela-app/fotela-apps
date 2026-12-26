@@ -408,7 +408,8 @@ private fun LoginProblem.sentence(): String = when (this) {
     is LoginProblem.NotFotela -> stringResource(R.string.problem_not_fotela)
     is LoginProblem.OtherVersion -> stringResource(R.string.problem_other_version)
     is LoginProblem.Redirected -> if (to != null) stringResource(R.string.problem_redirected_to, to!!) else stringResource(R.string.problem_redirected)
-    is LoginProblem.WrongLogin -> stringResource(R.string.problem_wrong_login)
+    is LoginProblem.WrongLogin ->
+        service?.let { stringResource(R.string.problem_wrong_login_service, it) } ?: stringResource(R.string.problem_wrong_login)
     is LoginProblem.TooManyTries ->
         waitSeconds?.let { pluralStringResource(R.plurals.problem_too_many_tries_wait, it.toInt(), it.toInt()) }
             ?: stringResource(R.string.problem_too_many_tries)
