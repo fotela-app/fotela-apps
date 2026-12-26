@@ -141,14 +141,11 @@ struct LibraryClient: Sendable {
     }
 
     /// Who the token belongs to, from `GET /api/v1/session`: the display name, and whether the
-    /// account is an administrator. Nil when the server knows no account for it.
-    func account() async throws -> (name: String, administrator: Bool)? {
-        struct Session: Decodable {
-            struct Account: Decodable { var name: String?; var login: String; var role: String? }
-            var account: Account?
-        }
-        let s = try JSONDecoder().decode(Session.self, from: try await get("api/v1/session"))
-        return s.account.map { ($0.name ?? $0.login, $0.role == "administrator") }
+    /// account is an administrator, or signed in by a sign-in service. Nil when the server knows no
+    /// account for it.
+    func account() async throws -> (name: String, administrator: Bool, outside: Bool)? {
+        try readSession(json: String(decoding: try await get(sessionPath()), as: UTF8.self))
+            .map { ($0.name ?? $0.login, $0.role == "administrator", $0.outside) }
     }
 
     /// `GET /api/v1/server`, for an administrator: the server's version, uptime, resources and

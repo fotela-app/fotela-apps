@@ -495,10 +495,14 @@ struct AccountSheet: View {
             } label: {
                 RowLabel(title: "Devices", symbol: "laptopcomputer.and.iphone")
             }
-            NavigationLink {
-                NewPasswordView(model: model)
-            } label: {
-                RowLabel(title: "New password", symbol: "key")
+            if state.outside {
+                RowLabel(title: "Password", symbol: "key", hint: "You sign in with another service. Change it there.")
+            } else {
+                NavigationLink {
+                    NewPasswordView(model: model)
+                } label: {
+                    RowLabel(title: "New password", symbol: "key")
+                }
             }
         } header: {
             Text("Account")

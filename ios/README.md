@@ -335,6 +335,12 @@ account sheet and over an open question. Tried:
 The screens and messages were seen in light, dark and at the largest text size; there the scanner's own
 words stop growing before the accessibility sizes, or they would cover what the camera sees.
 
+People a sign-in service signs in, who have no password on the server (2026-12-25), in the same simulator
+with a UI test that taps, against fotela's `main` with a stand-in for the service: a typed password points
+to the code, at the first login and at "Log in again"; a code logs in, also after the phone was revoked; the
+account sheet says where the password is changed; an administrator is offered no reset link for them. Someone
+with a password on the same server is still offered both. `FOTELA_DEBUG_SCAN` stood in for the camera.
+
 Not yet, because the simulator has no camera: **the scanner itself**, that is VisionKit reading the code
 off a screen, the system's camera question, and Open Settings after a refusal; the Camera app opening the
 link and its "Open in fotela?" question. Nor: a code of an account that may not upload to any library, a

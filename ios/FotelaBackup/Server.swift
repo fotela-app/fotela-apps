@@ -8,6 +8,9 @@ struct ServerError: Error, LocalizedError {
     var message: String
     /// `Retry-After` in seconds, where the server sent one.
     var retryAfter: Int64?
+    /// On a refused login, the sign-in service of the server, where there is one. Who it signs in
+    /// has no password here, and the server's answer to theirs is the same as to a wrong one.
+    var service: String? = nil
 
     /// The words of a wait: "Too many attempts. Try again in 2 minutes."
     static func wait(_ seconds: Int64?) -> String {
@@ -21,7 +24,8 @@ struct ServerError: Error, LocalizedError {
         switch (status, code) {
         // The app's own refusal: no server answered.
         case (0, _): message.prefix(1).uppercased() + message.dropFirst()
-        case (401, "wrong_login"): "The login name or the password is wrong."
+        case (401, "wrong_login"):
+            "The login name or the password is wrong." + (service.map { " If you sign in with \($0), scan a code instead." } ?? "")
         case (401, _): "The server asks to log in again."
         case (403, "wrong_host"): "The server is not set up to be reached by this address (its --origin)."
         case (409, "no_account"): "The server has no account yet. Set one up on the server first."
@@ -79,7 +83,17 @@ struct Server: Sendable {
     }
 
     func logIn(login: String, password: String, deviceName: String) async throws -> DeviceLogin {
-        try await logIn(body: deviceLoginBody(login: login, password: password, deviceName: deviceName))
+        do {
+            return try await logIn(body: deviceLoginBody(login: login, password: password, deviceName: deviceName))
+        } catch var error as ServerError where error.code == "wrong_login" {
+            // Without an answer nothing is said of a service: the login was refused either way.
+            error.service = try? await signInService()
+            throw error
+        }
+    }
+
+    private func signInService() async throws -> String? {
+        try readSignInService(json: String(decoding: try await raw("GET", sessionPath()), as: UTF8.self))
     }
 
     /// With the code of a link of "Add a phone", which works once.
