@@ -90,9 +90,18 @@ the server's answer headers are read only from 26.4). Two targets:
   locked. It retries and acknowledges finished upload jobs, reading the server's
   `Fotela-Outcome` from the response headers, and makes jobs for photos taken after background
   upload was switched on.
-- `Shared/`: compiled into both, with the core's Swift bindings. Settings and `events.jsonl`
+- `Shared/`: compiled into both, with the core's Swift bindings. Settings and the event logs
   live in the App Group `group.app.fotela.ios`; the device token in the keychain under the same
-  group.
+  group. There is one event log for each server, login and library (`events-<hash>.jsonl`), so
+  a photo sent to one is still sent to another, and logging in again to the same one finds its
+  record. The single `events.jsonl` of earlier builds goes to the account logged in when the
+  new build first runs, or is put aside (`events-before-0.1.0.jsonl`) if nobody is.
+- An upload counts as sent only when fotela's answer says so (`Fotela-Outcome`): a 2xx without
+  it came from something between, such as a hotel's login page, and the photo is sent again.
+  Before iOS 26.4 a system job's answer cannot be read, and its "succeeded" is believed. Only
+  fotela's `log_in` asks the person to log in again; a 401 without it is a server that did not
+  answer.
+- `FotelaBackupTests`: unit tests of those decisions, which run in the simulator.
 
 The server address is `https://`, or `http://` when it stays off the internet: a private or
 link-local address (10.x, 172.16–31.x, 192.168.x, 169.254.x, fc00::/7, fe80::/10), a `.local`
@@ -125,6 +134,8 @@ cd ios && cp Local.example.xcconfig Local.xcconfig   # then fill in the team
 ./build-core.sh                                      # again after core/ changes
 xcodegen generate
 xcodebuild -project FotelaBackup.xcodeproj -scheme FotelaBackup -destination 'generic/platform=iOS Simulator' build CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+# the unit tests (FotelaBackupTests), in a simulator:
+xcodebuild test -project FotelaBackup.xcodeproj -scheme FotelaBackup -destination 'platform=iOS Simulator,name=iPhone 17' CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
 ```
 
 (Signed ad hoc rather than not at all: without its entitlements the app stops at launch, having no App
@@ -169,6 +180,16 @@ cannot run, has never run at all.
 
 Not yet for 0.1.0: background sync with `https://fotela.app` as the upload address, the redesigned
 account sheet and About fotela tapped through, and VoiceOver.
+
+Sync answers and one log per account (2026-12-20, iOS 27.2 simulator, Debug build, two scratch
+servers from fotela's `main` on plain http, logged in with `FOTELA_DEBUG_LOGIN`): the simulator's
+12 files went to the first server, each logged `imported` in that account's own log; with the
+settings and keychain cleared and a login to the second server, the same 12 went there too; a
+login again to the first found its log and sent nothing. A log left by an earlier build, with
+nobody logged in, was put aside. `FotelaBackupTests` pass in the 26.1 and 27.2 simulators. Not
+tried: logging out with the account sheet (the walk cleared the settings instead), a 401 or a
+2xx from a proxy, the upload extension's jobs, and whether a job's answer on a phone carries
+`Fotela-Outcome` (if iOS drops it, every background upload is sent again on each run).
 
 The rest of this section is dated notes from building each part; "nothing on a phone" in them is
 older than the paragraph above.

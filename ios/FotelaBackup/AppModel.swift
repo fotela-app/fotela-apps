@@ -280,6 +280,10 @@ final class AppModel {
         }
         setBackground(false)
         stopForeground()
+        // Their answers would come when another account may be logged in.
+        await Task.detached { JobPump.cancelUnfinished() }.value
+        // In the account's own log, which is found again when the person logs in there again.
+        log(.note, "logged out")
         Token.remove()
         Settings.remove()
         account = nil
@@ -288,7 +292,6 @@ final class AppModel {
         paused = Pause.isOn
         needsLogin = false
         settings = nil
-        log(.note, "logged out")
         refresh()
     }
 
@@ -509,10 +512,11 @@ final class AppModel {
         // Before the passes: while the app sends, they make no jobs.
         startForeground()
         let made = await Task.detached {
-            let ledger = Ledger(events: EventLog.readAll())
+            let log = EventLog.of(s)
+            let ledger = Ledger(events: log.readAll())
             for failure in ledger.failures() {
                 guard let asset = failure.asset, let resource = failure.resource, !ledger.wanted(key: resourceKey(asset: asset, resource: resource)) else { continue }
-                EventLog.append(Event(t: Date(), who: "app", kind: .reset, asset: asset, resource: resource, name: failure.name,
+                log.append(Event(t: Date(), who: "app", kind: .reset, asset: asset, resource: resource, name: failure.name,
                                       detail: "tried again at the person's request"))
             }
             let started = Date()
@@ -521,7 +525,7 @@ final class AppModel {
             _ = JobPump(settings: s, token: token, who: "app", cancelFailing: true).run()
             _ = JobPump(settings: s, token: token, who: "app").run()
             _ = JobPump(settings: s, token: token, who: "app").run()
-            return EventLog.readAll().filter { $0.kind == .queued && $0.who == "app" && $0.t >= started }.count
+            return log.readAll().filter { $0.kind == .queued && $0.who == "app" && $0.t >= started }.count
         }.value
         // Files the passes took back from the system, if the app's loop ended meanwhile.
         startForeground()
@@ -605,7 +609,7 @@ final class AppModel {
         }
         #endif
         let photoAccess = PHPhotoLibrary.authorizationStatus(for: .readWrite)
-        let events = EventLog.readAll()
+        let events = EventLog.of(settings).readAll()
         let ledger = Ledger(events: events)
         var read = StatusSnapshot(photoAccess: photoAccess, backgroundOn: PHPhotoLibrary.shared().uploadJobExtensionEnabled,
                                   events: events, needsLogin: ledger.needsLogin() != nil)
@@ -633,7 +637,7 @@ final class AppModel {
         // Matched to their file through the log, never by asking PhotoKit (see JobPump).
         PHAssetResourceUploadJob.fetchJobs(action: .acknowledge, options: nil).enumerateObjects { job, _, _ in
             guard job.state == .failed,
-                  let queued = ledger.queued(job: job.localIdentifier) ?? JobPump.queuedByResource(job, ledger: ledger) else { return }
+                  let queued = ledger.queued(job: job.localIdentifier) ?? settings.flatMap({ JobPump.queuedByResource(job, ledger: ledger, server: $0.server) }) else { return }
             var error: String?
             if #available(iOS 26.4, *) { error = job.error.map { ($0 as NSError).localizedDescription } }
             st.failures.insert(Event(t: Date(), who: "system", kind: .failed, asset: queued.asset, resource: queued.resource,
@@ -661,22 +665,25 @@ final class AppModel {
     /// look for itself (D23 S6). Ends with a read of the status that includes the answer.
     func check() async {
         guard let s = settings, let token = Token.load() else { await refresh().value; return }
-        let wasUnreachable = await Self.readLedger().unreachable() != nil
+        // The answer is about this account, also if the person logs in elsewhere meanwhile.
+        let account = EventLog.of(s)
+        let wasUnreachable = await Self.readLedger(account).unreachable() != nil
         var refused = false
         do {
             let known = try await Server(base: s.server, token: token).session()
-            if wasUnreachable { log(.reachable, "the server answers again") }
+            if wasUnreachable { log(.reachable, "the server answers again", in: account) }
             refused = !known
-        } catch let error as ServerError where error.status == 401 {
-            if wasUnreachable { log(.reachable, "the server answers again") }
+        } catch let error as ServerError where error.needsLogin {
+            if wasUnreachable { log(.reachable, "the server answers again", in: account) }
             refused = true
         } catch {
-            if !wasUnreachable { log(.unreachable, error.localizedDescription) }
+            // A 401 without fotela's `log_in` too: something in between answered, not the server.
+            if !wasUnreachable { log(.unreachable, error.localizedDescription, in: account) }
         }
         // The person may have logged in again while the check was going: its answer was for the old token.
         if refused, Token.load() == token {
-            if await Self.readLedger().needsLogin() == nil {
-                log(.logIn, "the server no longer accepts this phone's token")
+            if await Self.readLedger(account).needsLogin() == nil {
+                log(.logIn, "the server no longer accepts this phone's token", in: account)
             }
             needsLogin = true
         }
@@ -684,12 +691,12 @@ final class AppModel {
     }
 
     /// The ledger of the whole event log, made off the main thread: the log grows with every upload.
-    private nonisolated static func readLedger() async -> Ledger {
-        await Task.detached { Ledger(events: EventLog.readAll()) }.value
+    private nonisolated static func readLedger(_ log: EventLog.Log = EventLog.current) async -> Ledger {
+        await Task.detached { Ledger(events: log.readAll()) }.value
     }
 
-    private func log(_ kind: EventKind, _ text: String) {
-        EventLog.append(Event(t: Date(), who: "app", kind: kind, detail: text))
+    private func log(_ kind: EventKind, _ text: String, in log: EventLog.Log = EventLog.current) {
+        log.append(Event(t: Date(), who: "app", kind: kind, detail: text))
     }
 }
 
