@@ -67,6 +67,23 @@ photograph, not the person.
 |---|---|---|
 | App icon | 512 x 512, PNG | `icon.png`, a full square: Google rounds the corners |
 | Feature graphic | 1024 x 500 | `feature.png` |
-| Phone screenshots | 4 or more | still to be made |
+| Phone screenshots | 1080 x 1920, 4 or more | `phone-1-library.jpg` to `phone-4-sync.jpg` (JPEG: Play refuses a PNG with transparency) |
 
-The dog in `feature.png` is by Michal Kulesza, CC0: https://stocksnap.io/photo/goldenretreiver-dog-YAG9NYBYZW
+The screenshots are from the Android 16 emulator (`adb shell wm size 1080x1920`, since Play takes no picture more than
+twice as high as wide), with a debug build and a local server that held only the photographs below.
+
+All photographs are CC0, from StockSnap:
+
+- `feature.png`: Michal Kulesza, https://stocksnap.io/photo/goldenretreiver-dog-YAG9NYBYZW
+- screenshots: Bonnie Moreland, https://stocksnap.io/photo/mountains-lake-WL4Q1JLUDJ
+- screenshots: Bonnie Moreland, https://stocksnap.io/photo/beach-waves-1P0NVWLC2K
+- screenshots: Sergei Gussev, https://stocksnap.io/photo/beach-waves-BH56QZ8ZDF
+- screenshots: Verne Ho, https://stocksnap.io/photo/cityscape-skyline-KDOIQSH4ZW
+- screenshots: Negative Space, https://stocksnap.io/photo/road-street-WYR8HIVM8J
+- screenshots: Paul Filitchkin, https://stocksnap.io/photo/speedbike-bicycle-6B6C7FF9C1
+- screenshots: Krista Mangulsone, https://stocksnap.io/photo/dog-cat-YNI4E0XAAS
+- screenshots: Snapwire, https://stocksnap.io/photo/gray-cat-OU5O7ZUVH7
+- screenshots: Skitter Photo, https://stocksnap.io/photo/bulldog-dog-C43FA3A921
+- screenshots: Jess Watters, https://stocksnap.io/photo/coffee-table-HYR95R5IVZ
+- screenshots: Flo Dahm, https://stocksnap.io/photo/autumn-leaves-VWCAICDB8W
+- screenshots: Mary, https://stocksnap.io/photo/autumn-leaves-0A80BXDFCN
