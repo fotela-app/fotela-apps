@@ -57,6 +57,7 @@ Deleting in the app puts a photo in your library's trash on the server. The app 
 
 • Log in by scanning a code shown on fotela's page. The code needs fotela server 0.2.0.
 • When your server asks for it, the app asks for your own password before you make or invite an administrator, or make a reset link.
+• Photos show in the library by themselves once sync has sent them.
 
 ## Graphics
 

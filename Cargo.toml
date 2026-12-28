@@ -3,17 +3,16 @@ resolver = "3"
 members = ["core"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.91"
 license = "AGPL-3.0-only"
 publish = false
 
 [workspace.dependencies]
-# The server's formats, from the server's repository. Pinned to a commit on its
-# main branch until it has release tags; move the pin on purpose, never by
-# following a branch.
-fotela-protocol = { git = "https://github.com/fotela-app/fotela", rev = "b0d6b408fa73376ef02c67d8d857f2c83b5b096c" }
+# The server's formats, from the server's repository. Pinned to a release tag;
+# move the pin on purpose, never by following a branch.
+fotela-protocol = { git = "https://github.com/fotela-app/fotela", tag = "v0.2.0-rc.1" }
 uniffi = "0.33"
 # The same crates the server hashes and reads times with.
 blake3 = "1.8"

@@ -271,7 +271,7 @@ checksum = "3e44f110d1777dc6559a51e7d45083945ded4f1bf3305494350f693b6d20b9c8"
 
 [[package]]
 name = "fotela-app-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "blake3",
  "fotela-protocol",
@@ -284,8 +284,8 @@ dependencies = [
 
 [[package]]
 name = "fotela-protocol"
-version = "0.1.0"
-source = "git+https://github.com/fotela-app/fotela?rev=b0d6b408fa73376ef02c67d8d857f2c83b5b096c#b0d6b408fa73376ef02c67d8d857f2c83b5b096c"
+version = "0.2.0-rc.1"
+source = "git+https://github.com/fotela-app/fotela?tag=v0.2.0-rc.1#83e776fabee213b973a613e3181f69d138630227"
 dependencies = [
  "serde",
  "serde_json",

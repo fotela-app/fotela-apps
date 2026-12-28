@@ -139,11 +139,13 @@ class SyncTest {
     @Test
     fun `a file given up is sent when the person asks for it`() = runBlocking {
         val file = phone.add("one")
-        repeat(3) { log.add("app", EventKind.FAILED, file, isFinal = true, detail = "broken") }
+        // With fotela's own answer: a failure without one never gives a file up.
+        repeat(3) { log.add("app", EventKind.FAILED, file, outcome = "failed", isFinal = true, detail = "broken") }
         open()
         val before = until("the run ends") { it.idle && it.end is End.Done }
         assertEquals(1, before.failures.size)
         assertEquals(0, before.waiting)
+        assertEquals("nobody asked for it yet", emptySet<String>(), before.onServer)
         sync.sendMissing()
         val after = until("it arrives") { it.idle && it.onServer.size == 1 }
         assertEquals(0, after.failures.size)
