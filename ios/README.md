@@ -1,7 +1,7 @@
 # ios
 
 The iOS app: sync of the phone's photos to a fotela server (0.1.0 or newer), and the server's
-libraries to look at, read online. Its first release is 0.1.0 (see "Releasing" and, for what was
+libraries to look at, read online. Its first release is 0.2.0 (see "Releasing" and, for what was
 and was not tried, "Tested and not" below).
 
 Swift 6 and SwiftUI, iOS 26.1 and newer. The extension speaks both of Apple's protocols:
@@ -178,7 +178,7 @@ and shows Photos and the viewer with the phone's photos, Albums, Search, the acc
 pages, and with the app open it sent all 8 photos to a local server. **Not on any phone with iOS 26**: the upload extension's older entry point, which the simulator
 cannot run, has never run at all.
 
-Not yet for 0.1.0: background sync with `https://fotela.app` as the upload address, the redesigned
+Not yet tried for a release: background sync with `https://fotela.app` as the upload address, the redesigned
 account sheet and About fotela tapped through, and VoiceOver.
 
 Sync answers and one log per account (2026-12-20, iOS 27.2 simulator, Debug build, two scratch

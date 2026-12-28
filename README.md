@@ -50,7 +50,7 @@ with the same key; its certificate's SHA-256 fingerprint is in
 
 ### iPhone
 
-iOS 26.1 or later. The first release, 0.1.0, is on its way to the App Store. Until it is there,
+iOS 26.1 or later. The first release will be 0.2.0, in the App Store. Until it is there,
 the app can be built from source ([`ios/README.md`](ios/README.md)).
 
 ## What the apps do

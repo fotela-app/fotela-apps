@@ -56,7 +56,7 @@ PRIVATE
 
 Things deleted in the app go to your library's trash on the server and can be put back. The app never deletes photos from your iPhone.
 
-## What's new in 0.1.0
+## What's new in 0.2.0
 
 The first release.
 
