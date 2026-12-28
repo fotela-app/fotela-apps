@@ -62,7 +62,7 @@ struct ScanCodeButton: View {
                     .buttonStyle(.wideSoft)
                 }
             } else {
-                Text("On your computer, open fotela, then Settings, Devices, Add a phone.")
+                Text("On your computer, open fotela, click your name, then find Add a phone.")
                     .scaledFont(13)
                     .foregroundStyle(Palette.muted)
                     .padding(.horizontal, 16)
@@ -148,7 +148,7 @@ private struct ScannerView: View {
                         .scaledFont(22, weight: .bold)
                         .foregroundStyle(.white)
                         .accessibilityAddTraits(.isHeader)
-                    Text(hint ?? "Settings, Devices, Add a phone")
+                    Text(hint ?? "Click your name, then find Add a phone")
                         .scaledFont(15)
                         .foregroundStyle(Color(red: 228 / 255, green: 225 / 255, blue: 218 / 255))
                 }
@@ -202,9 +202,9 @@ private struct ScannerView: View {
                 asked = Asked(link: link)
             }
         case .signIn:
-            say("That code signs a browser in, with a phone that is logged in. This phone needs the one under Settings, Devices, Add a phone.")
+            say("That code signs a browser in, with a phone that is logged in. This phone needs another: click your name, then find Add a phone.")
         case .other:
-            say("That is not a code to log a phone in. It is under Settings, Devices, Add a phone.")
+            say("That is not a code to log a phone in. To get the right one, click your name, then find Add a phone.")
         }
     }
 

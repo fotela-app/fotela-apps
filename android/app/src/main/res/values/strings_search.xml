@@ -17,7 +17,7 @@
     <string name="search_backwards">“From” must be before “To”.</string>
     <string name="search_not_ready_reason">Search cannot be used now: %1$s</string>
     <string name="search_not_ready">Search cannot be used now.</string>
-    <string name="search_not_ready_admin">Settings → Search on fotela’s web page says more.</string>
+    <string name="search_not_ready_admin">An administrator’s settings on fotela’s web page say more, under Search.</string>
     <string name="search_describe">Describe what is in the photo: “a birthday cake”, “snow in the mountains”, “海边日落”.</string>
     <string name="search_failed">The search failed.</string>
     <string name="search_searching">Searching…</string>

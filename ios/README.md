@@ -31,8 +31,8 @@ the server's answer headers are read only from 26.4). Two targets:
     which wait, in a card on the sheet and a screen of their own, until someone who may change
     the library lets them in or leaves them out to the Trash for 30 days); then Shared with you, Tags, No date and Trash (restore only: nothing is
     deleted for good from the phone). A person in photos can be linked to a member of the family.
-  - **Logging in**: "Scan a code" reads the QR code a signed-in browser shows under Settings,
-    Devices, "Add a phone" (`fotela://phone#o=<server>&c=<code>`, from servers newer than 0.1.0); the
+  - **Logging in**: "Scan a code" reads the QR code a signed-in browser shows: click your
+    name, then find "Add a phone" (`fotela://phone#o=<server>&c=<code>`, from servers newer than 0.1.0); the
     Camera app opens the same link in the app. Either way the app first asks "Log in to photos.example?", and nothing goes to that
     server before the yes. The camera is asked for when "Scan a code" is tapped; refused, switched off
     or missing, the button says so, and the server's address, a login name and a password can be typed
