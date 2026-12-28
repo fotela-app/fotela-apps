@@ -43,6 +43,11 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
     @ObservationIgnored private nonisolated let unsent = Mutex<(bytes: Int64, at: Date)>((0, .distantPast))
     /// The loop waits because the phone is hot.
     private(set) var cooling = false
+    /// The loop waits because the server takes no photos now; until when.
+    private(set) var refusedUntil: Date?
+    /// The log of the account whose upload was last answered without a word about its photo, and
+    /// until when no other is sent. Set before the upload counts as over, so none slips past.
+    private nonisolated static let refusal = Mutex<(log: String, until: Date)?>(nil)
     /// Called when the loop ends; `interrupted` when it ended because `stop()` was called.
     @ObservationIgnored var onFinish: (@MainActor (_ interrupted: Bool) -> Void)?
     @ObservationIgnored private var go: GoFlag?
@@ -205,7 +210,7 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
                         guard go.go else { discard(group[index...]); return false }
                         try? await Task.sleep(for: .milliseconds(500))
                     }
-                    guard go.go else { discard(group[index...]); return false }
+                    guard await waitWhileRefused(go, log: log) else { discard(group[index...]); return false }
                     var request = Upload.request(for: resource, livePhoto: item.live, uploads: uploads, token: token)
                     request.setValue(item.hash, forHTTPHeaderField: "Fotela-Content-Hash")
                     await shared.queue(request, file: item.file, described: Described(
@@ -217,6 +222,8 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
         }
 
         while go.go {
+            // Before the photos are read: they are large, and would only wait on disk.
+            guard await waitWhileRefused(go, log: log) else { return }
             let ledger = Ledger(events: log.readAll())
             // A refused token, or a server that does not answer: nothing new is made.
             // A refused token: nothing new is made until the person logs in again.
@@ -341,6 +348,32 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
         return go.go
     }
 
+    /// Waits while the server takes no photos. False when the loop was stopped meanwhile.
+    private nonisolated static func waitWhileRefused(_ go: GoFlag, log: EventLog.Log) async -> Bool {
+        var shown: Date?
+        while go.go, let now = refusal.withLock({ $0 }), now.log == log.file.lastPathComponent, now.until > Date() {
+            if shown != now.until {
+                if shown == nil { note("the server takes no photos now: sending waits", in: log) }
+                shown = now.until
+                await MainActor.run { shared.refusedUntil = now.until }
+            }
+            try? await Task.sleep(for: .seconds(1))
+        }
+        if shown != nil { await MainActor.run { shared.refusedUntil = nil } }
+        return go.go
+    }
+
+    /// How long to send nothing after an answer to an upload; nil to go on. Every word of fotela
+    /// about a photo has `Fotela-Outcome`. Without it the photo stays wanted, so going on at once
+    /// would send the same ones over and over: to a server that is look only or whose storage is
+    /// behind (503), or to a proxy that answers in its place.
+    nonisolated static func pause(status: Int?, headers: [String: String]) -> TimeInterval? {
+        guard status != nil, case .missing = readUploadAnswer(headers: headers).outcome else { return nil }
+        // Seconds; an hour at most, should something in between name a day.
+        guard let asked = headers["retry-after"].flatMap(TimeInterval.init), asked > 0 else { return 30 }
+        return min(asked, 3600)
+    }
+
     private nonisolated static func discard(_ items: ArraySlice<Item>) {
         for item in items { try? FileManager.default.removeItem(at: item.file) }
     }
@@ -463,6 +496,9 @@ final class ForegroundUpload: NSObject, URLSessionDataDelegate {
             described?.name = queued.name
         }
         let answer = readUploadAnswer(headers: headers)
+        if error == nil, let pause = Self.pause(status: status, headers: headers) {
+            Self.refusal.withLock { $0 = (log.file.lastPathComponent, Date(timeIntervalSinceNow: pause)) }
+        }
         log.append(Event(t: Date(), who: "fg", kind: cancelled ? .cancelled : problem == nil ? .sent : .failed,
                               asset: described?.asset, resource: described?.resource, name: described?.name,
                               outcome: headers["fotela-outcome"], assetId: answer.assetId, isFinal: true,

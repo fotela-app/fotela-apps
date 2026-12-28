@@ -589,6 +589,10 @@ private struct SyncProgress: View {
             if uploader.cooling || model.hot {
                 Label("The phone is hot: sending waits until it cools", systemImage: "thermometer.high")
                     .scaledFont(14).foregroundStyle(Palette.warnInk)
+            } else if let until = uploader.refusedUntil {
+                Label("The server takes no photos now. Next try at \(until.formatted(date: .omitted, time: .shortened))",
+                      systemImage: "clock.arrow.circlepath")
+                    .scaledFont(14).foregroundStyle(Palette.warnInk)
             } else if model.lowPower {
                 Label("Low Power Mode: iOS may hold uploads back", systemImage: "battery.25")
                     .scaledFont(14).foregroundStyle(Palette.warnInk)
@@ -600,6 +604,7 @@ private struct SyncProgress: View {
         let megabytes = (Double(uploader.sentBytes) / 1_000_000).formatted(.number.precision(.fractionLength(0)))
         let sent = uploader.sentBytes > 0 ? " · \(megabytes) MB sent" : ""
         if uploader.sending > 0 { return "Sending \(uploader.sending) at a time\(sent)" }
+        if uploader.refusedUntil != nil { return "Waiting for the server" }
         if model.foregroundActive { return "Checking with the server\(sent)" }
         let system = model.status.inFlight?.sending ?? 0
         if system > 0 { return "iOS is sending \(system)" }

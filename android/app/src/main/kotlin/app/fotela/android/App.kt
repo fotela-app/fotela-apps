@@ -26,9 +26,12 @@ import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import java.io.File
 import java.io.IOException
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
@@ -40,6 +43,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import okhttp3.Call
+import uniffi.fotela_app_core.Arrivals
+import uniffi.fotela_app_core.lookAtArrivals
 
 /** The app's parts, each made once. */
 class App : Application(), SingletonImageLoader.Factory {
@@ -92,6 +97,21 @@ class App : Application(), SingletonImageLoader.Factory {
                 SingletonImageLoader.get(this@App).run {
                     memoryCache?.clear()
                     diskCache?.clear()
+                }
+            }
+        }
+        // What this phone has sent shows in its library. opened() reads what came while it was away.
+        scope.launch {
+            background.open.collectLatest { open ->
+                var seen = Arrivals(null, null, false)
+                while (open) {
+                    val now = sync.status.value
+                    if (now.known) {
+                        val look = lookAtArrivals(seen, now.onServer.size.toULong(), now.progress != null, clock())
+                        seen = look.seen
+                        if (look.readNow) libraries.refresh()
+                    }
+                    delay(5.seconds)
                 }
             }
         }

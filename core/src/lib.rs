@@ -8,6 +8,7 @@
 uniffi::setup_scaffolding!();
 
 pub mod address;
+pub mod arrived;
 pub mod collect;
 pub mod collections;
 pub mod device;
