@@ -70,7 +70,7 @@ photograph, not the person.
 | Phone screenshots | 1080 x 1920, 4 or more | `phone-1-library.jpg` to `phone-4-sync.jpg` (JPEG: Play refuses a PNG with transparency) |
 
 The screenshots are from the Android 16 emulator (`adb shell wm size 1080x1920`, since Play takes no picture more than
-twice as high as wide), with a debug build and a local server that held only the photographs below.
+twice as high as wide), with a debug build and a local server that held only photographs of this kind; those that can be seen are below.
 
 All photographs are CC0, from StockSnap:
 

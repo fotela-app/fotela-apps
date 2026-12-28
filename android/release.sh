@@ -31,7 +31,8 @@ rm -f "$here/build/fotela-$version.aab"
 # The core again: a release never ships one built from older code.
 "$here/build-core.sh"
 # One build for both, so that they have the same versionCode.
-(cd "$here" && ./gradlew :app:assembleRelease ${bundle:+:app:bundleRelease})
+# Without watching the files: Gradle has missed an edit to the strings that way, and built the old ones.
+(cd "$here" && ./gradlew --no-watch-fs :app:assembleRelease ${bundle:+:app:bundleRelease})
 
 unsigned="$here/app/build/outputs/apk/release/app-release-unsigned.apk"
 aligned="$here/build/fotela-$version-unsigned.apk"
