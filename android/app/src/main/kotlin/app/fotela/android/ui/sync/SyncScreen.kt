@@ -1,9 +1,9 @@
 package app.fotela.android.ui.sync
 
-import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.provider.Settings
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
@@ -38,7 +38,6 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fotela.android.R
 import app.fotela.android.app
@@ -144,7 +143,10 @@ fun SyncPage(
         stringResource(R.string.sync_background), settings.background, { on -> onChange { it.copy(background = on) } },
         detail = stringResource(R.string.sync_background_detail),
     )
-    SwitchRow(stringResource(R.string.sync_no_limits), phone.unlimited, onUnlimited, detail = stringResource(R.string.sync_no_limits_detail))
+    SwitchRow(
+        stringResource(R.string.sync_no_limits), phone.unlimited, onUnlimited,
+        detail = stringResource(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) R.string.sync_no_limits_detail else R.string.sync_no_limits_detail_list),
+    )
     MenuRow(
         stringResource(R.string.sync_which_photos),
         if (choice.everything) stringResource(R.string.setup_everything)
@@ -213,14 +215,14 @@ private fun NoticesOff(onTurnOn: () -> Unit) = Row(
 }
 
 /**
- * "No battery limits": Android's own question for on, and its list of apps for off, since an app
- * cannot give it up itself. The switch shows what Android says afterwards.
+ * "No battery limits" is changed in Android's settings, on and off alike: Google Play lets few apps ask
+ * for it directly. From Android 12 fotela's own page has the choice; before, only the list of all
+ * apps has it. The switch shows what Android says afterwards.
  */
-@SuppressLint("BatteryLife") // The person's own choice on a switch; it is never asked for otherwise.
-private fun askForUnlimited(context: Context, on: Boolean) {
-    val list = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+private fun openBatterySettings(context: Context) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return openAppSettings(context)
     try {
-        context.startActivity(if (on) Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:${context.packageName}".toUri()) else list)
+        context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
     } catch (_: ActivityNotFoundException) {
         openAppSettings(context)
     }
@@ -264,7 +266,7 @@ fun SyncScreen(onBack: () -> Unit, onLogInAgain: () -> Unit, onFolders: () -> Un
         targets = rememberTargets(), waiting = status.waiting, failed = status.failures.size, phone = phone,
         actions = rememberCardActions(onLogInAgain, onChoose, onSeeFailed = onNotSent),
         onNotices = rememberAskForNotices(orSettings = true) {},
-        onUnlimited = { on -> askForUnlimited(context, on) },
+        onUnlimited = { openBatterySettings(context) },
         onChange = { how -> app.scope.launch(Dispatchers.IO) { app.store.change(how) } },
         onPickLibrary = { target ->
             app.scope.launch(Dispatchers.IO) {

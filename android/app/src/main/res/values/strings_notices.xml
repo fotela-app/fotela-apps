@@ -29,6 +29,7 @@
     <string name="sync_background">Sync in the background</string>
     <string name="sync_background_detail">Off: only while the app is open</string>
     <string name="sync_no_limits">No battery limits</string>
-    <string name="sync_no_limits_detail">Off: Android may hold sync back</string>
+    <string name="sync_no_limits_detail">Off: Android may hold sync back. To change it, choose App battery usage, then Unrestricted.</string>
+    <string name="sync_no_limits_detail_list">Off: Android may hold sync back. To change it, choose All apps at the top of the list, then fotela, then Don’t optimize.</string>
     <string name="setup_asks_notices">Android asks next whether fotela may show a notification while it sends.</string>
 </resources>
