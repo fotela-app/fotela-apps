@@ -148,7 +148,7 @@ class LoginByCodeTest {
     @Test
     fun the_camera_is_asked_for_only_when_scanning_and_a_code_logs_in_after_the_question() {
         show()
-        shown("On your computer, open fotela, then Settings, Devices, Add a phone.")
+        shown("On your computer, open fotela, click your name, then find Add a phone.")
         shown("Or type it in")
         assertEquals(0, asked)
         scan()

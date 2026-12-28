@@ -66,7 +66,7 @@ struct PhotoResults: View {
                     Text("Search cannot be used now.")
                 }
                 if state.administrator {
-                    Text("Settings → Search on fotela’s web page says more.")
+                    Text("An administrator’s settings on fotela’s web page say more, under Search.")
                         .scaledFont(14).foregroundStyle(Palette.muted)
                 }
             }

@@ -269,7 +269,7 @@ final class AppModel {
             // Not left behind on the account: this phone never uses the device it was given.
             let removed = (try? await Server(base: base, token: device.token).revoke(deviceID: device.deviceId)) != nil
             var problem = error as? CodeProblem ?? CodeProblem(text: error.localizedDescription)
-            if !removed { problem.text += "\n\nThe server still lists this phone for \(device.account.words): revoke it there, under Devices." }
+            if !removed { problem.text += "\n\nThe server still lists this phone for \(device.account.words). Log it out on your computer: click your name, then find it in the list." }
             return problem
         }
     }

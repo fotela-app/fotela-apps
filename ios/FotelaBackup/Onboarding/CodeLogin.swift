@@ -94,9 +94,9 @@ extension CodeProblem {
         }
         switch deviceCodeFailure(status: UInt16(clamping: error.status), code: error.code, retryAfter: error.retryAfter) {
         case .codeDoesNotWork:
-            self.init(text: "This code was already used, or it has ended. Show a new one on the computer: Settings, Devices, Add a phone.")
+            self.init(text: "This code was already used, or it has ended. Show a new one on the computer: click your name, then find Add a phone.")
         case .tooManyDevices:
-            self.init(text: "This account already has 50 devices. Revoke one on the page, under Devices, then show a new code.")
+            self.init(text: "This account already has 50 devices. Log one out on your computer: click your name, then find it in the list. Then make a new code.")
         case .noAccount:
             self.init(text: error.localizedDescription)
         case .wait, .other:
