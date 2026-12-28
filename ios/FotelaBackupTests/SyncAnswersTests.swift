@@ -25,6 +25,23 @@ struct SyncAnswersTests {
         Event(t: Date(), who: "fg", kind: .sent, asset: "A", resource: "1", name: "a.jpg", outcome: outcome, isFinal: true)
     }
 
+    // MARK: a server that takes no photos now
+
+    @Test func after_an_answer_that_says_nothing_of_the_photo_no_other_is_sent_until_the_time_it_names_or_for_half_a_minute() {
+        #expect(ForegroundUpload.pause(status: 503, headers: ["retry-after": "300", "fotela-code": "look_only"]) == 300)
+        #expect(ForegroundUpload.pause(status: 502, headers: [:]) == 30)
+        #expect(ForegroundUpload.pause(status: 200, headers: ["content-type": "text/html"]) == 30)
+        #expect(ForegroundUpload.pause(status: 503, headers: ["retry-after": "Mon, 28 Dec 2026 10:00:00 GMT"]) == 30)
+        #expect(ForegroundUpload.pause(status: 503, headers: ["retry-after": "0"]) == 30)
+        #expect(ForegroundUpload.pause(status: 503, headers: ["retry-after": "864000"]) == 3600)
+    }
+
+    @Test func fotelas_word_about_a_photo_and_a_cut_connection_hold_nothing_back() {
+        #expect(ForegroundUpload.pause(status: 201, headers: ["fotela-outcome": "imported"]) == nil)
+        #expect(ForegroundUpload.pause(status: 422, headers: ["fotela-outcome": "rejected"]) == nil)
+        #expect(ForegroundUpload.pause(status: nil, headers: [:]) == nil)
+    }
+
     // MARK: one log for each login on each server
 
     @Test func a_photo_sent_for_one_account_is_still_wanted_by_another_server_login_or_library_and_not_after_logging_in_again() {
