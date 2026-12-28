@@ -24,6 +24,8 @@ struct FotelaBackupApp: App {
     @Environment(\.scenePhase) private var phase
     @State private var tab = "photos"
     @State private var askingWho = false
+    /// The app was in the background since the library was last read.
+    @State private var wasAway = false
     @State private var query = ""
     /// The tab chosen before Search, where its close button goes back to.
     @State private var beforeSearch = "photos"
@@ -88,15 +90,35 @@ struct FotelaBackupApp: App {
             }
             #endif
             .task(id: model.settings) { await state.load(settings: model.settings) }
+            .task { await showArrivals() }
         }
         // Not on `.inactive` (Control Centre, a call's banner): sending stops only once the app
         // is in the background.
         .onChange(of: phase, initial: true) { _, now in
             switch now {
-            case .active: model.setActive(true)
-            case .background: model.setActive(false)
+            case .active:
+                model.setActive(true)
+                // What reached the server while the app was away, from this phone or elsewhere.
+                if wasAway { Task { await state.refresh() } }
+                wasAway = false
+            case .background:
+                wasAway = true
+                model.setActive(false)
             default: break
             }
+        }
+    }
+
+    /// Reads the library again when photos this phone sent have arrived there (`look_at_arrivals`).
+    @MainActor private func showArrivals() async {
+        let uploads = ForegroundUpload.shared
+        var seen = Arrivals(read: nil, sinceMs: nil, underWay: false)
+        while !Task.isCancelled {
+            let look = lookAtArrivals(seen: seen, arrived: UInt64(uploads.photosDone), sending: uploads.running || uploads.sending > 0,
+                                      nowMs: Int64(ProcessInfo.processInfo.systemUptime * 1000))
+            seen = look.seen
+            if look.readNow, model.loggedIn { await state.refresh() }
+            try? await Task.sleep(for: .seconds(5))
         }
     }
 }
