@@ -1,0 +1,72 @@
+# The Google Play page
+
+What Play Console asks for, ready to paste. It must match what the app does: a change here follows
+a change in the app, not the other way round.
+
+| Field | Value |
+|---|---|
+| App name (30) | fotela |
+| Package name | `app.fotela.android` |
+| Category | Photography |
+| Price | Free |
+| Ads | No ads |
+| In-app purchases | None |
+| Privacy policy | https://fotela.app/privacy |
+| Website | https://fotela.app |
+| Support | https://github.com/fotela-app/fotela-apps/issues |
+| Contact e-mail (Play shows it publicly) | set in Play Console |
+| Devices | Android 9 and newer |
+
+## Short description (80)
+
+Back up your phone's photos to a server you run, and look through them there.
+
+## Full description (4000)
+
+fotela keeps your family's photos on a computer you own. This app copies the photos and videos on your phone to your fotela server, and shows you what is there.
+
+You need a fotela server of your own. It is free, and runs on a Mac, a Linux computer or a home server: see fotela.app. Without a server the app shows the photos on this phone and nothing more.
+
+SYNC
+• New photos and videos go to your server by themselves, also while the app is closed and after the phone restarts
+• Choose everything on the phone, or only what you take from now on
+• Send over Wi-Fi only, or over mobile data too
+• Originals are sent as they are
+• A notification shows while many are sent, and you can pause from it
+• See when photos were last sent, how many are waiting and what failed
+
+YOUR LIBRARY
+• Browse by day and month
+• Albums, favourites and tags
+• Search by describing what is in a photo, when your server has search set up
+• People found in your photos, when your server has faces switched on
+
+FAMILY
+• An account for each person, by invitation
+• Share a library or an album with the people you choose
+• Let guests add photos to an album with a link, and look at them before they go in if you choose
+
+PRIVATE
+• The app talks to your own server only
+• No account with us, no ads, no analytics
+• The source code is public, under the AGPL
+
+Deleting in the app puts a photo in your library's trash on the server. The app never deletes photos from your phone.
+
+## What's new in 0.2.0 (500)
+
+• Log in by scanning a code shown on fotela's page. The code needs fotela server 0.2.0.
+• When your server asks for it, the app asks for your own password before you make or invite an administrator, or make a reset link.
+
+## Graphics
+
+The files lie in this folder. No picture shows anybody who can be recognised: a photograph's licence covers the
+photograph, not the person.
+
+| What | Size | File |
+|---|---|---|
+| App icon | 512 x 512, PNG | `icon.png`, a full square: Google rounds the corners |
+| Feature graphic | 1024 x 500 | `feature.png` |
+| Phone screenshots | 4 or more | still to be made |
+
+The dog in `feature.png` is by Michal Kulesza, CC0: https://stocksnap.io/photo/goldenretreiver-dog-YAG9NYBYZW
