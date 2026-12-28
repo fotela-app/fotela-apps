@@ -66,12 +66,24 @@ mkdir -p ~/.android-keys && chmod 700 ~/.android-keys
 Then, for each release (with `versionCode` and `versionName` in `app/build.gradle.kts` raised):
 
 ```sh
-android/release.sh   # asks for the key's password
+android/release.sh   # asks for the release key's password, then the upload key's
 ```
 
 It builds the core again, builds the app, aligns it and signs it, and checks that the key's
 certificate is the one in `release-certificate.sha256`: a release signed with another key is not
 made. The first run prints the certificate to check in there.
+
+The same script makes `android/build/fotela-<version>.aab`, an app bundle, when there is an upload key.
+The bundle is for Google Play and the APK for GitHub. Both come from one build, so they have the same
+`versionCode`. Without an upload key only the APK is made, and the script says so.
+
+The upload key is another key than the release key: Google can replace a lost upload key, while the
+release key is what phones check. Make it once, and keep it as safe as the release key:
+
+```sh
+"$JAVA_HOME/bin/keytool" -genkeypair -keystore ~/.android-keys/fotela-upload.p12 -storetype PKCS12 \
+    -alias fotela-upload -keyalg RSA -keysize 4096 -validity 36500 -dname "CN=fotela"
+```
 
 ## Sending in the background
 
