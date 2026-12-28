@@ -116,7 +116,6 @@ Every `uses-permission` of `android/app/src/main/AndroidManifest.xml`.
 | `RECEIVE_BOOT_COMPLETED` | Go on sending after the phone restarts |
 | `RUN_USER_INITIATED_JOBS` | Send many photos as a job the person started, Android 14 and newer |
 | `POST_NOTIFICATIONS` | Show sending, and say when sync needs the person |
-| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | being decided, see fotela-apps#425 |
 | `FOREGROUND_SERVICE` | Send many photos, up to Android 13 |
 | `WAKE_LOCK` | Keep the phone awake while the foreground service sends, up to Android 13 |
 | `CAMERA` | Scan the code that logs the phone in |

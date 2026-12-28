@@ -1,5 +1,7 @@
 package app.fotela.android
 
+import android.content.pm.PackageManager
+import android.os.Build
 import android.text.format.DateFormat
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
@@ -8,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsDisplayed
+import app.fotela.android.R
 import app.fotela.android.data.PhoneSays
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsOn
@@ -228,7 +231,7 @@ class SyncScreensTest {
         screen.onNodeWithText("Notifications are off").assertIsDisplayed()
         screen.onNodeWithText("Turn on").performClick()
         assertEquals(1, turnedOn)
-        // Refused in Android's question: the switch stays as Android has it.
+        // Not changed in Android's settings: the switch stays as Android has it.
         screen.onNodeWithText("No battery limits").performClick()
         assertEquals(listOf(true), asked)
         screen.onNodeWithText("No battery limits").assertIsOff()
@@ -239,6 +242,35 @@ class SyncScreensTest {
         screen.onNodeWithText("Sync in the background").assertIsOn().performClick()
         assertFalse(settings.background)
         screen.onNodeWithText("Sync in the background").assertIsOff()
+    }
+
+    @Suppress("DEPRECATION") // Before Android 13 the flags are an Int; from Android 13 they are PackageInfoFlags.
+    @Test
+    fun the_app_does_not_ask_for_the_permission_to_lift_its_own_battery_limits() {
+        val pm = screen.activity.packageManager
+        val name = screen.activity.packageName
+        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.getPackageInfo(name, PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()))
+        } else {
+            pm.getPackageInfo(name, PackageManager.GET_PERMISSIONS)
+        }
+        assertFalse(info.requestedPermissions.orEmpty().contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"))
+    }
+
+    @Test
+    fun no_battery_limits_says_what_to_choose_in_androids_settings() {
+        val settings = SyncSettings(choice = SyncChoice("family", since, true, setOf("1")))
+        show {
+            SyncPage(
+                SyncCard.NothingYet, settings, "family", "Family", listOf("Camera"), null, 0, 0,
+                PhoneSays.State(notices = true, unlimited = false), actions,
+                {}, {}, {}, {}, {}, {}, {},
+            )
+        }
+        val expected = screen.activity.getString(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) R.string.sync_no_limits_detail else R.string.sync_no_limits_detail_list,
+        )
+        screen.onNodeWithText(expected).performScrollTo().assertIsDisplayed()
     }
 
     @Test
