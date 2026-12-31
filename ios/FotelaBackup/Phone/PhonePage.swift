@@ -97,7 +97,7 @@ struct PhonePage: View {
     }
 }
 
-/// Plays one of the phone's Live Photos once, muted. `onEnd` is called when it finishes.
+/// Plays one of the phone's Live Photos once, with its sound. `onEnd` is called when it finishes.
 private struct LivePhotoPlayer: UIViewRepresentable {
     let photo: PHLivePhoto
     let onEnd: () -> Void
@@ -105,7 +105,6 @@ private struct LivePhotoPlayer: UIViewRepresentable {
     func makeUIView(context: Context) -> Player {
         let view = Player()
         view.livePhoto = photo
-        view.isMuted = true
         view.contentMode = .scaleAspectFit
         view.onEnd = onEnd
         view.delegate = view

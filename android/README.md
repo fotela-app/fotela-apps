@@ -151,7 +151,8 @@ code scanned from the server's page; photos sent; and under More, where the pass
 person logging in again was not tried there.
 
 On an emulator with Android 14, against a real `fotela serve` (2026-12-30): a synthetic Live Photo on the
-server, played by holding it and by the Motion button.
+server, played by holding it and by the Motion button. Android's mixer shows the sound of a held one at full
+volume; nobody has listened to it.
 
 Not tried: the scanner with a real camera and a real screen, a camera another app is using, a phone
 without a camera, and the links as another app's camera opens them. Also a real phone, Android 10 to

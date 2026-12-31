@@ -379,7 +379,7 @@ private fun PhotoPage(
         if (picture != null && faces.isNotEmpty() && fits && !playing) FaceBoxes(faces, aspect, writer, touch, onAsk)
         if (playing) {
             PlayingVideo(
-                library.original(item, liveVideo = true).toUri(), aspect, mute = true, controls = false,
+                library.original(item, liveVideo = true).toUri(), aspect, controls = false,
                 onEnded = { playing = false }, dataSource = dataSource, onFailed = { playing = false; failed = true },
             )
         }
@@ -430,7 +430,7 @@ private fun VideoPage(
                     })
                 } else {
                     PlayingVideo(
-                        library.original(item).toUri(), aspect, mute = false, controls = bars,
+                        library.original(item).toUri(), aspect, controls = bars,
                         dataSource = dataSource, onFailed = { started = false; failed = true },
                     )
                 }

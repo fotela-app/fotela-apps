@@ -341,7 +341,7 @@ private fun PhotoPage(
             state = zoom, onTap = onTap, onPulledDown = onClose, onShown = { shown = true },
             onHold = if (length == null) null else ({ playing = it }),
         )
-        if (playing) clip?.let { PlayingVideo(it, aspectOf(photo), mute = true, controls = false, onEnded = { playing = false }) }
+        if (playing) clip?.let { PlayingVideo(it, aspectOf(photo), controls = false, onEnded = { playing = false }) }
         if (length != null && !playing) MotionPill(bars) { playing = true }
     }
 }
@@ -387,7 +387,7 @@ private fun VideoPage(photo: PhonePhoto, active: Boolean, bars: Boolean, index: 
         val height = constraints.maxHeight
         Zoomable(pull, aspectOf(photo), onTap, onClose, zooms = false) {
             VideoStill(photo.uri, width, height, description, if (started) null else ({ started = true }))
-            if (started) PlayingVideo(photo.uri, aspectOf(photo), mute = false, controls = bars)
+            if (started) PlayingVideo(photo.uri, aspectOf(photo), controls = bars)
         }
     }
 }
