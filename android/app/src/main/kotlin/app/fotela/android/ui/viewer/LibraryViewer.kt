@@ -369,12 +369,17 @@ private fun PhotoPage(
                 data = picture, thumbnail = small, aspect = aspect,
                 description = stringResource(R.string.viewer_photo_description, item.day?.let(dates::day) ?: stringResource(R.string.timeline_no_date)),
                 state = zoom, onTap = onTap, onPulledDown = onClose, imageLoader = imageLoader,
+                onHold = if (!item.liveVideo) null else ({ held ->
+                    touch.held = held
+                    if (held) failed = false
+                    playing = held
+                }),
             )
         }
         if (picture != null && faces.isNotEmpty() && fits && !playing) FaceBoxes(faces, aspect, writer, touch, onAsk)
         if (playing) {
             PlayingVideo(
-                library.original(item, liveVideo = true).toUri(), aspect, mute = true, controls = false,
+                library.original(item, liveVideo = true).toUri(), aspect, controls = false,
                 onEnded = { playing = false }, dataSource = dataSource, onFailed = { playing = false; failed = true },
             )
         }
@@ -425,7 +430,7 @@ private fun VideoPage(
                     })
                 } else {
                     PlayingVideo(
-                        library.original(item).toUri(), aspect, mute = false, controls = bars,
+                        library.original(item).toUri(), aspect, controls = bars,
                         dataSource = dataSource, onFailed = { started = false; failed = true },
                     )
                 }

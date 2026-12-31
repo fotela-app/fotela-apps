@@ -150,7 +150,11 @@ stand-in for the service (2026-12-25): a password typed first, which is refused 
 code scanned from the server's page; photos sent; and under More, where the password is changed. Such a
 person logging in again was not tried there.
 
+On an emulator with Android 14, against a real `fotela serve` (2026-12-30): a synthetic Live Photo on the
+server, played by holding it and by the Motion button. Android's mixer shows the sound of a held one at full
+volume; nobody has listened to it.
+
 Not tried: the scanner with a real camera and a real screen, a camera another app is using, a phone
 without a camera, and the links as another app's camera opens them. Also a real phone, Android 10 to
-13 and 15, mobile data, a server that is full, a Motion Photo from a real camera, a Live Photo on
-the server, search by description with a model installed, and a right-to-left language.
+13 and 15, mobile data, a server that is full, a Motion Photo from a real camera, a Live Photo from a
+real iPhone, search by description with a model installed, and a right-to-left language.

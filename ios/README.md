@@ -18,13 +18,13 @@ the server's answer headers are read only from 26.4). Two targets:
   login). Nothing of the server's is kept on the phone beyond the HTTP cache.
   - **Photos**: the phone's photos and videos from PhotoKit, newest first, days in justified rows
     as on the web page with a month scrubber, read again when the phone's library changes; a tap
-    opens a viewer that swipes, zooms, plays videos and shares the file. Once sync is set up, a
-    crossed cloud marks each photo sync is meant to send whose file the event log does not know
-    to be on the server; it goes when the file arrives. Once sync is set up, the
+    opens a viewer that swipes, zooms, plays videos and, while held, Live Photos, and shares the
+    file. Once sync is set up, a crossed cloud marks each photo sync is meant to send whose file the
+    event log does not know to be on the server; it goes when the file arrives. Once sync is set up, the
     menu under the title switches to a library on the server: months loaded as they come into
     view, and Select (or "Select day") to share originals, add to an album, favourite, tag or
     move to the trash. A tap there opens the server's viewer: it swipes, zooms, plays videos and
-    Live Photos from `/o/`, and its Details sheet changes the title and the time taken.
+    Live Photos (while held) from `/o/`, and its Details sheet changes the title and the time taken.
   - **Albums**: the People strip when the library finds faces, Favourites and the albums, one
     album with Rename, Delete, Remove from album and its sharing sheet ("Shown to": chosen
     people and groups, while its switch is on; and a collect link: anyone with it adds photos without an account,
@@ -190,6 +190,13 @@ nobody logged in, was put aside. `FotelaBackupTests` pass in the 26.1 and 27.2 s
 tried: logging out with the account sheet (the walk cleared the settings instead), a 401 or a
 2xx from a proxy, the upload extension's jobs, and whether a job's answer on a phone carries
 `Fotela-Outcome` (if iOS drops it, every background upload is sent again on each run).
+
+Live Photos (2026-12-30, iOS 27.2 simulator, Debug build, one synthetic Live Photo on the phone and on
+a local server, by UI tests that press the screen): held, it played in both viewers, and lifting
+brought back the still and left the bars; a swipe still turned the page, and in the phone's viewer a tap,
+a double tap, a pinch and a pull down did what they did before. The system's log shows its sound played
+at full volume in both; nobody has listened to it. Not tried: a phone, with its silent switch and with
+music playing; a Live Photo that is only in iCloud; and a hold that starts on a face's box.
 
 The rest of this section is dated notes from building each part; "nothing on a phone" in them is
 older than the paragraph above.

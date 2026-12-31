@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
@@ -220,6 +221,87 @@ class PhoneViewerTest {
         assertTrue("the button stays while it plays", !shows(R.string.viewer_motion))
         until("it ends by itself") { shows(R.string.viewer_motion) && !isIn(R.string.viewer_playing) }
         noPlayerLeft()
+    }
+
+    /** Puts a finger down in the middle of the page and leaves it there for longer than a tap takes. */
+    private fun hold() = rule.onNodeWithTag("page-0").performTouchInput {
+        down(center)
+        move(viewConfiguration.longPressTimeoutMillis + 100)
+    }
+
+    private fun lift() = rule.onNodeWithTag("page-0").performTouchInput { up() }
+
+    /** Sooner than the clip ends by itself. */
+    private fun stopsAtOnce() {
+        rule.waitUntil(1_500) { !isIn(R.string.viewer_playing) && playersOpen.get() == 0 }
+        // A tap would be one only now, when no second has followed it.
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun a_motion_photo_plays_while_it_is_held_and_the_bars_stay_when_the_finger_lifts() {
+        show(put(motion("m.jpg") to "2026-10-18T12:00:00Z"))
+        until("the Motion button") { shows(R.string.viewer_motion) }
+        hold()
+        until("it plays") { isIn(R.string.viewer_playing) }
+        assertEquals(1, playersOpen.get())
+        lift()
+        stopsAtOnce()
+        assertTrue("the lifting was also a tap", shows(R.string.viewer_share))
+        assertTrue(shows(R.string.viewer_motion))
+    }
+
+    @Test
+    fun a_motion_photo_let_go_before_its_video_is_read_out_does_not_play_afterwards() {
+        show(put(motion("m.jpg") to "2026-10-18T12:00:00Z"))
+        until("the Motion button") { shows(R.string.viewer_motion) }
+        hold()
+        // The page is drawn once more, which begins the reading, and not waited for.
+        rule.waitForIdle()
+        lift()
+        val limit = System.currentTimeMillis() + 1_500
+        while (System.currentTimeMillis() < limit) {
+            rule.mainClock.advanceTimeByFrame()
+            rule.waitForIdle()
+            assertEquals("it plays with no finger on it", 0, playersOpen.get())
+            Thread.sleep(20)
+        }
+        assertTrue(shows(R.string.viewer_motion) && shows(R.string.viewer_share))
+    }
+
+    @Test
+    fun a_plain_photo_held_plays_nothing_and_its_long_press_is_still_a_tap() {
+        show(put(jpeg("a.jpg") to "2026-10-18T12:00:00Z"))
+        until("the bars") { shows(R.string.viewer_share) }
+        hold()
+        rule.waitForIdle()
+        assertEquals(0, playersOpen.get())
+        lift()
+        until("the bars go") { !shows(R.string.viewer_share) }
+        assertEquals(0, playersOpen.get())
+    }
+
+    @Test
+    fun a_finger_that_drifts_while_it_holds_a_motion_photo_does_not_move_turn_or_close_it() {
+        val photos = put(motion("m.jpg") to "2026-10-18T12:00:00Z", jpeg("a.jpg") to "2026-08-11T12:00:00Z")
+        show(photos)
+        until("the Motion button") { shows(R.string.viewer_motion) }
+        val picture = { rule.onNodeWithContentDescription(string(R.string.viewer_photo_description, day(photos[0]))).fetchSemanticsNode().boundsInRoot }
+        val before = picture()
+        hold()
+        until("it plays") { isIn(R.string.viewer_playing) }
+        for (way in listOf(Offset(0f, 90f), Offset(-90f, 0f))) {
+            rule.onNodeWithTag("page-0").performTouchInput { repeat(8) { moveBy(way) } }
+            rule.waitForIdle()
+            assertEquals("the picture went with the finger", before, picture())
+        }
+        assertTrue("it stopped", isIn(R.string.viewer_playing))
+        lift()
+        stopsAtOnce()
+        assertTrue("the viewer closed", open)
+        assertTrue("the page turned", shows(day(photos[0])))
+        assertEquals(before, picture())
     }
 
     @Test

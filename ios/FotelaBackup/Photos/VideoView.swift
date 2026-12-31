@@ -56,7 +56,7 @@ struct VideoView: View {
     }
 }
 
-/// A Live Photo's video, muted, laid over the picture. `onEnd` is called when it finishes.
+/// A Live Photo's video, with its sound, laid over the picture. `onEnd` is called when it finishes.
 struct LiveVideoView: View {
     let url: URL
     let token: String
@@ -77,10 +77,22 @@ struct LiveVideoView: View {
         .allowsHitTesting(false)
         .onAppear {
             let made = AVPlayer(playerItem: AVPlayerItem(asset: authorisedAsset(url, token: token)))
-            made.isMuted = true
             made.play()
             player = made
         }
         .onDisappear { player?.pause() }
+    }
+}
+
+/// Says that a photo is a Live Photo, under the viewer's top bar.
+struct LiveLabel: View {
+    var body: some View {
+        Label("LIVE", systemImage: "livephoto")
+            .font(.caption.bold())
+            .foregroundStyle(.white)
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(.black.opacity(0.5), in: Capsule())
+            .padding(.leading, 12).padding(.top, 112)
+            .allowsHitTesting(false)
     }
 }

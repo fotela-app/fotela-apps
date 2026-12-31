@@ -7,6 +7,8 @@ struct ZoomableImage: UIViewRepresentable {
     var onTap: () -> Void = {}
     var onZoomChange: (Bool) -> Void = { _ in }
     var onDismiss: () -> Void = {}
+    /// Told true when a hold begins and false when the finger lifts; nil where a hold does nothing.
+    var onHold: ((Bool) -> Void)?
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -28,6 +30,14 @@ struct ZoomableImage: UIViewRepresentable {
         let single = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped))
         single.require(toFail: double)
         scroll.addGestureRecognizer(single)
+        // Here and not a SwiftUI gesture on the page: that one keeps the pager from turning, and the
+        // end of a short hold would count as a tap.
+        if onHold != nil {
+            let hold = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.held(_:)))
+            hold.minimumPressDuration = 0.4
+            single.require(toFail: hold)
+            scroll.addGestureRecognizer(hold)
+        }
         let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.panned(_:)))
         pan.delegate = context.coordinator
         scroll.addGestureRecognizer(pan)
@@ -59,6 +69,14 @@ struct ZoomableImage: UIViewRepresentable {
         }
 
         @objc func tapped() { parent.onTap() }
+
+        @objc func held(_ gesture: UILongPressGestureRecognizer) {
+            switch gesture.state {
+            case .began: parent.onHold?(true)
+            case .ended, .cancelled: parent.onHold?(false)
+            default: break
+            }
+        }
 
         @objc func doubleTapped(_ gesture: UITapGestureRecognizer) {
             guard let scroll = gesture.view as? FittedScrollView else { return }

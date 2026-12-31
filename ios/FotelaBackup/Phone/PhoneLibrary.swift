@@ -265,6 +265,19 @@ final class PhoneImages {
         }
     }
 
+    /// A Live Photo with its video, from iCloud when the phone does not hold it.
+    func livePhoto(_ asset: PHAsset, size: CGSize) async -> PHLivePhoto? {
+        let options = PHLivePhotoRequestOptions()
+        // One answer only, so the continuation is resumed once.
+        options.deliveryMode = .highQualityFormat
+        options.isNetworkAccessAllowed = true
+        return await withCheckedContinuation { continuation in
+            manager.requestLivePhoto(for: asset, targetSize: size, contentMode: .aspectFit, options: options) { photo, _ in
+                continuation.resume(returning: photo)
+            }
+        }
+    }
+
     /// A player for a video, streamed from iCloud when the phone does not hold it.
     func playerItem(_ asset: PHAsset) async -> AVPlayerItem? {
         let options = PHVideoRequestOptions()

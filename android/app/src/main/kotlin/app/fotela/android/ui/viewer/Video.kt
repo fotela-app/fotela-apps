@@ -125,7 +125,6 @@ fun PlayButton(onPlay: () -> Unit, modifier: Modifier = Modifier) = Box(
 fun PlayingVideo(
     uri: Uri,
     aspect: Float,
-    mute: Boolean,
     controls: Boolean,
     modifier: Modifier = Modifier,
     onEnded: (() -> Unit)? = null,
@@ -140,7 +139,6 @@ fun PlayingVideo(
         if (dataSource != null) builder.setMediaSourceFactory(DefaultMediaSourceFactory(context).setDataSourceFactory(dataSource))
         builder.build().apply {
             setMediaItem(MediaItem.fromUri(uri))
-            volume = if (mute) 0f else 1f
             playWhenReady = true
             prepare()
         }

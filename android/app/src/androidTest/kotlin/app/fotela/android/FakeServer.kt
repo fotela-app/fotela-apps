@@ -2,6 +2,7 @@ package app.fotela.android
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import androidx.test.platform.app.InstrumentationRegistry
 import app.fotela.android.data.Library
 import app.fotela.android.data.ServerAccount
 import app.fotela.library.LibraryClient
@@ -59,6 +60,12 @@ class FakeServer : AutoCloseable {
     fun on(path: String, query: String? = null, answer: (RecordedRequest) -> MockResponse) = synchronized(answers) {
         answers.remove(path to query)
         answers[path to query] = answer
+    }
+
+    /** `GET path` answers a real video, grey and four seconds long; with [query] as in [on]. */
+    fun onVideo(path: String, query: String? = null) {
+        val clip = InstrumentationRegistry.getInstrumentation().context.assets.open("clip.mp4").use { it.readBytes() }
+        on(path, query) { MockResponse.Builder().addHeader("Content-Type", "video/mp4").body(Buffer().write(clip)).build() }
     }
 
     /** `POST path` answers [body]; without this it is taken for a change. */

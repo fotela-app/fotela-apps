@@ -596,7 +596,7 @@ private struct PhotoPage: View {
         ZStack(alignment: .topLeading) {
             if let image {
                 ZoomableImage(image: image, onTap: onTap, onZoomChange: { zoomed = $0 },
-                              onDismiss: onDismiss)
+                              onDismiss: onDismiss, onHold: item.liveVideo ? { playingLive = $0 } : nil)
                 if !faces.isEmpty, !zoomed {
                     FaceBoxesView(faces: faces, writer: writer,
                                   picture: FaceBoxesView.fitted(image.size, in: area), onAsk: onAsk)
@@ -608,32 +608,15 @@ private struct PhotoPage: View {
                 if playingLive, let url = URL(string: originalPath(assetId: item.id, liveVideo: true), relativeTo: client.base)?.absoluteURL {
                     LiveVideoView(url: url, token: client.token) { playingLive = false }
                 }
-                Label("LIVE", systemImage: "livephoto")
-                    .font(.caption.bold())
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 8).padding(.vertical, 4)
-                    .background(.black.opacity(0.5), in: Capsule())
-                    .padding(.leading, 12).padding(.top, 112)
-                    .allowsHitTesting(false)
+                LiveLabel()
             }
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { area = $0 }
-        .simultaneousGesture(item.liveVideo ? livePress : nil)
         .task {
             // The 256 is in the cache from the grid; the 1440 replaces it when loaded.
             if let small = await thumbnails.image(for: item, edge: 256) { image = small }
             if let large = await thumbnails.image(for: item, edge: 1440) { image = large }
         }
-    }
-
-    /// Plays while pressed: a long press, then the finger stays down until it lifts.
-    private var livePress: some Gesture {
-        LongPressGesture(minimumDuration: 0.4)
-            .sequenced(before: DragGesture(minimumDistance: 0))
-            .onChanged { value in
-                if case .second(true, _) = value { playingLive = true }
-            }
-            .onEnded { _ in playingLive = false }
     }
 }
 
