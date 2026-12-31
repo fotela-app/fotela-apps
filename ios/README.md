@@ -191,6 +191,12 @@ tried: logging out with the account sheet (the walk cleared the settings instead
 2xx from a proxy, the upload extension's jobs, and whether a job's answer on a phone carries
 `Fotela-Outcome` (if iOS drops it, every background upload is sent again on each run).
 
+Live Photos (2026-12-30, iOS 27.2 simulator, Debug build, one synthetic Live Photo on the phone and on
+a local server, by UI tests that press the screen): held, it played in both viewers, and lifting
+brought back the still and left the bars; a swipe still turned the page, and in the phone's viewer a tap,
+a double tap, a pinch and a pull down did what they did before. Not tried: a phone, a Live Photo that is
+only in iCloud, a hold that starts on a face's box, and whether it is silent, as it is set to be.
+
 The rest of this section is dated notes from building each part; "nothing on a phone" in them is
 older than the paragraph above.
 
