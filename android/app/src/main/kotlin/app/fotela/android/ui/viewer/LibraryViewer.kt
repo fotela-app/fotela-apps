@@ -369,6 +369,11 @@ private fun PhotoPage(
                 data = picture, thumbnail = small, aspect = aspect,
                 description = stringResource(R.string.viewer_photo_description, item.day?.let(dates::day) ?: stringResource(R.string.timeline_no_date)),
                 state = zoom, onTap = onTap, onPulledDown = onClose, imageLoader = imageLoader,
+                onHold = if (!item.liveVideo) null else ({ held ->
+                    touch.held = held
+                    if (held) failed = false
+                    playing = held
+                }),
             )
         }
         if (picture != null && faces.isNotEmpty() && fits && !playing) FaceBoxes(faces, aspect, writer, touch, onAsk)

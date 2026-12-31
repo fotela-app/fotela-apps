@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeTimeoutException
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -28,6 +30,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -37,6 +42,7 @@ import app.fotela.android.ui.photos.Dates
 import app.fotela.android.ui.viewer.LibraryViewer
 import app.fotela.android.ui.viewer.playersOpen
 import app.fotela.library.LibraryClient
+import java.time.LocalDate
 import java.time.LocalDateTime
 import org.json.JSONObject
 import java.util.TimeZone
@@ -550,6 +556,105 @@ class LibraryViewerTest {
         rule.onNodeWithText(string(R.string.viewer_motion)).performClick()
         until("the request") { server.asked.any { it.contains("/o/p1?role=live_video") } }
         until("the failure said") { shows(string(R.string.library_viewer_cannot_play)) }
+    }
+
+    private fun page() = rule.onNodeWithTag("page-0")
+
+    /** A finger down in the middle of the photo for longer than a tap takes, and still there. */
+    private fun hold() = page().performTouchInput {
+        down(center)
+        move(viewConfiguration.longPressTimeoutMillis + 100)
+    }
+
+    private fun plays() = rule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, string(R.string.viewer_playing)))
+        .fetchSemanticsNodes().isNotEmpty() && playersOpen.get() == 1
+
+    private fun live() {
+        server.onVideo("/o/p1", query = "live_video")
+        show(listOf(item("p1", live = true), item("a")))
+        until("the pill") { shows(string(R.string.viewer_motion)) }
+    }
+
+    /** Lifts the finger: the video goes sooner than it ends by itself, and no tap follows. */
+    private fun lift() {
+        page().performTouchInput { up() }
+        rule.waitUntil(1_500) { !plays() && playersOpen.get() == 0 }
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.waitForIdle()
+        assertTrue("the lifting was also a tap", has("heart-p1"))
+    }
+
+    @Test
+    fun a_live_photo_plays_its_video_from_the_server_while_it_is_held() {
+        live()
+        hold()
+        until("it plays") { plays() }
+        assertTrue(server.asked.any { it.contains("/o/p1?role=live_video") })
+        lift()
+        assertTrue(shows(string(R.string.viewer_motion)))
+        assertFalse(shows(string(R.string.library_viewer_cannot_play)))
+    }
+
+    @Test
+    fun a_photo_that_is_not_live_asks_for_no_video_when_it_is_held() {
+        show(listOf(item("a")))
+        until("the photo") { has("heart-a") }
+        hold()
+        rule.waitForIdle()
+        page().performTouchInput { up() }
+        until("the long press was a tap, as ever") { !has("heart-a") }
+        assertFalse(server.asked.toString(), server.asked.any { it.contains("/o/") })
+        assertEquals(0, playersOpen.get())
+    }
+
+    @Test
+    fun a_finger_that_drifts_while_it_holds_a_live_photo_does_not_move_turn_or_close_it() {
+        live()
+        val picture = {
+            val words = context.getString(R.string.viewer_photo_description, Dates(context).day(LocalDate.parse("2026-10-18")))
+            rule.onAllNodesWithContentDescription(words)[0].fetchSemanticsNode().boundsInRoot
+        }
+        val before = picture()
+        hold()
+        until("it plays") { plays() }
+        for (way in listOf(Offset(0f, 90f), Offset(-90f, 0f))) {
+            page().performTouchInput { repeat(8) { moveBy(way) } }
+            rule.waitForIdle()
+            assertEquals("the picture went with the finger", before, picture())
+        }
+        assertTrue("it stopped", plays())
+        lift()
+        assertEquals("the viewer closed", 0, closed)
+        assertEquals(before, picture())
+    }
+
+    @Test
+    fun a_hold_that_android_takes_away_ends_as_a_lifted_one_and_the_photo_is_pulled_down_to_close_afterwards() {
+        live()
+        hold()
+        until("it plays") { plays() }
+        page().performTouchInput { cancel() }
+        rule.waitUntil(1_500) { !plays() && playersOpen.get() == 0 }
+        assertEquals(0, closed)
+        page().performTouchInput { swipe(center, center + Offset(0f, 900f)) }
+        until("the viewer closes") { closed == 1 }
+    }
+
+    @Test
+    fun a_slow_swipe_a_pull_a_pinch_and_a_double_tap_do_not_play_a_live_photo() {
+        live()
+        val slow = 1_500L
+        page().performTouchInput { swipe(center, center + Offset(0f, -300f), slow) }
+        page().performTouchInput { swipe(center, center + Offset(0f, 150f), slow) }
+        page().performTouchInput { swipe(center, center + Offset(-150f, 0f), slow) }
+        page().performTouchInput { doubleClick() }
+        page().performTouchInput { swipe(center, center + Offset(0f, -300f), slow) }
+        page().performTouchInput { doubleClick() }
+        page().performTouchInput { pinch(center - Offset(50f, 0f), center - Offset(200f, 0f), center + Offset(50f, 0f), center + Offset(200f, 0f), slow) }
+        rule.waitForIdle()
+        assertTrue("it is not the page looked at", has("heart-p1"))
+        assertFalse(server.asked.toString(), server.asked.any { it.contains("/o/") })
+        assertEquals(0, playersOpen.get())
     }
 
     @Test

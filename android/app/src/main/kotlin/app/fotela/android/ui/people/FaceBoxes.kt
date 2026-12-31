@@ -84,6 +84,9 @@ internal class FaceTouch {
     var onAsk: (AssetFace) -> Unit = {}
     var density = 1f
 
+    /** The finger that is down plays the photo's video, so its lifting asks nothing. */
+    var held = false
+
     fun faceAt(at: Offset): AssetFace? = asks.firstOrNull { touchArea(frame(it.faceBox, picture, density), density).contains(at) }
 }
 
@@ -216,8 +219,8 @@ internal fun Modifier.askingFaces(touch: FaceTouch): Modifier = pointerInput(tou
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
             val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
-            // A second finger, or a finger that moves, is a pinch or a swipe: not for the box.
-            if (event.changes.size > 1 || (change.position - down.position).getDistance() > slop) return@awaitEachGesture
+            // A second finger, or a finger that moves, is a pinch or a swipe, and one held plays: not for the box.
+            if (event.changes.size > 1 || touch.held || (change.position - down.position).getDistance() > slop) return@awaitEachGesture
             if (!change.pressed) {
                 change.consume()
                 touch.onAsk(face)

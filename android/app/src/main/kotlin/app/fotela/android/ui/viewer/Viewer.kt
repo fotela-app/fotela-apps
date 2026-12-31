@@ -53,11 +53,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -159,6 +161,15 @@ class ZoomState {
     }
 }
 
+/** What the two detectors of a page tell each other about the finger that is down. */
+private class Finger {
+    /** Too far from where it came down to be held, or not the only one. */
+    var moved = false
+
+    /** Held down on a page that takes a hold: until it lifts it moves nothing. */
+    var held = false
+}
+
 /**
  * A page whose picture is zoomed by pinching and double tapping, moved by dragging while zoomed
  * (the pager around it turns only once the picture is at its edge), and pulled down to close.
@@ -172,10 +183,15 @@ fun Zoomable(
     modifier: Modifier = Modifier,
     /** False for a page that is only pulled down, as a video's. */
     zooms: Boolean = true,
+    /** Told true when a finger is held down and false when it lifts; null: a long press is a tap. */
+    onHold: ((Boolean) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val tapped by rememberUpdatedState(onTap)
     val pulled by rememberUpdatedState(onPulledDown)
+    val hold by rememberUpdatedState(onHold)
+    val finger = remember { Finger() }
+    val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val zoomedIn = stringResource(R.string.viewer_zoomed_in)
     val fits = stringResource(R.string.viewer_fits_screen)
@@ -188,13 +204,29 @@ fun Zoomable(
                 state.fit(it, aspect)
             }
             .then(if (zooms) Modifier.semantics { stateDescription = if (state.zoomed) zoomedIn else fits } else Modifier)
-            .pointerInput(state, zooms) {
+            .pointerInput(state, zooms, onHold != null) {
                 detectTapGestures(
                     onTap = { tapped() },
                     onDoubleTap = if (zooms) ({ at -> scope.launch { state.toggle(at - middle) } }) else null,
+                    // A slow swipe that nobody takes, as one upwards, comes here too.
+                    onLongPress = if (onHold == null) null else ({
+                        if (!finger.moved) {
+                            finger.held = true
+                            // A light tick: LongPress is a heavy one.
+                            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                            hold?.invoke(true)
+                        }
+                    }),
+                    onPress = {
+                        tryAwaitRelease()
+                        if (finger.held) {
+                            finger.held = false
+                            hold?.invoke(false)
+                        }
+                    },
                 )
             }
-            .pointerInput(state, zooms) { zoomGestures(state, zooms, scope, { middle }) { pulled() } },
+            .pointerInput(state, zooms) { zoomGestures(state, zooms, scope, finger, { middle }) { pulled() } },
     ) {
         Box(
             Modifier.fillMaxSize().graphicsLayer {
@@ -208,30 +240,30 @@ fun Zoomable(
     }
 }
 
-private suspend fun PointerInputScope.zoomGestures(state: ZoomState, zooms: Boolean, scope: CoroutineScope, middle: () -> Offset, onPulled: () -> Unit) {
+private suspend fun PointerInputScope.zoomGestures(state: ZoomState, zooms: Boolean, scope: CoroutineScope, finger: Finger, middle: () -> Offset, onPulled: () -> Unit) {
     val slop = viewConfiguration.touchSlop
     val limit = PULL_TO_CLOSE.toPx()
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false)
         var zoomTotal = 1f
         var panTotal = Offset.Zero
-        var past = false
+        finger.moved = false
         // 0: not decided, 1: the picture is being pulled down, 2: left to the pager
         var pulling = 0
         do {
             val event = awaitPointerEvent()
-            // Somebody else (the pager, a button) has the gesture.
-            if (event.changes.any { it.isConsumed }) break
+            // Somebody else (the pager, a button, a hold) has the gesture.
+            if (finger.held || event.changes.any { it.isConsumed }) break
             val many = event.changes.count { it.pressed } > 1
             val zoom = event.calculateZoom()
             val pan = event.calculatePan()
-            if (!past) {
+            if (!finger.moved) {
                 zoomTotal *= zoom
                 panTotal += pan
                 val motion = max(abs(1 - zoomTotal) * event.calculateCentroidSize(useCurrent = false), panTotal.getDistance())
-                past = many || motion > slop
+                finger.moved = many || motion > slop
             }
-            if (!past) continue
+            if (!finger.moved) continue
             if (zooms && (many || state.zoomed)) {
                 val centre = event.calculateCentroid()
                 // The last finger has left: there is nothing to move around any more.
@@ -269,9 +301,11 @@ fun ZoomableImage(
     onShown: () -> Unit = {},
     /** Null: the app's own. */
     imageLoader: ImageLoader? = null,
+    /** As [Zoomable] has it. */
+    onHold: ((Boolean) -> Unit)? = null,
 ) {
     var failed by remember(data) { mutableStateOf(false) }
-    Zoomable(state, aspect, onTap, onPulledDown, modifier) {
+    Zoomable(state, aspect, onTap, onPulledDown, modifier, onHold = onHold) {
         if (failed) {
             Text(
                 stringResource(R.string.viewer_cannot_show),

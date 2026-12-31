@@ -44,7 +44,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -83,7 +82,6 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** What the viewer knows of sync: whether this phone is logged in, what it chose, what the log says is sent. */
@@ -318,15 +316,22 @@ private fun PhotoPage(
 ) {
     val context = LocalContext.current
     val zoom = remember { ZoomState() }
-    val scope = rememberCoroutineScope()
     var shown by remember { mutableStateOf(false) }
     var motion by remember { mutableStateOf<Long?>(null) }
-    var clip by remember { mutableStateOf<Uri?>(null) }
+    var playing by remember { mutableStateOf(false) }
     LaunchedEffect(shown, active) {
         if (shown && active && motion == null) motion = MotionPhoto.find(context, source, photo)
     }
-    LaunchedEffect(active) { if (!active) clip = null }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { clip = null }
+    LaunchedEffect(active) { if (!active) playing = false }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { playing = false }
+    val length = motion
+    // Read out for as long as playing is wanted: a finger lifted before the clip is ready starts nothing.
+    val clip by produceState<Uri?>(null, playing) {
+        value = null
+        if (!playing || length == null) return@produceState
+        value = MotionPhoto.extract(context, source, photo, length)
+        if (value == null) playing = false
+    }
     val dates = rememberDates()
     val day = dates.day(dates.dayOf(photo.file.taken))
     Box(Modifier.fillMaxSize().testTag("page-$index")) {
@@ -334,12 +339,10 @@ private fun PhotoPage(
             data = photo.uri, thumbnail = photo, aspect = aspectOf(photo),
             description = stringResource(R.string.viewer_photo_description, day),
             state = zoom, onTap = onTap, onPulledDown = onClose, onShown = { shown = true },
+            onHold = if (length == null) null else ({ playing = it }),
         )
-        clip?.let { PlayingVideo(it, aspectOf(photo), mute = true, controls = false, onEnded = { clip = null }) }
-        val length = motion
-        if (length != null && clip == null) {
-            MotionPill(bars) { scope.launch { clip = MotionPhoto.extract(context, source, photo, length) } }
-        }
+        if (playing) clip?.let { PlayingVideo(it, aspectOf(photo), mute = true, controls = false, onEnded = { playing = false }) }
+        if (length != null && !playing) MotionPill(bars) { playing = true }
     }
 }
 

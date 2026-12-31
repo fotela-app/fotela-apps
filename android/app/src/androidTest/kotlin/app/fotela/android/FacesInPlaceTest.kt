@@ -46,6 +46,7 @@ import app.fotela.android.ui.FotelaTheme
 import app.fotela.android.ui.albums.AlbumsScreen
 import app.fotela.android.ui.people.ViewerFaces
 import app.fotela.android.ui.viewer.LibraryViewer
+import app.fotela.android.ui.viewer.playersOpen
 import app.fotela.faces.Outgoing
 import app.fotela.library.LibraryClient
 import java.io.IOException
@@ -117,8 +118,8 @@ class FacesInPlaceTest {
             and (if (onPage == null) SemanticsMatcher("anywhere") { true } else hasAnyAncestor(hasTestTag("page-$onPage"))),
     ).fetchSemanticsNodes().size
 
-    private fun item(id: String, aspect: Double = 1.5, mime: String = "image/jpeg") =
-        TimelineItem(id, mime, "1", true, aspect, "2026-10-18T18:42:10", "$id.jpg", null, false, false)
+    private fun item(id: String, aspect: Double = 1.5, mime: String = "image/jpeg", live: Boolean = false) =
+        TimelineItem(id, mime, "1", true, aspect, "2026-10-18T18:42:10", "$id.jpg", null, live, false)
 
     private fun face(x: Int, y: Int, w: Int, h: Int, state: String, person: String? = null, name: String? = null) =
         """{"box":[$x,$y,$w,$h],"state":"$state"""" + (person?.let { ""","person_id":"$it"""" } ?: "") + (name?.let { ""","name":"$it"""" } ?: "") + "}"
@@ -365,6 +366,50 @@ class FacesInPlaceTest {
         // Beside every box.
         page(0).performTouchInput { click(Offset(width * 0.9f, height * 0.9f)) }
         until("the bars hidden") { !has("heart-a") }
+    }
+
+    /** Holds the face at 1000,1000 of the photo [item] until [then] is so, and lifts. */
+    private fun holdTheFace(item: TimelineItem, then: () -> Unit) {
+        withFaces()
+        photo(item.id, face(1000, 1000, 2000, 2000, "unknown"))
+        show(listOf(item))
+        showFaces()
+        until("the box") { boxes() == 1 }
+        val at = rule.onNodeWithTag("ask-1000-1000").fetchSemanticsNode().boundsInRoot.center - page(0).fetchSemanticsNode().boundsInRoot.topLeft
+        page(0).performTouchInput {
+            down(at)
+            move(viewConfiguration.longPressTimeoutMillis + 100)
+        }
+        then()
+        page(0).performTouchInput { up() }
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.waitForIdle()
+        assertTrue("the bars stay", has("heart-${item.id}"))
+    }
+
+    @Test
+    fun a_live_photo_held_on_a_face_plays_and_does_not_ask_who_it_is() {
+        fake.onVideo("/o/p", query = "live_video")
+        holdTheFace(item("p", live = true)) { until("it plays") { playersOpen.get() == 1 } }
+        assertFalse("the lifting asked", asksWho())
+        until("the box back") { boxes() == 1 }
+        assertEquals(0, playersOpen.get())
+    }
+
+    @Test
+    fun a_live_photo_held_on_a_face_does_not_ask_either_when_its_video_is_over_before_the_finger_lifts() {
+        fake.on("/o/p", query = "live_video") { MockResponse(200, body = "not a video") }
+        holdTheFace(item("p", live = true)) { until("it is over") { shows(text(R.string.library_viewer_cannot_play)) && boxes() == 1 } }
+        assertFalse("the lifting asked", asksWho())
+        // The next press is a new one.
+        ask(1000, 1000)
+        until("the question") { asksWho() }
+    }
+
+    @Test
+    fun a_face_on_a_photo_that_is_not_live_is_asked_about_however_long_it_was_pressed() {
+        holdTheFace(item("a")) { rule.waitForIdle() }
+        until("the question") { asksWho() }
     }
 
     // ---- which photo's faces
