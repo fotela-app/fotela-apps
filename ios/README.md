@@ -18,13 +18,13 @@ the server's answer headers are read only from 26.4). Two targets:
   login). Nothing of the server's is kept on the phone beyond the HTTP cache.
   - **Photos**: the phone's photos and videos from PhotoKit, newest first, days in justified rows
     as on the web page with a month scrubber, read again when the phone's library changes; a tap
-    opens a viewer that swipes, zooms, plays videos and shares the file. Once sync is set up, a
-    crossed cloud marks each photo sync is meant to send whose file the event log does not know
-    to be on the server; it goes when the file arrives. Once sync is set up, the
+    opens a viewer that swipes, zooms, plays videos and, while held, Live Photos, and shares the
+    file. Once sync is set up, a crossed cloud marks each photo sync is meant to send whose file the
+    event log does not know to be on the server; it goes when the file arrives. Once sync is set up, the
     menu under the title switches to a library on the server: months loaded as they come into
     view, and Select (or "Select day") to share originals, add to an album, favourite, tag or
     move to the trash. A tap there opens the server's viewer: it swipes, zooms, plays videos and
-    Live Photos from `/o/`, and its Details sheet changes the title and the time taken.
+    Live Photos (while held) from `/o/`, and its Details sheet changes the title and the time taken.
   - **Albums**: the People strip when the library finds faces, Favourites and the albums, one
     album with Rename, Delete, Remove from album and its sharing sheet ("Shown to": chosen
     people and groups, while its switch is on; and a collect link: anyone with it adds photos without an account,

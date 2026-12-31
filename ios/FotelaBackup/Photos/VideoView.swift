@@ -84,3 +84,16 @@ struct LiveVideoView: View {
         .onDisappear { player?.pause() }
     }
 }
+
+/// Says that a photo is a Live Photo, under the viewer's top bar.
+struct LiveLabel: View {
+    var body: some View {
+        Label("LIVE", systemImage: "livephoto")
+            .font(.caption.bold())
+            .foregroundStyle(.white)
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(.black.opacity(0.5), in: Capsule())
+            .padding(.leading, 12).padding(.top, 112)
+            .allowsHitTesting(false)
+    }
+}
